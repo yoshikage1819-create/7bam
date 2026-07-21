@@ -76,14 +76,17 @@
 
 ### M1 Today mock stateの範囲
 
-現在のToday投稿前画面は、Theme取得成功・投稿前・Camera利用可能を想定したhappy-pathに加え、Theme loading / error / retry、Group timezone checking / fail-closed error / retry、Camera permission checking / denied / retryをlocal mockで実装済みである。timezoneを確認できない間はTheme、期限、Camera CTAを表示しない。Camera permissionを確認中またはdeniedの間はThemeと期限を維持し、Camera操作だけをfail closedにする。
+現在のToday画面は、Theme取得成功・投稿前・Camera利用可能を想定したhappy-pathに加え、Theme loading / error / retry、Group timezone checking / fail-closed error / retry、Camera permission checking / denied / retryをlocal mockで実装済みである。timezoneを確認できない間はTheme、期限、Camera CTAを表示しない。Camera permissionを確認中またはdeniedの間はThemeと期限を維持し、Camera操作だけをfail closedにする。
 
-実ServerによるGroup timezoneとgroup local dateの判定、および実OSのCamera permission API、設定画面、Camera起動には接続していない。`TST-009` / `TST-042`、`SCR-TOD-001`、M1全体を完了扱いにしない。
+本人の当日THEME Postが明示的にcompletedの場合だけ、Today投稿後、Photo placeholder、Group progressのempty / partial / complete、Other解放、小さいCamera入口をlocal mockで表示する。pending / uploading / failedはcompletedとして扱わず、他Memberの進捗やGroup progressからOtherを解放しない。placeholderは実投稿画像ではなく、操作は未接続であることを画面上に表示する。
+
+実ServerによるGroup timezoneとgroup local dateの判定、実OSのCamera permission API、設定画面、Camera起動、Picker、Photo upload、投稿保存には接続していない。`TST-005`〜`TST-009` / `TST-042`、`SCR-TOD-001`、`SCR-TOD-002`、`CMP-002`全体、M1全体を完了扱いにしない。
 
 次は未実装・未確認のため、後続Taskで扱う。
 
 - 実Server timezone判定との接続。
 - 実OS Camera permission deniedとの接続。
+- 実Photo asset、Picker、upload、投稿保存との接続。
 - 承認済みassetがない固定Noise。
 - iPhone小画面・標準画面・文字拡大・VoiceOverによるvisual / accessibility acceptance。
 

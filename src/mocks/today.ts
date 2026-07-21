@@ -1,6 +1,13 @@
 export type TodayThemeStatus = 'loading' | 'ready' | 'error';
 export type TodayTimezoneStatus = 'checking' | 'valid' | 'error';
 export type TodayCameraPermissionStatus = 'checking' | 'granted' | 'denied';
+export type TodayOwnThemePostStatus =
+  | 'none'
+  | 'pending'
+  | 'uploading'
+  | 'failed'
+  | 'completed';
+export type TodayGroupProgressStatus = 'empty' | 'partial' | 'complete';
 
 export const todayPrePostMock = {
   groupName: 'いつもの3人',
@@ -61,5 +68,53 @@ export const todayCameraPermissionMock = {
     retryLabel: 'もう一度確認する',
     retryAccessibilityLabel: 'Cameraの利用状態を再確認する',
     retryAccessibilityHint: 'Cameraの利用状態をlocal mockでもう一度確認します',
+  },
+} as const;
+
+export const todayPostMock = {
+  initialOwnThemePostStatus: 'completed' as TodayOwnThemePostStatus,
+  initialGroupProgressStatus: 'partial' as TodayGroupProgressStatus,
+  currentUserLabel: 'あなた',
+  postLabel: '今日のTheme Post',
+  postStatusLabel: '投稿済み',
+  thumbnailAccessibilityLabel: '今日のTheme Postの写真、local mock placeholder',
+  thumbnailPlaceholderLabel: 'Photo placeholder',
+  groupProgress: {
+    memberCount: 3,
+    otherMemberCount: 2,
+    empty: {
+      otherCompletedCount: 0,
+      stateLabel: 'ほかのMemberはまだ投稿前です',
+      summary: '3人中1人がTheme Postを完了',
+    },
+    partial: {
+      otherCompletedCount: 1,
+      stateLabel: 'GroupのTheme Postが集まっています',
+      summary: '3人中2人がTheme Postを完了',
+    },
+    complete: {
+      otherCompletedCount: 2,
+      stateLabel: 'Group全員のTheme Postが揃いました',
+      summary: '3人全員がTheme Postを完了',
+    },
+  },
+  other: {
+    availableLabel: 'Otherを追加できます',
+    availableDescription: '自分の今日のTheme Postが完了したため利用できます。',
+    lockedLabel: 'Otherはまだ利用できません',
+    lockedDescription: '自分の今日のTheme Postが完了すると利用できます。',
+    actionLabel: 'Otherを追加',
+    accessibilityHint:
+      'このlocal mockでは投稿画面を開かず、未接続であることを表示します',
+  },
+  secondaryAction: {
+    label: 'もう一枚撮る',
+    accessibilityLabel: '今日のThemeの写真をもう一枚撮る',
+    accessibilityHint:
+      'このlocal mockではCameraを開かず、未接続であることを表示します',
+  },
+  notices: {
+    other: 'Other投稿はこのlocal mockではまだ接続されていません。',
+    secondaryAction: 'Cameraはこのlocal mockではまだ接続されていません。',
   },
 } as const;

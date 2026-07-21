@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   todayCameraPermissionMock,
+  todayPostMock,
   todayThemeMock,
   todayTimezoneMock,
   type TodayCameraPermissionStatus,
@@ -87,9 +88,11 @@ export default function App() {
   return (
     <TodayPrePostScreen
       cameraPermissionStatus={cameraPermissionStatus}
+      groupProgressStatus={todayPostMock.initialGroupProgressStatus}
       onCameraPermissionRetry={handleCameraPermissionRetry}
       onThemeRetry={handleThemeRetry}
       onTimezoneRetry={handleTimezoneRetry}
+      ownThemePostStatus={todayPostMock.initialOwnThemePostStatus}
       themeStatus={themeStatus}
       timezoneStatus={timezoneStatus}
     />

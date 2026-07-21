@@ -50,6 +50,7 @@ test('Today pre-post screen uses local mock data and replaceable tokens', async 
   assert.match(screenSource, /todayThemeMock/);
   assert.match(screenSource, /todayTimezoneMock/);
   assert.match(screenSource, /todayCameraPermissionMock/);
+  assert.match(screenSource, /TodayPostScreen/);
   assert.match(screenSource, /prototypeTokens/);
   assert.match(screenSource, /today-camera-action/);
   assert.match(mockSource, /themeTitle/);
@@ -122,7 +123,7 @@ test('Today timezone gate exposes checking, valid, and fail-closed error states'
   assert.match(gateSource, /timezoneStatus === 'error'/);
   assert.match(
     gateSource,
-    /timezoneStatus === 'valid' \? \(\s*<ThemeState[\s\S]*status={themeStatus}/,
+    /timezoneStatus === 'valid' && !isOwnThemePostCompleted \? \(\s*<ThemeState[\s\S]*status={themeStatus}/,
   );
   assert.match(gateSource, /hasValidTimezone \? `・\$\{todayPrePostMock\.dayLabel\}`/);
   assert.doesNotMatch(gateSource, /today-camera-action|deadlineLabel/);
@@ -258,7 +259,7 @@ test('Today timezone and theme gates remain ahead of camera permission in source
 
   assert.match(
     timezoneGateSource,
-    /timezoneStatus === 'valid' \? \(\s*<ThemeState[\s\S]*cameraPermissionStatus={cameraPermissionStatus}/,
+    /timezoneStatus === 'valid' && !isOwnThemePostCompleted \? \(\s*<ThemeState[\s\S]*cameraPermissionStatus={cameraPermissionStatus}/,
   );
   assert.doesNotMatch(timezoneGateSource, /CameraAction|today-camera-action/);
   assert.match(themeStateSource, /status === 'loading'/);
@@ -268,6 +269,143 @@ test('Today timezone and theme gates remain ahead of camera permission in source
     themeStateSource,
     /status === 'ready' \? \(\s*<ThemeReadyState[\s\S]*cameraPermissionStatus={cameraPermissionStatus}/,
   );
+});
+
+test('Today pre-post switch requires own completed Theme Post in source structure', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const screenSource = await readFile(
+    'src/screens/TodayPrePostScreen.tsx',
+    'utf8',
+  );
+  const mockSource = await readFile('src/mocks/today.ts', 'utf8');
+  const gateSource = screenSource.slice(
+    screenSource.indexOf('export function TodayPrePostScreen'),
+    screenSource.indexOf('function ThemeState'),
+  );
+
+  assert.match(
+    mockSource,
+    /'none'[\s\S]*'pending'[\s\S]*'uploading'[\s\S]*'failed'[\s\S]*'completed'/,
+  );
+  assert.match(
+    appSource,
+    /ownThemePostStatus={todayPostMock\.initialOwnThemePostStatus}/,
+  );
+  assert.match(
+    gateSource,
+    /const isOwnThemePostCompleted = ownThemePostStatus === 'completed'/,
+  );
+  assert.match(
+    gateSource,
+    /timezoneStatus === 'valid' && isOwnThemePostCompleted \? \(\s*<TodayPostScreen/,
+  );
+  assert.match(
+    gateSource,
+    /timezoneStatus === 'valid' && !isOwnThemePostCompleted \? \(\s*<ThemeState/,
+  );
+});
+
+test('Today completed screen preserves required source and focus order in source structure', async () => {
+  const postScreenSource = await readFile(
+    'src/screens/TodayPostScreen.tsx',
+    'utf8',
+  );
+  const orderedMarkers = [
+    'today-own-theme-post',
+    'today-photo-placeholder',
+    'today-group-progress-',
+    '<OtherAvailability',
+    'today-secondary-camera-action',
+  ];
+  const positions = orderedMarkers.map((marker) =>
+    postScreenSource.indexOf(marker),
+  );
+
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.match(postScreenSource, /accessibilityRole="image"/);
+  assert.match(postScreenSource, /accessibilityRole="summary"/);
+  assert.match(postScreenSource, /todayPrePostMock\.themeTitle/);
+  assert.match(postScreenSource, /minHeight: 44/);
+  assert.match(postScreenSource, /minHeight: 48/);
+});
+
+test('Today Group progress fixtures are non-ranking and count-consistent in source structure', async () => {
+  const mockSource = await readFile('src/mocks/today.ts', 'utf8');
+  const postScreenSource = await readFile(
+    'src/screens/TodayPostScreen.tsx',
+    'utf8',
+  );
+
+  assert.match(mockSource, /'empty' \| 'partial' \| 'complete'/);
+  assert.match(mockSource, /memberCount: 3,[\s\S]*otherMemberCount: 2/);
+  assert.match(
+    mockSource,
+    /empty: {[\s\S]*otherCompletedCount: 0,[\s\S]*3人中1人/,
+  );
+  assert.match(
+    mockSource,
+    /partial: {[\s\S]*otherCompletedCount: 1,[\s\S]*3人中2人/,
+  );
+  assert.match(
+    mockSource,
+    /complete: {[\s\S]*otherCompletedCount: 2,[\s\S]*3人全員/,
+  );
+  assert.match(postScreenSource, /progress\.stateLabel/);
+  assert.match(postScreenSource, /progress\.summary/);
+  assert.doesNotMatch(
+    `${mockSource}\n${postScreenSource}`,
+    /ranking|ランキング|人気|順位|貢献度/i,
+  );
+});
+
+test('Today Other availability derives only from own completion in source structure', async () => {
+  const screenSource = await readFile(
+    'src/screens/TodayPrePostScreen.tsx',
+    'utf8',
+  );
+  const postScreenSource = await readFile(
+    'src/screens/TodayPostScreen.tsx',
+    'utf8',
+  );
+
+  assert.match(
+    screenSource,
+    /const isOwnThemePostCompleted = ownThemePostStatus === 'completed'/,
+  );
+  assert.match(
+    screenSource,
+    /isOtherAvailable={isOwnThemePostCompleted}/,
+  );
+  assert.doesNotMatch(
+    screenSource,
+    /isOtherAvailable={groupProgressStatus|isOtherAvailable={.*progress/,
+  );
+  assert.match(postScreenSource, /isAvailable \? \(\s*<Pressable/);
+  assert.match(postScreenSource, /testID="today-other-action"/);
+});
+
+test('Today Photo placeholder and local actions avoid Video and false success in source structure', async () => {
+  const packageJson = await readJson('package.json');
+  const postScreenSource = await readFile(
+    'src/screens/TodayPostScreen.tsx',
+    'utf8',
+  );
+  const mockSource = await readFile('src/mocks/today.ts', 'utf8');
+  const dependencies = {
+    ...packageJson.dependencies,
+    ...packageJson.devDependencies,
+  };
+
+  assert.match(mockSource, /local mock placeholder/);
+  assert.match(postScreenSource, /todayPostMock\.thumbnailAccessibilityLabel/);
+  assert.match(postScreenSource, /setLocalActionNotice\('other'\)/);
+  assert.match(postScreenSource, /setLocalActionNotice\('secondaryAction'\)/);
+  assert.match(postScreenSource, /accessibilityLiveRegion="polite"/);
+  assert.match(mockSource, /まだ接続されていません/);
+  assert.doesNotMatch(postScreenSource, /Video|video|Picker|upload|保存しました/);
+  assert.equal(dependencies['expo-video'], undefined);
+  assert.equal(dependencies['expo-image-picker'], undefined);
 });
 
 test('README keeps Today local mock and external permission boundaries explicit', async () => {
@@ -284,8 +422,17 @@ test('README keeps Today local mock and external permission boundaries explicit'
     /Camera permission checking \/ denied \/ retryをlocal mockで実装済み/,
   );
   assert.match(readmeSource, /実OSのCamera permission API/);
+  assert.match(readmeSource, /Today投稿後、Photo placeholder/);
+  assert.match(readmeSource, /pending \/ uploading \/ failedはcompletedとして扱わず/);
+  assert.match(readmeSource, /他Memberの進捗やGroup progressからOtherを解放しない/);
+  assert.match(readmeSource, /実Photo asset、Picker、upload、投稿保存との接続/);
+  assert.match(readmeSource, /`SCR-TOD-002`/);
+  assert.match(readmeSource, /`CMP-002`全体/);
   assert.match(readmeSource, /`TST-009` \/ `TST-042`/);
-  assert.match(readmeSource, /`SCR-TOD-001`、M1全体を完了扱いにしない/);
+  assert.match(
+    readmeSource,
+    /`SCR-TOD-001`、`SCR-TOD-002`[\s\S]*M1全体を完了扱いにしない/,
+  );
   assert.match(readmeSource, /実OS Camera permission deniedとの接続/);
   assert.match(readmeSource, /固定Noise/);
   assert.match(readmeSource, /VoiceOver/);

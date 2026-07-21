@@ -11,35 +11,47 @@ import {
 
 import {
   todayCameraPermissionMock,
+  todayPostMock,
   todayPrePostMock,
   todayThemeMock,
   todayTimezoneMock,
   type TodayCameraPermissionStatus,
+  type TodayGroupProgressStatus,
+  type TodayOwnThemePostStatus,
   type TodayThemeStatus,
   type TodayTimezoneStatus,
 } from '../mocks/today';
 import { prototypeTokens } from '../theme/tokens';
+import { TodayPostScreen } from './TodayPostScreen';
 
 type TodayPrePostScreenProps = {
   cameraPermissionStatus?: TodayCameraPermissionStatus;
+  groupProgressStatus?: TodayGroupProgressStatus;
   onCameraPress?: () => void;
   onCameraPermissionRetry?: () => void;
   onThemeRetry?: () => void;
   onTimezoneRetry?: () => void;
+  ownThemePostStatus?: TodayOwnThemePostStatus;
   themeStatus?: TodayThemeStatus;
   timezoneStatus?: TodayTimezoneStatus;
 };
 
 export function TodayPrePostScreen({
   cameraPermissionStatus = 'granted',
+  groupProgressStatus = todayPostMock.initialGroupProgressStatus,
   onCameraPress = () => undefined,
   onCameraPermissionRetry = () => undefined,
   onThemeRetry = () => undefined,
   onTimezoneRetry = () => undefined,
+  ownThemePostStatus = todayPostMock.initialOwnThemePostStatus,
   themeStatus = 'ready',
   timezoneStatus = 'valid',
 }: TodayPrePostScreenProps) {
   const hasValidTimezone = timezoneStatus === 'valid';
+  const isOwnThemePostCompleted = ownThemePostStatus === 'completed';
+  const contextLabel = isOwnThemePostCompleted
+    ? `${todayPostMock.currentUserLabel}、${todayPrePostMock.groupName}、${todayPrePostMock.dayLabel}`
+    : `${todayPrePostMock.groupName}、${todayPrePostMock.dayLabel}`;
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -52,7 +64,7 @@ export function TodayPrePostScreen({
         <View
           accessibilityLabel={
             hasValidTimezone
-              ? `${todayPrePostMock.groupName}、${todayPrePostMock.dayLabel}`
+              ? contextLabel
               : todayPrePostMock.groupName
           }
           accessibilityRole="summary"
@@ -60,6 +72,9 @@ export function TodayPrePostScreen({
           style={styles.context}
         >
           <Text style={styles.contextText}>
+            {hasValidTimezone && isOwnThemePostCompleted
+              ? `${todayPostMock.currentUserLabel}・`
+              : null}
             {todayPrePostMock.groupName}
             {hasValidTimezone ? `・${todayPrePostMock.dayLabel}` : null}
           </Text>
@@ -69,7 +84,13 @@ export function TodayPrePostScreen({
         {timezoneStatus === 'error' ? (
           <TimezoneErrorState onRetry={onTimezoneRetry} />
         ) : null}
-        {timezoneStatus === 'valid' ? (
+        {timezoneStatus === 'valid' && isOwnThemePostCompleted ? (
+          <TodayPostScreen
+            groupProgressStatus={groupProgressStatus}
+            isOtherAvailable={isOwnThemePostCompleted}
+          />
+        ) : null}
+        {timezoneStatus === 'valid' && !isOwnThemePostCompleted ? (
           <ThemeState
             cameraPermissionStatus={cameraPermissionStatus}
             onCameraPress={onCameraPress}
