@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import {
+  ActivityIndicator,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -8,15 +9,23 @@ import {
   View,
 } from 'react-native';
 
-import { todayPrePostMock } from '../mocks/today';
+import {
+  todayPrePostMock,
+  todayThemeMock,
+  type TodayThemeStatus,
+} from '../mocks/today';
 import { prototypeTokens } from '../theme/tokens';
 
 type TodayPrePostScreenProps = {
   onCameraPress?: () => void;
+  onRetry?: () => void;
+  themeStatus?: TodayThemeStatus;
 };
 
 export function TodayPrePostScreen({
   onCameraPress = () => undefined,
+  onRetry = () => undefined,
+  themeStatus = 'ready',
 }: TodayPrePostScreenProps) {
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -37,33 +46,109 @@ export function TodayPrePostScreen({
           </Text>
         </View>
 
-        <View style={styles.themeBlock}>
-          <Text accessibilityRole="header" style={styles.themeTitle}>
-            {todayPrePostMock.themeTitle}
-          </Text>
-          <Text style={styles.themeDescription}>
-            {todayPrePostMock.themeDescription}
-          </Text>
-        </View>
-
-        <View style={styles.actionBlock}>
-          <Text style={styles.deadline}>{todayPrePostMock.deadlineLabel}</Text>
-          <Pressable
-            accessibilityHint="このモックではカメラは開きません"
-            accessibilityLabel="今日のテーマの写真を撮る"
-            accessibilityRole="button"
-            onPress={onCameraPress}
-            style={({ pressed }) => [
-              styles.cameraAction,
-              pressed && styles.cameraActionPressed,
-            ]}
-            testID="today-camera-action"
-          >
-            <Text style={styles.cameraActionLabel}>写真を撮る</Text>
-          </Pressable>
-        </View>
+        {themeStatus === 'loading' ? <ThemeLoadingState /> : null}
+        {themeStatus === 'ready' ? (
+          <ThemeReadyState onCameraPress={onCameraPress} />
+        ) : null}
+        {themeStatus === 'error' ? (
+          <ThemeErrorState onRetry={onRetry} />
+        ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function ThemeLoadingState() {
+  const { loading } = todayThemeMock;
+
+  return (
+    <View
+      accessibilityLabel={`${loading.title}。${loading.description}`}
+      accessibilityLiveRegion="polite"
+      accessibilityRole="progressbar"
+      accessible
+      style={styles.stateBlock}
+      testID="today-theme-loading"
+    >
+      <ActivityIndicator
+        accessible={false}
+        color={color.actionPrimary}
+        size="large"
+        style={styles.loadingIndicator}
+      />
+      <Text style={styles.stateTitle}>{loading.title}</Text>
+      <Text style={styles.stateDescription}>{loading.description}</Text>
+    </View>
+  );
+}
+
+function ThemeReadyState({ onCameraPress }: { onCameraPress: () => void }) {
+  return (
+    <>
+      <View style={styles.themeBlock} testID="today-theme-ready">
+        <Text accessibilityRole="header" style={styles.themeTitle}>
+          {todayPrePostMock.themeTitle}
+        </Text>
+        <Text style={styles.themeDescription}>
+          {todayPrePostMock.themeDescription}
+        </Text>
+      </View>
+
+      <View style={styles.actionBlock}>
+        <Text style={styles.deadline}>{todayPrePostMock.deadlineLabel}</Text>
+        <Pressable
+          accessibilityHint="このモックではカメラは開きません"
+          accessibilityLabel="今日のテーマの写真を撮る"
+          accessibilityRole="button"
+          onPress={onCameraPress}
+          style={({ pressed }) => [
+            styles.primaryAction,
+            pressed && styles.primaryActionPressed,
+          ]}
+          testID="today-camera-action"
+        >
+          <Text style={styles.primaryActionLabel}>写真を撮る</Text>
+        </Pressable>
+      </View>
+    </>
+  );
+}
+
+function ThemeErrorState({ onRetry }: { onRetry: () => void }) {
+  const { error } = todayThemeMock;
+
+  return (
+    <>
+      <View
+        accessibilityLabel={`${error.title}。${error.savedPostImpact}${error.guidance}`}
+        accessibilityLiveRegion="assertive"
+        accessibilityRole="alert"
+        accessible
+        style={styles.stateBlock}
+        testID="today-theme-error"
+      >
+        <Text style={styles.stateLabel}>{error.label}</Text>
+        <Text style={styles.stateTitle}>{error.title}</Text>
+        <Text style={styles.stateDescription}>{error.savedPostImpact}</Text>
+        <Text style={styles.stateGuidance}>{error.guidance}</Text>
+      </View>
+
+      <View style={styles.actionBlock}>
+        <Pressable
+          accessibilityHint={error.retryAccessibilityHint}
+          accessibilityLabel={error.retryAccessibilityLabel}
+          accessibilityRole="button"
+          onPress={onRetry}
+          style={({ pressed }) => [
+            styles.primaryAction,
+            pressed && styles.primaryActionPressed,
+          ]}
+          testID="today-theme-retry"
+        >
+          <Text style={styles.primaryActionLabel}>{error.retryLabel}</Text>
+        </Pressable>
+      </View>
+    </>
   );
 }
 
@@ -108,6 +193,42 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     ...type.body,
   },
+  stateBlock: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: space.xl,
+  },
+  stateLabel: {
+    color: color.textSecondary,
+    marginBottom: space.sm,
+    textAlign: 'center',
+    ...type.context,
+  },
+  stateTitle: {
+    color: color.textPrimary,
+    flexShrink: 1,
+    maxWidth: 360,
+    textAlign: 'center',
+    ...type.stateTitle,
+  },
+  stateDescription: {
+    color: color.textPrimary,
+    marginTop: space.md,
+    maxWidth: 320,
+    textAlign: 'center',
+    ...type.body,
+  },
+  stateGuidance: {
+    color: color.textSecondary,
+    marginTop: space.sm,
+    maxWidth: 320,
+    textAlign: 'center',
+    ...type.body,
+  },
+  loadingIndicator: {
+    marginBottom: space.lg,
+  },
   actionBlock: {
     alignItems: 'stretch',
     paddingTop: space.md,
@@ -118,7 +239,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     ...type.context,
   },
-  cameraAction: {
+  primaryAction: {
     alignItems: 'center',
     backgroundColor: color.actionPrimary,
     borderRadius: radius.action,
@@ -127,10 +248,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
     paddingVertical: space.md,
   },
-  cameraActionPressed: {
+  primaryActionPressed: {
     backgroundColor: color.actionPressed,
   },
-  cameraActionLabel: {
+  primaryActionLabel: {
     color: color.onActionPrimary,
     textAlign: 'center',
     ...type.action,

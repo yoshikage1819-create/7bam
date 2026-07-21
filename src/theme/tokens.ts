@@ -32,6 +32,12 @@ export const prototypeTokens = {
       fontWeight: '700' as const,
       letterSpacing: -1.2,
     },
+    stateTitle: {
+      fontSize: 28,
+      lineHeight: 36,
+      fontWeight: '700' as const,
+      letterSpacing: -0.3,
+    },
     body: {
       fontSize: 16,
       lineHeight: 24,
