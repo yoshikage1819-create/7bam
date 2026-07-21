@@ -38,7 +38,7 @@ test('current 7bam declares a legacy-project isolation boundary', async () => {
   assert.match(indexSource, /現行Project境界/);
   assert.match(
     productSource,
-    /Mewri.*別の旧Project.*SUPERSEDED \/ EXCLUDED/,
+    /Mewri.*別の旧Project.*SUPERSEDED/,
   );
   assert.match(decisionSource, /DEC-021.*別Projectとして隔離/);
 });

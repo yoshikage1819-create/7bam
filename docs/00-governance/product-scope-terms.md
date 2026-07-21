@@ -76,7 +76,7 @@ Not in Beta：
 | Term | Canonical meaning | Status |
 |---|---|---|
 | 7bam | 公開表示候補のProduct名 | PROVISIONAL |
-| Mewri | 現行7bamとは別の旧Project。名称、skill、handoff、code、Package構成、Schema、Promptを現行7bamへ統合しない | SUPERSEDED / EXCLUDED |
+| Mewri | 現行7bamとは別の旧Project。名称、skill、handoff、code、Package構成、Schema、Promptを現行7bamへ統合しない | SUPERSEDED |
 | Group | 3〜5人でPrivate制作する招待制Workspace | CONFIRMED |
 | Group Admin | βのGroup内Roleとしては設けない。active Member間に管理権限差を作らない | CONFIRMED for beta |
 | Group settings mode | 作成時に作成者が`LOCKED`または`MEMBER_EDITABLE`を選ぶ。後者ではactive Member全員が名前・色・iconを変更できる。timezoneとmode自体はβ中固定し、作成後の作成者に特別権限はない | CONFIRMED for beta |
