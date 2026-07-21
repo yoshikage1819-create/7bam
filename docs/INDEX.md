@@ -1,0 +1,102 @@
+# Canonical Documentation Index
+
+**Status:** IMPLEMENTATION BASELINE  
+**Version:** 0.1.5  
+**Last updated:** 2026-07-21  
+**Owner:** Founder / Product Owner  
+**Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
+**Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
+**Source references:** SRC-001  
+**Decision references:** DEC-007〜DEC-020  
+**Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
+
+## 正本一覧
+
+| Area | Canonical document | Status |
+|---|---|---|
+| Product原則、β範囲、用語 | [Product / Scope / Terms](00-governance/product-scope-terms.md) | DRAFT |
+| 意思決定、変更手順 | [Decisions / Changes](00-governance/decisions-and-changes.md) | DRAFT |
+| TBD、Risk、外部Review | [Open items / Risks](00-governance/open-items-risks-review.md) | DRAFT |
+| Flow、State、Error | [Flows / States](01-experience/flows-and-states.md) | DRAFT |
+| 画面仕様 | [Screens](01-experience/screens.md) | DRAFT |
+| Design原則、Token、Component | [Design system](02-design/design-system.md) | DRAFT |
+| 技術構成、Service境界、環境 | [Technical decisions](03-architecture/technical-decisions-and-boundaries.md) | DRAFT |
+| 論理・物理Data model | [Data model](03-architecture/data-model.md) | DRAFT |
+| Auth、Permission、Privacy、Security | [Access / Privacy / Security](03-architecture/access-privacy-security.md) | DRAFT |
+| Photo、Video、公開、保持、削除 | [Media lifecycle](03-architecture/media-publication-lifecycle.md) | DRAFT |
+| Test、Accessibility、Traceability | [Acceptance / Traceability](04-verification/acceptance-accessibility-traceability.md) | DRAFT |
+| β運用、Admin、Analytics、配布 | [Beta operations](05-operations/beta-operations-admin-analytics.md) | DRAFT |
+| Backup、Restore、Migration、Rollback | [Recovery](05-operations/recovery-migrations-rollbacks.md) | DRAFT |
+| Milestone、Codex Work package | [Delivery](06-delivery/milestones-and-work-packages.md) | DRAFT |
+
+## 作業別に読む順番
+
+| 作業 | 読む正本 |
+|---|---|
+| Product / Scope変更 | Product → Decisions → Risks → Acceptance |
+| Today / Group / Editor / Reader UI | Screens → Flows → Design → Acceptance |
+| Photo / Video | Media → Flows → Data → Security → Acceptance |
+| Auth / Invite / Permission | Access/Security → Data → Flows → Acceptance |
+| Public ZINE / Feed | Media → Access/Security → Screens → Operations → Acceptance |
+| Admin / Analytics | Operations → Access/Security → Data → Acceptance |
+| Database変更 | Data → Access/Security → Recovery → Acceptance |
+| Deploy / β配布 | Technical decisions → Operations → Recovery → Acceptance |
+
+## 状態ラベル
+
+- CONFIRMED：明示確定。
+- PROVISIONAL：暫定採用。
+- BETA TEST：βで検証する判断。
+- TBD：未確定。
+- FUTURE：将来構想。
+- SUPERSEDED：撤回済み。
+- CONFLICT：未解決の矛盾。
+- MISSING：資料不足。
+- EXPERT REVIEW：外部専門家の確認が必要。
+
+## 現時点の重要判断
+
+- CONFIRMED：Expo / React Native / TypeScript + Supabase。
+- CONFIRMED：クローズドβはiOS / TestFlight。
+- CONFIRMED：Otherは本人が当日のTheme Postを完了後に解放。
+- CONFIRMED：Editor lockはPage単位。
+- CONFIRMED：βログインはEmail OTP。
+- CONFIRMED：Group timezoneは作成時に設定し、β中は固定。
+- CONFIRMED：Completion Proposalの承認対象Memberは作成時snapshotで固定し、対象Member離脱時は取消す。
+- CONFIRMED：初期βはPublic OFF。途中導入は別DecisionとReview Gateが必要。
+- PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
+- CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
+- CONFIRMED：Editorは60秒lease / 20秒heartbeat、切断時read-only。
+- CONFIRMED / M5 GATE：Videoは端末処理済みClipだけをServer検査し、再圧縮しない。
+- CONFIRMED：Email OTPはResend custom SMTP。
+- CONFIRMED：Group Adminなし、全active Memberが招待可能。設定modeは作成時に選ぶ。
+- CONFIRMED：MEMBER_EDITABLEでは全Memberが非破壊設定を変更し、除外・Group削除は合意を必要とする。
+- CONFIRMED：毎日DB Backup + 暗号化Storage日次copy、Asset copy 30日保持、月1回restore。
+- CONFIRMED：7bam全体の運営RoleはPlatform Admin / Researcherの2種類。
+- BETA TEST：Completed Group ZINEは、βでは全active memberの明示承認が必要。
+- BETA TEST：Videoは写真βを先行し、M5安全検証通過後に限定有効化。
+
+## Referenceの扱い
+
+[reference](../reference/README.md)は根拠確認用です。現行仕様がreferenceと矛盾する場合、docs配下と最新Decisionを優先します。
+
+## 現在の監査状態
+
+- 最終Decision Sprintと3PASS監査後：Critical 0、High 0。
+- 全正本文書は実装Baselineとして使用できる。TBDの対象機能は推測で実装しない。
+- PHASE 6は条件付き実装開始可能。外部書込み・契約・Secret・Production・配布は人間承認Gateを維持する。
+
+## Risks
+
+- 同じルールを複数文書で正本化しない。関連文書ではRequirement IDとLinkだけを参照する。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | GPT-5.6 Sol向け文書ルーティング初稿 |
+| 0.1.1 | 2026-07-21 | PHASE 5の監査状態とID入口の責務を明示 |
+| 0.1.2 | 2026-07-21 | DEC-008〜010とHigh再集計を反映 |
+| 0.1.3 | 2026-07-21 | DEC-011〜013とHigh再集計を反映 |
+| 0.1.4 | 2026-07-21 | DEC-014〜017とHigh再集計を反映 |
+| 0.1.5 | 2026-07-21 | DEC-018〜020、Critical 0 / High 0、PHASE 6判定を反映 |

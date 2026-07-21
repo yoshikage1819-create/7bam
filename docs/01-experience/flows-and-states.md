@@ -1,0 +1,331 @@
+# User Flows and State Transitions
+
+**Status:** DRAFT  
+**Version:** 0.1.5  
+**Last updated:** 2026-07-21  
+**Owner:** Product Owner / UX  
+**Canonical responsibility:** User flow、状態遷移、ユーザー可視Error、Retry、Discard  
+**Related documents:** [Screens](screens.md)、[Media](../03-architecture/media-publication-lifecycle.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
+**Source references:** SRC-001  
+**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-020  
+**Requirement IDs:** FLW-001〜FLW-009、STA-001〜STA-012
+
+## 中核Flow
+
+~~~text
+Invite
+→ Sign in
+→ Join Private Group
+→ See Today Theme
+→ Post Photo
+→ See Group progress
+→ Edit one Page
+→ Final Review
+→ All active members approve
+→ Read Completed ZINE
+→ Optional public approval / snapshot
+~~~
+
+Videoは同じFlowへM5通過後に追加する。Videoが利用不能でもPhotoの中核Flowを完了できること。
+
+## FLW-001 Invite / Join
+
+active Group Memberは全員Inviteを作成できる。Group Adminや作成者だけのInvite権限は設けない。
+
+| Step | User action | State / Result | Failure behavior |
+|---|---|---|---|
+| 1 | 招待Linkを開く | invite_checking | Loadingを表示 |
+| 2 | 認証する | auth_pending | Link期限切れ、再利用、非招待を区別 |
+| 3 | 招待を受諾 | join_submitting | 同じ操作を再送しても二重Membershipを作らない |
+| 4 | Groupへ移動 | joined | Private Group以外を表示しない |
+
+STA-001 Invite：
+
+~~~text
+issued → opened → claimed
+             ├→ expired
+             ├→ revoked
+             └→ invalid
+~~~
+
+claimはServer transactionとidempotency keyで一度だけ成立する。
+
+## FLW-002 Today / Theme / Other
+
+投稿前：
+
+- Group作成時に固定したIANA timezoneを使い、Serverが算出したGroup local dateに対応するThemeを表示する。
+- Themeを中央に大きく表示する。
+- Primary actionはCamera。
+- 下方向に追加Contentや下矢印を置かない。
+
+Theme Post完了後：
+
+- 自分のPost、Group進捗、Thumbnail、小さい再撮影Buttonを表示できる。
+- 同じ本人にOtherを解放する。
+- Group内の他MemberのTheme PostだけではOtherを解放しない。
+
+STA-002 Daily post gate：
+
+| State | THEME | OTHER | FREE |
+|---|---|---|---|
+| No Theme Post today | allowed | locked | Solo rule TBD |
+| Own Theme Post completed | daily limit内で表示 | allowed | Solo rule TBD |
+| Upload pending / failed | completed扱いにしない | locked | Solo rule TBD |
+
+Group local dateはClient clockではなくServer受信時刻から算出し、Postへ保存する。1日上限と投稿のやり直し時の扱いはTBD。
+
+## FLW-003 Photo Post
+
+~~~text
+camera / library
+→ preview
+→ classification check
+→ upload_requested
+→ uploading
+→ post_commit
+→ completed
+~~~
+
+STA-003 Photo upload：
+
+| State | UI | Allowed action |
+|---|---|---|
+| selecting | Picker | cancel |
+| previewing | Preview | post / retake / cancel |
+| uploading | Progress | background継続。二重Post禁止 |
+| failed | Error | retry / discard |
+| retrying | Progress | duplicate request禁止 |
+| completed | Thumbnail / progress | view |
+| discarded | Todayへ戻る | temporary file cleanup |
+
+Post recordとAsset uploadのどちらかだけが残らないよう、commit境界とcleanupを設計する。
+
+## FLW-004 Video Post
+
+M5前はfeature flagで無効。元動画をServerへ送らない。
+
+~~~text
+video_selected
+→ source_duration_check
+→ clip_range_selected
+→ thumbnail_selected
+→ processing
+→ quarantine_upload
+→ server_validation
+→ promotion
+→ post_commit
+→ completed
+~~~
+
+STA-004 Video：
+
+| State | Retry | Discard | Notes |
+|---|---|---|---|
+| processing | 可 | 可 | app background復帰TBD |
+| uploading | 可 | 可 | resumable方式TBD |
+| validating | 自動再試行上限あり | 可 | 実時間・MIME・size確認 |
+| completed | 不要 | Post削除Flowへ | processed clipのみ |
+| failed | 可 | 可 | 原因をユーザー向けに分類 |
+| discarded | 不可 | 完了 | temporary / quarantine cleanup |
+
+## FLW-005 Page-level Editor
+
+Page一覧は閲覧可能。編集開始時に対象Pageだけのlockを取得する。他Pageは他Memberが編集可能。
+
+STA-005 Page lock：
+
+~~~text
+unlocked
+→ acquiring
+→ locked_by_me
+→ saving
+→ released
+
+acquiring → locked_by_other
+locked_by_me → connection_lost → recovering / expired
+completed_zine → permanently_locked
+~~~
+
+必要な画面状態：
+
+- 編集者username。
+- lock期限。
+- 保存中 / 保存済み。
+- 切断、復旧、期限切れ。
+- 他者の更新でversionが古い場合のconflict。
+
+Rules：
+
+- Page lockは60秒lease、20秒ごとにheartbeatする。
+- leaseの有効性を確認できない場合、編集操作を停止しread-onlyへ移る。Serverは60秒後にlockを期限切れにする。
+- 完了した編集操作ごとに、lock tokenとexpected revisionを付けて保存する。
+- 再接続後、Server revisionが切断前expected revisionと一致する場合だけ未送信操作を再保存する。不一致なら自動mergeせずlatest表示とdiscardを選ぶ。
+- Undo / RedoはApp内の直近20操作。ServerはPageごとに直近20 revisionを最大30日保持する。
+- App終了時はServer保存済みrevisionを正本とし、未送信中の一操作を成功扱いにしない。
+
+## FLW-006 Final Review / Completion
+
+βではProposal作成時にsnapshotされた全active memberが明示承認する。これはBETA TESTであり恒久仕様ではない。
+
+Primary ThemeはProposal作成前に必須選択する。24時間待機は設けず、最後のeligible member承認transactionで即時Completed / lockedへ遷移する。
+
+STA-006 Completion：
+
+~~~text
+editing
+→ review_proposed
+→ reviewing
+→ all_eligible_members_approved
+→ completed_locked
+
+reviewing → changes_requested → editing
+reviewing → cancelled → editing
+~~~
+
+Rules：
+
+- Proposal時点のrevisionを固定する。
+- Proposal作成transactionで、その時点のactive Membershipをeligible memberとして固定する。
+- Proposal後に参加したMemberは進行中Proposalへ追加しない。
+- eligible memberが離脱・削除・inactive化された場合はProposalを取消し、残るMemberで再Proposalする。
+- Review中にPage内容が変わった場合は既存承認を無効化する。
+- 自分以外の承認を代行できない。
+- Completed後は通常Editorを開けない。
+- 最後の承認前はeligible memberがRequest changesできる。最後の承認後に通常取消し可能な猶予状態は作らない。
+
+## FLW-007 Public Snapshot
+
+初期クローズドβではPublic機能を無効にし、次の状態遷移を実装対象にしない。β途中で導入する場合もCompletionとPublic approvalは別状態として設計する。
+
+STA-007 Publication：
+
+~~~text
+private_completed
+→ publication_review
+→ approved_for_publication
+→ snapshot_building
+→ public
+
+publication_review → rejected / cancelled
+snapshot_building → failed → retryable
+public → takedown_requested → hidden
+~~~
+
+Public Reader / FeedはPrivate PageやAssetを直接参照せず、公開専用snapshotを参照する。具体的な承認者、取消し、takedownは途中導入Decision時のTBD / EXPERT REVIEW。
+
+## FLW-008 Post / Asset deletion
+
+STA-008 Deletion：
+
+~~~text
+visible_post
+→ hidden_post
+→ retention_check
+  ├→ referenced_by_zine → asset_retained
+  └→ unreferenced → deletion_queued → physically_deleted
+~~~
+
+Postは即時非表示。未参照Assetは削除起点から30日間復旧可能とし、その後に物理削除する。参照中Assetは最後の参照終了まで保持し、その時点から30日期間を開始する。
+
+Post削除直後：
+
+- Today、Group、Profile、素材一覧から消す。
+- 既存ZINE Placementは維持する。
+- Completed / Public ZINE参照中Assetは保持する。
+- 未参照Assetは削除起点から30日後に物理削除し、Account削除時も参照中ZINE Assetは保持する。法務上の例外はEXPERT REVIEW。
+
+## FLW-009 Group settings / membership actions
+
+STA-011 Group settings：
+
+~~~text
+viewing
+→ editing
+→ saving_with_expected_revision
+→ saved_and_notified
+
+saving_with_expected_revision → conflict → reload_latest
+LOCKED → read_only
+~~~
+
+- Group作成時に`LOCKED`または`MEMBER_EDITABLE`を選び、mode自体とtimezoneはβ中変更しない。
+- `MEMBER_EDITABLE`ではactive Member全員がname、color、iconを直接変更できる。作成者専用操作を作らない。
+- 保存はexpected revision一致をServerで検証し、変更者、変更field、before / after、時刻をAudit / revisionへ残す。
+- 成功後は全active MemberへApp内通知する。Push受信を正本にしない。
+- conflict時は上書きせず最新値を表示し、変更をやり直せるようにする。
+
+STA-012 Group action proposal：
+
+~~~text
+draft
+→ proposed
+→ awaiting_approvals
+→ all_approved
+→ executed_soft_delete_or_removal
+
+awaiting_approvals → rejected / cancelled / membership_changed
+~~~
+
+- 本人退出は本人が直接実行できる。最後のactive Memberが退出する場合はGroup deleteと同じ再認証・soft deleteを適用する。
+- 他Member除外はtarget以外の提案時active Membership snapshot全員が承認する。
+- Group削除は提案時active Membership snapshot全員が承認する。
+- snapshot後にMembershipが変わればproposalと既存approvalを取消し、再提案を必要とする。
+- 最後の承認で実行する破壊操作は15分以内の再認証を要求し、Group削除はsoft deleteから開始する。
+- pending / approved / rejected / cancelledと、誰の回答待ちかを全Memberが確認できる。
+
+## Connection / offline / timeout
+
+STA-009 Network：
+
+| Condition | UX |
+|---|---|
+| Read offline | 最後に安全にcacheされた非機密情報だけ。Private content cache方針はTBD |
+| Upload lost | failedまたはrecoverableとして明示。completedに見せない |
+| Lock connection lost | 編集を継続確定せず、再取得またはread-onlyへ |
+| Request timeout | 同じidempotency keyで状態確認後にretry |
+| App terminated | 次回起動時にpending attemptを照合 |
+
+## Theme Correction state
+
+STA-010 Theme CorrectionはPROVISIONALに次の状態を持つ。
+
+~~~text
+draft
+→ submitted
+→ under_review
+→ approved / rejected
+
+submitted → cancelled
+~~~
+
+許可RoleだけがReviewでき、結果にかかわらずrequester、target、reason、reviewer、timestampをAuditへ残す。対象、回数、通知、Analytics再計算はTBD。
+
+## エラー表示原則
+
+- 何が起きたか、データが保存されたか、次に何ができるかを表示する。
+- 不明な成功状態で再投稿を促さない。
+- Permission denialをNetwork errorとして隠さない。
+- Secret、内部ID、stack traceを表示しない。
+
+## TBD
+
+- 1日Post上限と投稿のやり直し。
+- Publicを途中導入する場合のapproval / takedown。
+- Offline cache範囲。
+
+## Risks
+
+- Client stateだけで完了や公開を確定すること。
+- Retryで二重Post、二重承認、二重公開を作ること。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | 中核Flowと重要Stateの初稿 |
+| 0.1.1 | 2026-07-21 | PHASE 5でPrimary ThemeとTheme Correctionの状態・TBDを補強 |
+| 0.1.2 | 2026-07-21 | DEC-009〜010に基づきGroup日付とCompletion member snapshotを確定 |
+| 0.1.3 | 2026-07-21 | DEC-011〜013に基づきPublic OFF、30日削除、即時Completionを反映 |
+| 0.1.4 | 2026-07-21 | DEC-014 / 017に基づきEditor復旧と全Member Inviteを確定 |
+| 0.1.5 | 2026-07-21 | DEC-019に基づきGroup設定revisionとMember除外 / Group削除の承認状態を追加 |

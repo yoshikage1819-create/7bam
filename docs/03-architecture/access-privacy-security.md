@@ -1,0 +1,223 @@
+# Authentication, Authorization, Privacy, and Security
+
+**Status:** DRAFT  
+**Version:** 0.1.5  
+**Last updated:** 2026-07-21  
+**Owner:** Security / Privacy reviewer、Product Owner  
+**Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
+**Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
+**Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-020  
+**Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-027、PRV-001〜PRV-012、SEC-001〜SEC-016
+
+## Security objectives
+
+- Groupの存在、Membership、未完成ZINE、Private Mediaを非参加者から隠す。
+- 公開操作がPrivate production dataを連鎖公開しない。
+- Userが他User、他Group、Platform Adminの操作を実行できない。
+- 誤削除、二重処理、競合からデータを守る。
+- Secret、個人情報、Mediaを必要以上に収集・送信しない。
+
+## Authentication
+
+| ID | Requirement |
+|---|---|
+| AUT-001 | βではSupabase AuthのEmail OTPを使い、認証済みidentityをServerで検証する。 |
+| AUT-002 | 招待されていないUserを自動作成しない。 |
+| AUT-003 | Inviteは一回限り、期限付き、取消可能、hash保存。 |
+| AUT-004 | Session tokenをlog、analytics、URLへ出さない。 |
+| AUT-005 | Mobileのsession保存はOSのsecure storageを使用する候補。 |
+| AUT-006 | Account停止・削除時にsession失効方針を持つ。 |
+| AUT-007 | Magic LinkとSign in with Appleを初期βの認証入口として表示しない。 |
+| AUT-008 | Resend custom SMTPを使い、6桁OTPは10分、同一Email再送60秒、Project全体30通/時、generic error responseとする。 |
+| AUT-009 | Session最大30日。重要操作は15分以内の再認証を要求し、Account停止・削除時は全Sessionを即時失効する。 |
+
+Email OTP / Resend / Session方針はDEC-008 / DEC-016で確定。外部登録、Domain / DNS、Secret入力、Production設定は人間承認が必要。
+
+## Authorization model
+
+RLSは公開schemaとStorage objectの両方で有効にし、policy未定義をdefault denyとして扱う。service role keyをMobileへ置かない。
+
+| Role | Read | Write | Prohibited / TBD |
+|---|---|---|---|
+| unauthenticated | 明示承認され公開中のPublic snapshotのみ。Public機能無効時はなし | なし | Private Group存在を取得不可 |
+| authenticated user | 自分のProfile、招待済み範囲 | 自分の許可操作 | 他Group不可 |
+| Group member | 自Group、Post、Current ZINE | 自Post、許可Page、Approval、Invite、modeに応じた設定 | Platform運営操作、他Memberの単独除外、Group単独削除 |
+| Post author | 自Post | 作成、通常表示から削除 | 参照中Assetの強制物理削除 |
+| ZINE participant | ZINE / Page | lock取得PageのPlacement、Review | 他Page lock回避 |
+| Solo owner | 自Solo | 自Solo操作 | 他User Solo |
+| Researcher | 仮名化Analytics、承認済み最小βデータ | Observation Note | Email、Private Media、Membership変更、削除、公開、Role変更 |
+| Platform Admin | 必要最小限の運営情報。Private MediaはIncident時だけ | Account停止、緊急Invite取消、feature停止、correction、復旧開始 | 最後のAdmin削除、無監査削除、理由・期限なしのPrivate Media Access |
+
+`Platform Admin`は7bam全体の運営RoleでありGroup内Roleではない。OperationsはβではPlatform Adminへ統合する。Role MatrixはDEC-020で確定し、M2 / M7でServer-side Acceptance Testを実施する。
+
+## Permission requirements
+
+| ID | Operation | Server rule |
+|---|---|---|
+| PER-001 | Group read | active Membership必須 |
+| PER-002 | Group invite | active Member全員。同じMember権限でServer検証 |
+| PER-003 | Post create | workspace access、daily gate、quotaを検証 |
+| PER-004 | OTHER create | 本人の当日completed THEME Post必須 |
+| PER-005 | Post delete | author。Platform Adminの緊急hideはIncident reason、再認証、Audit必須で物理削除不可 |
+| PER-006 | Asset read | Private reference accessまたはPublic derivative |
+| PER-007 | Page read | ZINE参加権限 |
+| PER-008 | Page lock acquire | participant、Page unlocked、ZINE editing |
+| PER-009 | Page save | lock owner、lease有効、expected revision一致 |
+| PER-010 | Completion propose | ZINE participant、revision valid、Primary Theme selected |
+| PER-011 | Completion approve | Proposal対象の本人Membershipだけ |
+| PER-012 | Complete | Proposal作成時のeligible Membership snapshot全員の承認。最後の承認で即時Completed。対象Memberが離脱・削除されたProposalは取消す |
+| PER-013 | Public snapshot | 初期βでは常に拒否。途中導入時だけCompleted revision + separate public approvalを新Decisionで定義 |
+| PER-014 | Theme correction | requester rule + Platform Admin review + audit |
+| PER-015 | Platform role change | authorized Platform Admin + 15分以内再認証 + audit + last Admin保護 |
+| PER-016 | Observation note | Researcher自身、対象範囲限定 |
+| PER-017 | Physical delete | retention check + approved job |
+| PER-018 | Audit read | Platform Adminの必要範囲。Researcherは自分のObservation操作だけ |
+| PER-019 | Solo read / write | Solo owner本人だけ |
+| PER-020 | Primary Theme select | ZINE participant、target revisionに保存 |
+| PER-021 | Group settings write | LOCKEDなら拒否。MEMBER_EDITABLEではactive Member全員がname / color / iconをexpected revision付きで変更可能。timezone / modeは拒否し、全Member通知とAuditを残す |
+| PER-022 | Group self leave | active Member本人だけ。進行中Completion / Group action proposalはServerが取消・再計算する。最後のactive Member退出はGroup deleteとしてsoft deleteする |
+| PER-023 | Remove another Member | active Memberが提案でき、targetを除く提案時active Membership snapshot全員の承認が必要。snapshot変化時は取消す |
+| PER-024 | Group delete | active Memberが提案でき、提案時active Membership snapshot全員の承認が必要。実行はsoft delete + retention checkとし、単独物理削除を許可しない |
+| PER-025 | Platform emergency operation | Platform Admin、15分以内再認証、reason / incident ID、Audit。Production restore / deleteは別途人間承認 |
+| PER-026 | Research data read | Researcherはallowlist済み仮名化Event / Noteだけ。Email、Private Media、Secret、raw Auth recordを拒否 |
+| PER-027 | Private Media incident access | Platform Adminに理由、対象、期限を付与した一時Accessだけ。期限切れで自動失効し、readをAuditする |
+
+## Public / Private boundary
+
+- 初期βではPublic route、publish mutation、public derivative生成をServer側でも無効にする。
+- Client feature flagだけでPublicを有効化できないようにする。
+- Private production tableとPublic snapshot tableを分ける。
+- Public object keyからPrivate bucket pathを推測・取得できないようにする。
+- Public snapshot生成時に許可済みfield / derivativeだけcopyする。
+- Private signed URLをPublic HTMLやanalyticsへ保存しない。
+- Snapshot build失敗時に途中公開しない。
+- Takedown時はPublic routeをfail closedで隠す。
+
+## Threat model
+
+| ID | Threat | Severity | Control |
+|---|---|---|---|
+| SEC-001 | Invite URL漏洩・再利用 | High | hash、expiry、one-time claim、identity照合、audit |
+| SEC-002 | Object ID差替え | Critical | 各objectのRLS / authorization、BOLA test |
+| SEC-003 | Private Storage URL露出 | Critical | private bucket、短命URL、public derivative分離 |
+| SEC-004 | Clientでrole改変 | Critical | Server claim / DB roleのみ信頼 |
+| SEC-005 | Completion / Approval偽造 | High | actor identity、unique approval、revision binding |
+| SEC-006 | Lock競合・上書き | High | lease token、expected revision、conflict response |
+| SEC-007 | 長尺 / 大容量Video濫用 | High | quarantine、actual duration / MIME / bytes検証、quota |
+| SEC-008 | service key流出 | Critical | client禁止、secret manager、rotation runbook |
+| SEC-009 | Admin誤操作 | Critical / High | least privilege、reconfirmation、audit、backup |
+| SEC-010 | Analyticsへの個人情報 | High | allowlist properties、content禁止、retention |
+| SEC-011 | 二重Post / 二重公開 | High | idempotency、unique constraints、state machine |
+| SEC-012 | Account deletionで作品破損 | High | post / asset / reference分離、review |
+| SEC-013 | Public生成途中の露出 | Critical | fail closed、全Page成功後にatomic publish |
+| SEC-014 | Feature flagによる権限代替 | High | RLS / Server permissionを常時適用 |
+| SEC-015 | 一人によるMember除外・Group削除 | Critical / High | member snapshot承認、soft delete、revision、audit |
+| SEC-016 | BackupからのPrivate Media漏洩 | Critical | encryption、独立Access、secret分離、restore audit、30日retention |
+
+OWASP object-level authorizationをGroup、Post、ZINE、Page、Asset、Admin操作の全API / functionで検証する。
+
+## Privacy data inventory
+
+| Data | Purpose | Visibility | Retention |
+|---|---|---|---|
+| Email / Auth identity | 認証・招待 | User / authorized Platform Admin | TBD |
+| username / profile | 作品内Credit / User表示 | Contextによる | TBD |
+| Group membership | Private共同制作 | Group / authorized Platform Admin | TBD |
+| Photo / processed Video | Post / ZINE | Privateまたはapproved public derivative | Reference rule + TBD |
+| Original long Video | 端末処理だけ | Serverへ送らない | 端末任せ |
+| Analytics event | β検証 | authorized Ops / Researcher | TBD |
+| Observation note | 定性調査 | authorized Researcher | TBD |
+| Audit record | Security / Operation | authorized Platform Admin / reviewer | TBD |
+
+## Data minimization
+
+| ID | Privacy requirement |
+|---|---|
+| PRV-001 | Media内容、Comment本文、不要な位置情報をAnalyticsへ入れない。 |
+| PRV-002 | ResearcherへEmailやPrivate Mediaを標準表示しない。 |
+| PRV-003 | Error monitorへtoken、object URL、Media、本文を送らない。 |
+| PRV-004 | Observation Noteはpseudonymous idと必要なtagを中心にする。 |
+| PRV-005 | Platform Admin accessは目的、期間、操作をAuditする。 |
+| PRV-006 | Original long VideoをServerへ送らない。 |
+| PRV-007 | 公開snapshotには承認済みfieldとderivativeだけを含める。 |
+| PRV-008 | Account停止、Profile非表示、Post削除、Asset削除を分離する。 |
+| PRV-009 | Retention期間と削除例外をUserへ説明可能にする。 |
+| PRV-010 | 第三者Service追加前に送信Data、目的、保持、移転をReviewする。 |
+| PRV-011 | Storage Backupは暗号化し、App / Mobileと異なるAccess keyを使い、日次copyを30日後に削除する。 |
+| PRV-012 | Platform AdminのPrivate Media AccessはIncident対応に必要な対象・期間だけとし、reasonとreadをAuditする。 |
+
+## Account deletion
+
+DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を確定する。
+
+1. Account停止受付時にLoginを停止し、active sessionを即時失効する。
+2. Profileを直ちに通常表示から隠し、30日以内に削除または匿名化する。
+3. Postを通常表示から即時削除する。
+4. Completed ZINE内のCreditは`Deleted user`等へ匿名化し、参照中Assetは作品が参照する間保持する。
+5. unreferenced Assetは削除起点から30日後にPrimary Storageから物理削除する。暗号化Backup copyは最終copyから30日以内に失効し、削除起点から最大約60日残る可能性をUser説明とPrivacy Reviewの対象にする。
+6. Audit / legal retention。
+
+一括cascade deleteを実装しない。
+
+## Secret management
+
+- env file、source、screenshot、issue、chatへproduction secretを貼らない。
+- publishable keyとservice role keyを区別する。
+- environmentごとにsecretを分離する。
+- rotation、失効、所有者、最終更新日を運用手順へ記録する。
+- Secret作成・入力・rotationは人間承認。
+
+## Audit
+
+最低field：
+
+- actor pseudonymous ID。
+- role。
+- action。
+- target type / ID。
+- result。
+- reason code。
+- correlation ID。
+- timestamp。
+- minimal metadata。
+
+Auditを通常Userが変更・削除できない。DB superuserレベルの完全なtamper-proofは保証しないため、Backupと外部Reviewを併用する。
+
+## Security acceptance gates
+
+- 非MemberでGroup / Post / ZINE / Assetをreadできない。
+- 他MemberとしてApproval / lock / deleteできない。
+- Private objectをPublic snapshot経由以外で取得できない。
+- service role keyがbundle / source / logsにない。
+- Permission testとtakedown / rollback testが通る。
+- Group設定、Member除外、Group削除の同権限・承認negative testが通る。
+- Platform Admin / Researcher分離と期限付きPrivate Media Access testが通る。
+
+## Expert Review
+
+- Privacy Policy、利用規約、個人情報保護法、越境移転。
+- 公開同意、肖像権、著作権、未成年。
+- Account deletionと作品保持。
+- RLS / Storage policy / Platform Admin権限。
+
+## TBD
+
+- Researcherのusername表示範囲。初期値は非表示。
+- provider backupに残る削除Data、Public途中導入時のtakedown、signed URL期限。
+
+## Risks
+
+- UIで非表示にしたため安全だと判断すること。
+- Platform Adminの利便性を理由にservice roleを広く使うこと。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | Auth / RLS / Privacy / Threat初稿 |
+| 0.1.1 | 2026-07-21 | PHASE 5でPermission・Security・Privacy要件IDと未認証境界を補強 |
+| 0.1.2 | 2026-07-21 | DEC-008〜010に基づきEmail OTPとCompletion snapshot権限を反映 |
+| 0.1.3 | 2026-07-21 | DEC-011〜013に基づきPublic拒否、Account削除、Completion条件を更新 |
+| 0.1.4 | 2026-07-21 | DEC-016〜017に基づきResend AuthとGroup同権限を定義 |
+| 0.1.5 | 2026-07-21 | DEC-018〜020に基づきBackup Privacy、Group破壊操作、Platform Role Matrixを確定 |

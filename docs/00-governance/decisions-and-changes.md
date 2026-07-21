@@ -1,0 +1,122 @@
+# Decisions and Change Control
+
+**Status:** DRAFT  
+**Version:** 0.1.5  
+**Last updated:** 2026-07-21  
+**Owner:** Founder / Product Owner  
+**Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
+**Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
+**Source references:** SRC-001〜SRC-003、外部公式調査  
+**Decision references:** DEC-001〜DEC-020  
+**Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
+
+## Decision log
+
+| ID | Date | Status | Decision | Reason |
+|---|---|---|---|---|
+| DEC-001 | 2026-07-20 | CONFIRMED | Expo / React Native / TypeScript + Supabaseをβ基盤にする | iOS実装速度、Codex保守性、Postgres RLS |
+| DEC-002 | 2026-07-20 | CONFIRMED | クローズドβはiOS / TestFlightのみ | Founderと予定参加者がiOSを利用 |
+| DEC-003 | 2026-07-20 | CONFIRMED | 写真βを先行し、VideoはM5安全検証通過後に限定有効化 | 端末加工とServer検証の未確定リスクを隔離 |
+| DEC-004 | 2026-07-20 | BETA TEST | βのGroup ZINE Completionは全active memberの明示承認 | β段階の心理的安全性を優先。恒久判断ではない |
+| DEC-005 | 2026-07-20 | CONFIRMED | Otherは本人が当日のTheme Postを完了後に解放 | Themeを日次入口として守る |
+| DEC-006 | 2026-07-20 | CONFIRMED | Editor lockはPage単位 | 同一Page競合を防ぎつつ他Page編集を可能にする |
+| DEC-007 | 2026-07-21 | CONFIRMED | 領域別正本構成を採用し、docs/INDEX.mdを追加 | 非エンジニアとGPT-5.6 Solの文書発見性を両立 |
+| DEC-008 | 2026-07-21 | CONFIRMED | βのログイン方式はSupabase AuthのEmail OTP（一回限りの認証コード）を採用 | 少人数βで案内・問題対応しやすく、Magic Linkのアプリ復帰問題を避ける |
+| DEC-009 | 2026-07-21 | CONFIRMED | Group作成時にIANA timezoneを一つ設定し、β中は固定する | Group全員が同じTheme日付を共有し、端末時刻差でgateを変えない |
+| DEC-010 | 2026-07-21 | CONFIRMED | Completion Proposal作成時のactive Membership集合を承認対象として固定する。対象Memberの離脱・削除時はProposalを取消して再作成する | 承認者の途中変更とMembership変更による承認回避を防ぐ |
+| DEC-011 | 2026-07-21 | CONFIRMED | 初期クローズドβではPublic ZINEを無効にする。検証進行を見て途中導入を検討できるが、別Decision、Feature Gate、法務・Privacy・Security Reviewなしに有効化しない | Private共同制作を先に安全・短期間で検証する |
+| DEC-012 | 2026-07-21 | PROVISIONAL / EXPERT REVIEW | Postは削除時に即時非表示。未参照Assetは30日復旧期間後に物理削除。ZINE参照中Assetは参照終了まで保持。Account停止時はsessionを即時失効し、Profileを30日以内に削除または匿名化 | 誤削除からの復旧と作品保持を両立し、無期限保持を避ける |
+| DEC-013 | 2026-07-21 | CONFIRMED | Primary ThemeをCompletion Proposal前に必須選択する。24時間待機は設けず、最後のeligible member承認で即時Completed / lockする | 全員明示承認を維持しつつ、状態と実装を単純にする |
+| DEC-014 | 2026-07-21 | CONFIRMED | Page lockは60秒lease・20秒heartbeat。接続確認不能時はread-only、expected revision一致時だけ再保存。Undo / Redoは20操作、Server page revisionは直近20件を最大30日保持 | 競合上書きとデータ損失を防ぎつつoffline mergeを避ける |
+| DEC-015 | 2026-07-21 | CONFIRMED / M5 GATE | VideoはiPhoneで1〜5秒へTrim・圧縮し、processed clipだけをquarantineへ送る。Serverは実内容を検査し、再圧縮せず合格Clipを昇格する | 長尺原本の送信、worker費用、Privacyリスクを抑える |
+| DEC-016 | 2026-07-21 | CONFIRMED / EXTERNAL SETUP APPROVAL | Email OTPのcustom SMTPはResend。OTPは6桁・10分、再送60秒、Project 30通/時。Session最大30日、重要操作は15分以内の再認証、停止・削除時は全Sessionを即時失効 | 10〜20人βで設定しやすく、既定SMTPの制約を避ける |
+| DEC-017 | 2026-07-21 | CONFIRMED | Group Adminを設けずactive Memberは同じGroup権限を持ち、全員が招待できる。作成者は作成時に設定を固定するかMember変更可能にするか選ぶが、作成後の特別権限は持たない | 親しい少人数Group内に権限差を作らない |
+| DEC-018 | 2026-07-21 | CONFIRMED / EXTERNAL SETUP GATE | Supabaseの毎日Database Backupと、独立Access境界に置く暗号化済みStorage Assetの日次copyを組み合わせる。Asset copyは30日保持、月1回isolated stagingへ復元し、RPO / RTO目標を各24時間とする | Database BackupにStorage object本体が含まれないため、ZINEを構成するMediaを別経路で保護する |
+| DEC-019 | 2026-07-21 | CONFIRMED | `MEMBER_EDITABLE`では全active Memberが名前・色・iconを直接変更でき、revision、Audit、全員通知を残す。timezoneとsettings modeは固定。本人退出は直接、他Member除外は対象外全員、Group削除は全員の承認を必要とする | Member間の同権限を維持しつつ、日常設定と破壊的操作の重さを分ける |
+| DEC-020 | 2026-07-21 | CONFIRMED | 7bam全体の運営Roleは`PLATFORM_ADMIN`と`RESEARCHER`の2種類。OperationsはPlatform Adminへ統合し、Researcherには仮名化Analytics / Observationだけを許可する。Private Mediaへの運営AccessはIncident時の理由・期限・Audit付きに限定する | 小規模βで管理可能なRole数のまま、調査と強い運営操作を分離する |
+
+## Decision対象
+
+次はDecision logへ記録する。
+
+- Product原則、β Scope、技術構成、認証。
+- Database、Storage、公開範囲、データ保持、Admin権限。
+- Video処理、Analytics、β配布。
+- 大きなDesign変更。
+
+小さなUI調整は、ScreensまたはDesign SystemのChange historyへ記録する。
+
+## Change Request
+
+新条件はCR-xxxとして登録し、次を順に確認する。
+
+1. 変更要約。
+2. Product。
+3. UX。
+4. Screen。
+5. State。
+6. Data。
+7. Permission。
+8. Analytics。
+9. Test。
+10. Operation。
+11. Security。
+12. Privacy。
+13. Cost。
+14. Migration。
+15. 影響する正本文書。
+16. Product原則との衝突。
+17. 必要な人間判断。最大3問。
+18. 承認。
+19. 正本とLink更新。
+20. Acceptance Test更新。
+21. Version / Last updated更新。
+22. 横断監査。
+
+## Principle change
+
+Product原則の変更が必要な場合、通常のCRとして更新しない。
+
+~~~text
+PRINCIPLE CHANGE REVIEW REQUIRED
+~~~
+
+を表示して停止し、Founder / Product Ownerの明示承認を求める。
+
+## Status遷移
+
+~~~text
+PROPOSED
+→ REVIEWED
+→ APPROVED / REJECTED
+→ IMPLEMENTED
+→ VERIFIED
+~~~
+
+Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision IDを記録する。
+
+## 変更権限
+
+- Founder / Product Owner：Product、Scope、Design、公開の最終判断。
+- 技術提案者 / Codex：根拠・比較・影響・推奨を提示できるが、承認を代行しない。
+- 外部専門家：法務・Privacy・Security判断をレビューする。
+
+## TBD
+
+- GitHub導入後のIssue / PRとCR IDの接続方法。
+
+## Risks
+
+- 会話だけで決まり、Decision logへ反映されないこと。
+- 旧仕様を削除して判断経緯を失うこと。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | PHASE 1〜3の明示判断を初期登録 |
+| 0.1.1 | 2026-07-21 | PHASE 5でDecision IDとRequirement IDの責務を分離 |
+| 0.1.2 | 2026-07-21 | DEC-008〜010としてAuth、Group timezone、Completion member snapshotを記録 |
+| 0.1.3 | 2026-07-21 | DEC-011〜013として初期Public OFF、30日Retention、Completion確定条件を記録 |
+| 0.1.4 | 2026-07-21 | DEC-014〜017としてEditor、Video、Auth、Group member同権限を記録 |
+| 0.1.5 | 2026-07-21 | DEC-018〜020としてRecovery、Group設定・破壊操作、Platform Roleを確定 |

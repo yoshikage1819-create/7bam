@@ -1,0 +1,181 @@
+# 7bam Codex Working Agreement
+
+**Status:** IMPLEMENTATION BASELINE  
+**Version:** 0.1.2  
+**Last updated:** 2026-07-21  
+**Owner:** Founder / Product Owner  
+**Canonical responsibility:** Codexの作業範囲、安全境界、検証・報告規則  
+**Related documents:** [文書索引](docs/INDEX.md)、[実装計画](docs/06-delivery/milestones-and-work-packages.md)  
+**Source references:** SRC-001、OpenAI Codex公式ガイダンス  
+**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-020  
+**Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-012
+
+## Codex requirements
+
+| ID | Requirement |
+|---|---|
+| OPS-CODEX-001 | 作業開始時にdocs/INDEX.mdから必要な正本を特定する。 |
+| OPS-CODEX-002 | Goal、Context、Constraints、Done whenを確認する。 |
+| OPS-CODEX-003 | 一度に一つの小さな成果を扱う。 |
+| OPS-CODEX-004 | TBD、MISSING、CONFLICTを推測で確定しない。 |
+| OPS-CODEX-005 | 外部書込み、課金、Secret、Production変更は人間承認を得る。 |
+| OPS-CODEX-006 | Product原則変更時は指定文言を表示して停止する。 |
+| OPS-CODEX-007 | 変更後に利用可能なTest、typecheck、lint、buildを実行する。 |
+| OPS-CODEX-008 | UI変更をrenderし、Accessibilityと主要stateを確認する。 |
+| OPS-CODEX-009 | 同じ修正loopを最大3回とする。 |
+| OPS-CODEX-010 | 既存のUser変更と無関係なrefactorを混ぜない。 |
+| OPS-CODEX-011 | 実行できない検証を成功扱いせず報告する。 |
+| OPS-CODEX-012 | Outcome、Changed files、Requirements、Validation、Risk、Approvalを報告する。 |
+
+## 最初に行うこと
+
+1. [docs/INDEX.md](docs/INDEX.md)を読む。
+2. INDEXの作業別ルートから、必要な正本文書だけを読む。
+3. reference配下を現行仕様として使わない。
+4. Goal、Context、Constraints、Done whenを確認する。
+5. 不足が結果を大きく変える場合だけ、最大3問で確認する。
+
+## 仕様の優先順位
+
+1. 現在のユーザーによる明示判断。
+2. docs配下の正本。
+3. decisions-and-changesの承認済みDecision。
+4. reference配下の資料。
+5. 外部一般論。
+
+TBDを推測で確定しない。外部ベストプラクティスで7bam固有のProduct原則を変更しない。
+
+## 変更してはいけない原則
+
+- 個人のセンス、投稿数、人気、貢献度を競わせない。
+- Groupと未完成ZINEを非公開にする。
+- 他人の素材を本人の同意なく個人公開しない。
+- 元の長尺VideoをServer保存しない。
+- ZINEが参照中のAssetを物理削除しない。
+- Real-time共同編集へ拡張しない。
+- 人間の美的判断をCodexだけで確定しない。
+
+変更が必要なら次を表示し、編集せず停止する。
+
+~~~text
+PRINCIPLE CHANGE REVIEW REQUIRED
+~~~
+
+## 現在のβ実装範囲
+
+- PHASE 6は条件付きで実装開始可能。最初はM0のRepository監査とM1のmock UIから始める。
+- iOS / TestFlight、Expo / React Native / TypeScript + Supabaseを承認済み基盤とする。
+- Photo coreを先行し、VideoはM5合格前、Publicは別Decision前に有効化しない。
+- Group Adminを作らず、active Member全員がInvite可能。Group内role列を追加しない。
+- Member除外 / Group削除はRSK-016解決までfeature OFFにし、既存Post / Assetの扱いを推測しない。
+- 外部Service、Database、Secret、Production、deploy、TestFlightはこの実装開始判定に含まれない。
+
+## 自動実行可能
+
+- Workspace内のファイル読取。
+- 承認済み範囲のLocal編集。
+- format、lint、typecheck、unit test、静的解析。
+- non-destructive build。
+- Local link検査。
+- test fixture生成。
+- 変更対象画面のLocal screenshot。
+
+## 人間承認が必要
+
+- 外部書込み、Deploy、TestFlight配布、main merge。
+- 課金、外部サービス登録、新規Service導入。
+- Secret、API key、Production DB、公開設定。
+- migration適用、データ削除、Backup復元。
+- 大きなDependency追加。
+- β範囲拡大、Product原則変更。
+- 承認済み文書構成の変更。
+
+## 現在のコマンド
+
+M0で新規local Repositoryとpackage scriptsを確認した。成功した実測commandだけを記載する。
+
+| Check | Command |
+|---|---|
+| install | `npm.cmd ci` |
+| local run | `$env:CI='1'; $env:EXPO_NO_TELEMETRY='1'; npm.cmd run start:offline -- --port 8081` |
+| format | TBD |
+| lint | `npm.cmd run lint` |
+| typecheck | `npm.cmd run typecheck` |
+| unit test | `npm.cmd test` |
+| integration test | TBD |
+| build | `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` |
+| migration dry run | TBD |
+| rollback verification | TBD |
+
+Node.js `v24.15.0` / npm `11.12.1`で実測。詳細結果と既知Riskは`README.md`の「Local Repository / M0実測」を参照する。
+
+## 作業単位
+
+- 一度に一つの画面、状態遷移、Entity、Permission ruleまたはTest群を扱う。
+- 変更前に対象Requirement IDとAcceptance Test IDを列挙する。
+- 変更と無関係なリファクタリングを混ぜない。
+- 既存のユーザー変更を上書きしない。
+- 大きな作業はPlanを提示し、承認済みWork packageへ分割する。
+
+## 検証
+
+変更後に、利用可能な範囲で次を実行する。
+
+1. 対象機能のテスト。
+2. typecheck / lint。
+3. 影響範囲のbuildまたはsmoke test。
+4. UI変更ではiPhone小画面と標準画面をrenderして確認。
+5. Accessibility、Loading、Empty、Error、Retryを確認。
+6. Git diff相当で変更範囲を確認。
+
+実行できない確認は、成功したように扱わず理由を報告する。
+
+## 反復と停止
+
+- 同じ修正ループは最大3回。
+- 各監査は最大3PASS。
+- 同じ失敗が2回続いたら原因を整理する。
+- 3回後もCritical / High、test failure、仕様衝突が残る場合は停止する。
+- 無制限の自律処理、再帰的なAgent展開、外部書込みは禁止。
+
+## 変更報告
+
+~~~text
+Outcome:
+何が完成したか
+
+Changed files:
+変更したファイル
+
+Requirements:
+対応したRequirement ID / Test ID
+
+Validation:
+実行した確認と結果
+
+Not validated:
+未確認事項と理由
+
+Risks / TBD:
+残件
+
+Approval needed:
+次に人間承認が必要な操作
+~~~
+
+## TBD
+
+- Repository確認後の実コマンド。
+- Branch、PR、review運用。
+
+## Risks
+
+- 指示を巨大化すると重要な境界が埋もれる。詳細仕様は正本文書を参照する。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | GPT-5.6 SolのCodex運用を考慮した初稿 |
+| 0.1.1 | 2026-07-21 | PHASE 5でCodex運用要件IDを明文化 |
+| 0.1.2 | 2026-07-21 | PHASE 6の条件付き実装範囲、Public / Video / Group lifecycle Gateを追加 |

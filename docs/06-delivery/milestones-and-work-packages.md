@@ -1,0 +1,315 @@
+# Milestones and Codex Work Packages
+
+**Status:** DRAFT  
+**Version:** 0.1.5  
+**Last updated:** 2026-07-21  
+**Owner:** Founder / Product Owner  
+**Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
+**Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
+**Source references:** SRC-001、OpenAI Codex公式Best Practices  
+**Decision references:** DEC-001〜DEC-020  
+**Requirement IDs:** M-000〜M-008
+
+## Milestone overview
+
+| ID | Milestone | Outcome |
+|---|---|---|
+| M-000 | 仕様・Repository・環境 | 安全に作業できる入口と検証command |
+| M-001 | Mock UI骨格 | 主要画面を実Dataなしで比較可能 |
+| M-002 | Auth・Invite・Group・Solo | Private membership境界 |
+| M-003 | Photo・Theme・Other | 写真の中核Daily flow |
+| M-004 | Editor・Final Review・Reader | Page lockとCompleted ZINE |
+| M-005 | 最大5秒Video | 安全検証を通った限定Video |
+| M-006 | Feed・Profile | 最小Discovery / Archive |
+| M-007 | Platform Admin・Analytics | β運用と観測 |
+| M-008 | QA・Security・TestFlight | β開始判定 |
+
+## M-000 仕様・Repository・環境
+
+Codex：
+
+- 実Repository構造をread-only監査。
+- package manager、実command、既存変更を確認。
+- root AGENTSのTBD commandを実測結果で更新。
+- mock / staging / production境界案を提示。
+- docs link / ID checkerを追加候補として実装。
+
+人間：
+
+- Repository / GitHub access。
+- Branch rule。
+- Apple / Expo / Supabase等の外部作成承認。
+- Design review端末一覧。
+
+Done when：
+
+- Critical / HighなRepository矛盾が整理済み。
+- 実行成功したinstall / lint / typecheck / test / build commandが記録済み。
+- SecretなしでMock appが起動。
+- 外部書込みなし。
+
+## M-001 Mock UI骨格
+
+Scope：
+
+- Today投稿前 / 後。
+- Navigation骨格。
+- Group。
+- Reader。
+- Editor lock表示。
+- Loading / Empty / Error。
+
+Done when：
+
+- Mock dataだけでiOS preview。
+- 小画面・標準画面・文字拡大Screenshot。
+- 人間がDesign比較を承認。
+- Auth / DB / Storageをまだ接続しない。
+
+## M-002 Auth・Invite・Group・Solo
+
+Scope：
+
+- Supabase AuthのEmail OTP。
+- one-time Invite。
+- Membership。
+- Private Group RLS。
+- Solo owner boundary。
+- LOCKED / MEMBER_EDITABLE Group settings。
+- 本人退出、他Member除外承認、Group削除承認。
+
+Done when：
+
+- TST-001〜004、TST-033〜034、TST-039〜041、TST-055〜058、TST-062〜067。
+- 非Member negative tests。
+- service roleがMobileにない。
+- Resend account、Domain / DNS、SMTP secretが人間承認済みで、OTP limit / session失効Testが成功。
+- RSK-016が解決するまでMember除外 / Group削除をfeature OFFにし、Codexが既存contentの扱いを推測しない。
+
+## M-003 Photo・Theme・Other
+
+Scope：
+
+- Today Theme。
+- Photo upload。
+- 本人Theme Post後のOther。
+- Post hide / Asset reference。
+- Group作成時に固定するIANA timezoneとServer算出group local date。
+
+Done when：
+
+- TST-005〜013、TST-042、TST-045〜046。
+- Retryで一Post。
+- Timezone rule承認済み。
+- Retention / deletionのHigh gapが解決。
+
+## M-004 Editor・Final Review・Reader
+
+Scope：
+
+- Page-level lock。
+- non-destructive Placement。
+- revision / conflict。
+- Proposal作成時のeligible member snapshot全員によるApproval。
+- Proposal前のPrimary Theme必須選択と、最後の承認による即時Completion。
+- Completed lock。
+- Private Reader。
+
+Done when：
+
+- TST-014〜021、TST-035、TST-043、TST-047〜051。
+- Timeout / disconnect / recovery / undoの仕様承認。
+- Review revision変更時のApproval invalidation。
+- Visual acceptance。
+
+## M-005 最大5秒Video
+
+M-005は写真β開始の前提ではなく、独立Gate。
+
+Scope：
+
+- iOS trim / compression Spike。
+- thumbnail。
+- quarantine。
+- Server duration / MIME / bytes inspection。
+- promotion / cleanup。
+- playback / Data Saver / Reduced Motion。
+
+Done when：
+
+- TST-025〜029、TST-052〜054。
+- Original long VideoがServerへ送られない。
+- Worker、cost、privacy、secretが承認済み。
+- 失敗時はfeature flag OFFのままM-006へ進める。
+
+## M-006 Feed・Profile
+
+Scope：
+
+- Private Completed Readerへの入口。
+- 初期βではPublic snapshot / Public Feedを無効化。
+- β進行中に別DecisionとReview Gateが通った場合だけPublicを追加。
+- 最小Profile。
+
+Done when：
+
+- 初期βではTST-044によりPublic UI / Server mutation / routeが無効。
+- 途中導入する場合はPublic approval / takedown / Privacy ReviewとTST-022〜024を追加Gateにする。
+- Private最小Profileのvisual acceptance。
+- 個人Rankingなし。
+
+## M-007 Platform Admin・Analytics
+
+Scope：
+
+- 緊急Invite取消 / member monitoring。
+- Platform Admin / Researcherの2Roleと最小権限。
+- Incident単位の期限付きPrivate Media Access。
+- Core funnel。
+- Audit。
+- Observation Note。
+
+Done when：
+
+- DEC-020のRole MatrixがServerで実装されている。
+- TST-030〜031、TST-036、TST-038、TST-068〜069。
+- Analytics content allowlist。
+- RetentionとTest Group除外。
+
+## M-008 QA・Security・TestFlight
+
+Scope：
+
+- 全Acceptance。
+- Security review。
+- Backup / Restore / Rollback。
+- Monitoring / cost alert。
+- TestFlight。
+
+Done when：
+
+- Critical = 0、High = 0。
+- TST-032、TST-037、TST-059〜061を含む全rehearsal成功。
+- Database毎日Backup、Storage日次copy連続3回、月次restore scheduleを確認。
+- Privacy / Terms / Expert Review完了。
+- Product Ownerが主要画面を承認。
+- TestFlight配布を人間が明示承認。
+
+## Codex task template
+
+~~~text
+Task ID:
+M-xxx / TASK-xxx
+
+Goal:
+一つの検証可能な結果
+
+Context:
+読む正本文書、Requirement ID、Test ID
+
+Constraints:
+変更禁止範囲、外部操作、Dependency、Design判断
+
+Files in scope:
+変更可能Path
+
+Done when:
+Test、render、Screenshot、diff、report
+
+Permissions:
+自動実行可能な操作
+
+Stop when:
+失敗回数、仕様衝突、Critical / High、承認が必要な操作
+~~~
+
+## Model / reasoning recommendation
+
+現行OpenAI公式ガイダンスに基づく初期値。実測で調整する。
+
+| Work | Model | Reasoning | Why |
+|---|---|---|---|
+| Product / Architecture / Security横断 | GPT-5.6 Sol | high〜xhigh | 複数正本とRiskを統合 |
+| 重要実装 / debug | GPT-5.6 Sol | high | 変更と検証を一貫 |
+| 小さく明確なUI / unit task | GPT-5.6 Sol | medium | 速度と品質 |
+| 大量read-only scan | GPT-5.6 Terra候補 | medium | 費用・速度。ただし導入は任意 |
+| 機械的link / format確認 | 利用可能な低コストmodel | low | 判断を含めない |
+
+reasoningを高くする前に、Goal、Done when、対象文書、Testが不足していないか確認する。maxを標準にしない。
+
+## Codexが担当
+
+- 承認済み範囲のlocal code / docs。
+- unit / integration / E2E test。
+- Mock fixture。
+- Screenshotとdiff。
+- RLS policy候補とnegative test。
+- migration案とdry run。
+- 影響分析。
+
+## 人間が担当
+
+- Product / Scope / Design最終判断。
+- 外部Service、契約、課金、Secret。
+- Production / migration / deploy / distribution。
+- Privacy / Terms / public approval。
+- AcceptanceとGo / No-Go。
+
+## Design checkpoints
+
+- M1：Today、Navigation、Reader。
+- M3：Capture、Today投稿後、Group progress。
+- M4：Editor lock、Final Review、Reader。
+- M6：Feed、Profile。
+- M7：Platform Admin。
+
+1回最大3問、同じcontent / stateでA/B/C比較する。
+
+## External review checkpoints
+
+- M2：Auth / Invite / RLS。
+- M3：Privacy / retention / Photo rights。
+- M4：Completion / public consent。
+- M5：Video privacy / processor。
+- M7：Platform Admin / Researcher。
+- M8：Security / legal / recovery。
+
+## First five implementation tasks after PHASE 6
+
+1. Repository read-only auditと実command確認。
+2. Docs link / Requirement ID validationのlocal script。
+3. Mock Expo shellとToday投稿前screen。
+4. Today投稿後 / Group progressのmock state。
+5. Reader / Page navigationのmock state。
+
+外部Service、Auth、DB作成は最初の5Taskへ入れない。
+
+## Stop conditions
+
+- Goalが二つ以上に広がる。
+- 正本間の重大矛盾。
+- 承認されていないDependency / Serviceが必要。
+- Production / external writeが必要。
+- 同じ失敗が2回、同じ修正loopが3回。
+- Testなしで重要stateを変更しようとする。
+
+## TBD
+
+- Repository確認後のTask size、command、branch rule。
+- β期間と最終schedule。
+
+## Risks
+
+- Milestone名を理由に、一度に大きな変更をCodexへ依頼すること。
+- Model能力を権限・Test・Reviewの代替にすること。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | M0〜M8とCodex Task template初稿 |
+| 0.1.1 | 2026-07-21 | PHASE 5でAcceptance追跡とRequirement ID正本を補正 |
+| 0.1.2 | 2026-07-21 | DEC-008〜010をM2〜M4のScopeとDone条件へ反映 |
+| 0.1.3 | 2026-07-21 | DEC-011〜013をM3 / M4 / M6のGateへ反映 |
+| 0.1.4 | 2026-07-21 | DEC-014〜017のEditor lock、Video profile、Auth、Group内同権限をM2 / M4 / M5へ反映 |
+| 0.1.5 | 2026-07-21 | DEC-018〜020のRecovery Gate、Group governance、Platform RoleをM2 / M7 / M8へ反映 |

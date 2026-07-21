@@ -1,0 +1,208 @@
+# Logical and Physical Data Model
+
+**Status:** DRAFT  
+**Version:** 0.1.4  
+**Last updated:** 2026-07-21  
+**Owner:** Technical reviewer / Data owner  
+**Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
+**Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
+**Source references:** SRC-001  
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-020  
+**Requirement IDs:** DAT-001〜DAT-031
+
+## Model原則
+
+- UUID等の内部IDを公開権限とみなさない。
+- created_at / updated_atはUTC。
+- ThemeとPost gateに使用したgroup_local_dateを保存する。
+- Soft delete、visibility、物理Asset削除を分離する。
+- Public snapshotとPrivate production modelを分離する。
+- PlacementはAssetを非破壊参照する。
+- Enum値は任意文字列にせずmigrationで管理する。
+- すべてのCritical mutationはrevisionまたはtransactionを持つ。
+
+## Logical model
+
+| ID | Entity | Purpose | Key relations |
+|---|---|---|---|
+| DAT-001 | User | Auth identityとのdomain対応 | Profile、Membership |
+| DAT-002 | Profile | username、display情報、timezone | User |
+| DAT-003 | Group | Private制作単位 | Membership、Invite、ZINE |
+| DAT-004 | Membership | UserとGroupの同権限な関係 | status |
+| DAT-005 | Invite | 招待・claim | Group、inviter、claimed user |
+| DAT-006 | GroupSettings | timezone、color等 | Group |
+| DAT-007 | SoloWorkspace | Userの一人制作単位 | Solo ZINE |
+| DAT-008 | Theme | theme dateと表示内容 | Group local date |
+| DAT-009 | Post | THEME / OTHER / FREE投稿 | User、workspace、Asset |
+| DAT-010 | Asset | 保存実体の台帳 | Photo / Video / Thumbnail |
+| DAT-011 | UploadAttempt | upload / retry / idempotency | Asset / Post |
+| DAT-012 | ProcessingJob | Video検証・昇格 | Asset |
+| DAT-013 | Zine | 制作中・Completed作品 | Group / Solo、Page |
+| DAT-014 | Page | ZINEの順序付きPage | Placement、PageLock |
+| DAT-015 | Placement | Assetの非破壊配置 | Page、Asset |
+| DAT-016 | PageLock | Page単位lease | Page、Membership |
+| DAT-028 | PageRevision | Page保存履歴と復旧 | Page、editor Membership |
+| DAT-017 | CompletionProposal | 固定revisionと承認対象snapshotのReview | Zine |
+| DAT-018 | CompletionApproval | Proposal対象Memberごとの回答 | Proposal、CompletionEligibleMember |
+| DAT-027 | CompletionEligibleMember | Proposal作成時の承認対象Membership snapshot | Proposal、Membership |
+| DAT-019 | PrimaryTheme | ZINEの主要Theme | Zine、Theme |
+| DAT-020 | PublicSnapshot | 公開専用の不変表現 | Completed Zine revision |
+| DAT-021 | AssetReference | ZINE / SnapshotからAsset参照 | Asset |
+| DAT-022 | ThemeCorrectionRequest | Theme訂正申請 | requester、reviewer |
+| DAT-023 | PlatformRole | 7bam全体のPLATFORM_ADMIN / RESEARCHER権限 | User |
+| DAT-024 | ObservationNote | Researcher観察 | pseudonymous subject |
+| DAT-025 | AnalyticsEvent | β行動Event | pseudonymous ids |
+| DAT-026 | AuditRecord | 重要操作履歴 | actor、target |
+| DAT-029 | GroupSettingRevision | Group設定変更履歴 | Group、actor、revision |
+| DAT-030 | GroupActionProposal | Member除外 / Group削除の承認対象snapshot | Group、proposer、target Member候補 |
+| DAT-031 | GroupActionApproval | Group action対象Memberごとの承認 | GroupActionProposal、Membership |
+
+## Core relations
+
+~~~text
+User ─ Membership ─ Group
+Group ─ Zine ─ Page ─ Placement ─ Asset
+Page ─ PageLock
+Zine ─ CompletionProposal ─ CompletionApproval
+Completed Zine revision ─ PublicSnapshot
+Asset ─ AssetReference ─ Zine / PublicSnapshot
+~~~
+
+## Physical schema candidate
+
+名称はM0 / M2のschema reviewで確定する。ここでは責務と必須制約を示す。
+
+### Identity / Group
+
+| Table | Key fields | Required constraints |
+|---|---|---|
+| users | id、auth_user_id、status、deleted_at | auth_user_id unique |
+| profiles | user_id、username、display_name、timezone | username unique / normalized rule TBD |
+| groups | id、status、created_by、created_at | private default |
+| memberships | id、group_id、user_id、status、joined_at | active group_id + user_id unique。Group内role列を作らない |
+| invites | id、group_id、token_hash、email_hash候補、expires_at、claimed_at、revoked_at | token_hash unique、one claim |
+| group_settings | group_id、display_name、timezone_iana、timezone_locked_at、settings_mode、color_token、icon_token、revision、updated_by | group_id unique、timezone / settings_modeはβ中immutable、expected revision更新 |
+| group_setting_revisions | id、group_id、revision、actor_membership_id、changed_fields、created_at | group_id + revision unique、append-only application rule |
+| group_action_proposals | id、group_id、kind、target_membership_id nullable、status、membership_revision、proposed_by、created_at | one active same-kind proposal候補、kind enum |
+| group_action_eligible_members | proposal_id、membership_id、eligible_at | proposal + membership unique、作成後immutable |
+| group_action_approvals | proposal_id、membership_id、decision、decided_at | eligible proposal memberだけ、proposal + membership unique |
+
+### Theme / Post / Media
+
+| Table | Key fields | Required constraints |
+|---|---|---|
+| themes | id、theme_date、title、description、palette_token、version | theme_date / audience rule TBD |
+| posts | id、author_id、group_id nullable、solo_id nullable、theme_id nullable、post_type、status、group_local_date、asset_id、deleted_at | exactly one workspace、post_type enum |
+| assets | id、owner_id、media_type、storage_class、object_key、mime、bytes、duration_ms、status、deleted_at | object_key unique、video duration <= 5000 after validation |
+| asset_derivatives | id、asset_id、kind、object_key、status | asset_id + kind unique候補 |
+| upload_attempts | id、actor_id、idempotency_key、status、asset_id、error_code | actor + operation + key unique |
+| processing_jobs | id、asset_id、kind、status、attempt_count、started_at、finished_at | active job uniqueness |
+
+Post type enum候補：THEME、OTHER、FREE。  
+Media type enum：PHOTO、VIDEO。  
+Asset status候補：PENDING、QUARANTINED、VALIDATING、READY、RETAINED、DELETION_QUEUED、DELETED、FAILED。
+
+### ZINE / Editor
+
+| Table | Key fields | Required constraints |
+|---|---|---|
+| zines | id、group_id nullable、solo_id nullable、status、revision、completed_revision、primary_theme_id | exactly one owner workspace |
+| pages | id、zine_id、position、revision、status | zine_id + position unique |
+| placements | id、page_id、asset_id、transform、crop、z_order、revision | immutable source asset |
+| page_locks | page_id、holder_membership_id、lease_token_hash、expires_at、heartbeat_at | one active lock per page |
+| page_revisions | id、page_id、revision、editor_membership_id、snapshot、created_at | page_id + revision unique、直近20件かつ最大30日 |
+| completion_proposals | id、zine_id、target_revision、primary_theme_id、status、proposed_by、cancel_reason、created_at | one active proposal per zine、primary_theme_id required |
+| completion_eligible_members | proposal_id、membership_id、user_id、eligible_at | proposal + membership unique、作成後immutable |
+| completion_approvals | proposal_id、membership_id、decision、decided_at | eligible proposal memberだけ、proposal + membership unique |
+| asset_references | id、asset_id、ref_type、ref_id、state | reference uniqueness |
+
+Placementのtransform / crop schemaはDesign prototype後に確定する。Arbitrary codeやunvalidated JSONを保存しない。
+
+### Publication / Operations
+
+| Table | Key fields | Required constraints |
+|---|---|---|
+| public_snapshots | id、zine_id、source_revision、status、public_slug、published_at、hidden_at | slug unique、source revision immutable |
+| public_snapshot_pages | snapshot_id、position、render_data / derivative refs | snapshot + position unique |
+| theme_correction_requests | id、requester_id、target_type、target_id、reason_code、status、reviewer_id | audit required |
+| platform_roles | user_id、role、granted_by、granted_at、revoked_at | role enum、protect last PLATFORM_ADMIN |
+| observation_notes | id、researcher_id、subject_pseudonym、tags、note、created_at | raw personal data minimization |
+| analytics_events | id、event_name、event_version、occurred_at、dedupe_key、properties | dedupe_key unique where required |
+| audit_records | id、actor_id、action、target_type、target_id、result、metadata、occurred_at | append-only application rule |
+| idempotency_records | actor_id、operation、key、request_hash、status、result_ref、expires_at | composite unique |
+
+## Completion constraint
+
+βではProposal target revisionに対し、Proposal作成transaction時点でGroup Membershipの`status = active`である全Memberを`completion_eligible_members`へsnapshotし、その全員のApprovalを必要とする。
+
+- Proposal後に参加したMemberは、進行中Proposalの承認対象へ追加しない。
+- snapshot対象Memberが離脱・削除・inactive化された場合、Serverは進行中Proposalを取消し、既存Approvalを無効化する。残るMemberで新しいProposalを作成する。
+- Clientが承認対象集合を指定・変更することはできない。
+- Primary Theme未選択ではProposalを作成できない。
+- 24時間のpending stateは作らず、最後のeligible member承認transactionでZINEを即時Completed / lockedへ遷移する。
+
+## Other gate
+
+本人・group_local_date単位で、completed THEME Postが存在する場合だけOTHER作成を許可する。UIだけでなくServer mutationで検証する。
+
+## Timezone
+
+- profile timezone：User表示補助であり、GroupのTheme / gate判定には使わない。
+- group timezone：Group作成時にIANA timezoneを一つ選択し、β中は変更不可。
+- group_local_date：Server受信時刻をGroup timezoneへ変換した判定結果をPost等へ保存する。
+- Client clockやClient timezoneを権威として扱わない。
+- IANA timezoneのDST規則を使い、UTC timestampから過去のgroup_local_dateを都度再計算して変更しない。
+
+## Group governance
+
+- Group Admin Roleは作らず、active Membershipは同じGroup権限を持つ。
+- Inviteはactive Member全員が作成できる。
+- Group作成者は作成時に`settings_mode = LOCKED | MEMBER_EDITABLE`を選ぶ。mode自体はβ中変更不可で、作成後の作成者に特別権限を与えない。
+- `LOCKED`では通常設定変更をServerが拒否する。`MEMBER_EDITABLE`ではactive Member全員がdisplay name、color、iconをexpected revision付きで変更でき、Audit、revision、全Member通知を残す。
+- timezoneとsettings mode自体はDEC-009 / 019によりβ中固定する。
+- 本人退出は本人が直接実行できる。他Member除外はtargetを除く提案時active Member全員、Group削除は提案時active Member全員の承認を必要とする。
+- Group action proposal作成後にMembership集合が変化した場合、Serverはproposalと既存approvalを取消す。Group削除はsoft deleteから開始し、Asset参照・保持を壊すcascade deleteを行わない。
+
+## Soft delete / retention
+
+- posts.deleted_atで通常表示から除外。
+- asset_referencesが存在するAssetはRETAINED。
+- 未参照Assetだけ30日復旧期間後にdeletion queueへ。
+- Account停止時はsessionを即時失効し、Profileを30日以内に削除または匿名化する。
+- 参照中AssetはAccount / Post削除だけでcascade deleteしない。最後の参照終了後に30日期間を開始する。
+- Public snapshotは初期βでは作成しない。法的例外とprovider backup残存はEXPERT REVIEW。
+
+## Index candidate
+
+- memberships(group_id, user_id, status)。
+- posts(group_id, group_local_date, status)。
+- posts(author_id, group_local_date, post_type, status)。
+- pages(zine_id, position)。
+- asset_references(asset_id, state)。
+- analytics_events(event_name, occurred_at)。
+- audit_records(target_type, target_id, occurred_at)。
+- group_setting_revisions(group_id, revision)。
+- group_action_proposals(group_id, status, kind)。
+
+実測なしにIndexを増やさず、Permission queryに必要なものを優先する。
+
+## TBD
+
+- field名、enum、username rule、provider backup / legal retention。
+- Group / Soloの統合方式。
+- Placement schema、public snapshot render schema。
+
+## Risks
+
+- Logical modelとSupabase tableを同一視し、変更容易性を失うこと。
+- JSONへ権限や重要状態を埋め込み、RLSで検証できなくすること。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | Logical / physical draft |
+| 0.1.1 | 2026-07-21 | DEC-009〜010に基づき固定Group timezoneとCompletion eligible member snapshotを定義 |
+| 0.1.2 | 2026-07-21 | DEC-011〜013に基づきPublic OFF、30日Retention、即時Completionを定義 |
+| 0.1.3 | 2026-07-21 | DEC-014 / 017に基づきPage revision履歴とGroup settings modeを定義 |
+| 0.1.4 | 2026-07-21 | DEC-019〜020に基づきGroup設定履歴・破壊操作承認・Platform Roleを追加 |

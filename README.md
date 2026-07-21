@@ -1,0 +1,212 @@
+# 7bam Closed Beta Documentation
+
+**Status:** IMPLEMENTATION BASELINE  
+**Version:** 0.1.5  
+**Last updated:** 2026-07-21  
+**Owner:** Founder / Product Owner  
+**Canonical responsibility:** 非エンジニア向け入口と現在地  
+**Related documents:** [文書索引](docs/INDEX.md)、[Codex作業規則](AGENTS.md)  
+**Source references:** SRC-001、SRC-003  
+**Decision references:** DEC-001〜DEC-020  
+**Requirement IDs:** —（入口文書。PRN / SCPの正本は`product-scope-terms.md`）  
+
+## 7bamとは
+
+7bamは、親しい少人数が日常の写真や短い動画を持ち寄り、一緒にZINEへ編集するプロダクトです。
+
+中心思想は次のとおりです。
+
+> 違う視点を持ち寄って、普通の日を一人では作れない作品に変える。
+
+個人の投稿数や人気を競うSNSではありません。投稿は軽く、完成したZINEは静かに読み返せる作品として扱います。
+
+## クローズドβの目的
+
+- 友人10〜20人、1 Group 3〜5人で検証する。
+- Groupと未完成ZINEを非公開に保ったまま、日常素材を出せるか確かめる。
+- Themeが投稿負担を下げるか確かめる。
+- 個人評価がなくても、共同ZINEの完成が報酬になるか確かめる。
+- 写真中心の中核体験を先に検証し、動画は安全検証通過後に段階導入する。
+
+## βで作るもの
+
+次のうちCONFIRMEDは確定、PROVISIONALはPHASE 5の残件解消後に最終Scopeへ入れる候補です。
+
+- CONFIRMED：iOSアプリ、TestFlight配布、招待制Private Group。
+- CONFIRMED：Today Theme、Photo Post、Theme / Other。
+- PROVISIONAL：Solo Workspaceの最小体験。
+- PROVISIONAL：Page単位lockの順番制Editor、Final Review、Completed ZINE、Reader。
+- PROVISIONAL：最小Feed、Profile、Platform Admin、分析、監査。
+- BETA TEST：最大5秒Video。M5の安全検証通過後に限定有効化。
+- BETA TEST / INITIAL OFF：Public ZINE snapshot。β進行中の別DecisionとReview Gate通過後だけ導入可能。
+
+## βでは作らないもの
+
+- Android / Webの正式β配布。
+- 個人PostのLike、Comment、人気順、ランキング。
+- Reels型Video、Loop Video、複数動画の同時自動再生。
+- Real-time同時編集、参加Request、複雑な公開範囲。
+- Style類似判定、Visual Seed自動抽出、報酬、Marketplace。
+
+## 現在の進捗
+
+| Phase | 状態 |
+|---|---|
+| PHASE 0 アクセス監査 | 完了 |
+| PHASE 1 仕様・矛盾監査 | 完了 |
+| PHASE 2 技術調査・計画 | 承認済み |
+| PHASE 3 文書構成 | 承認済み |
+| PHASE 4 初稿 | 完了 |
+| PHASE 5 最大3PASS監査 | 完了。最終Decision反映後はCritical 0 / High 0 |
+| PHASE 6 実装開始判定 | 条件付きで実装開始可能 |
+
+この文書群は監査済みの実装Baselineです。承認済みScopeのM0から実装を開始できます。外部Service作成、課金、Secret、Database作成・変更、deploy、TestFlight配布は別途人間承認が必要です。
+
+## Local Repository / M0実測
+
+2026-07-21に`C:\7bam`を新規local Git Repositoryとして初期化し、Repository直下へExpoの`blank-typescript`相当の最小app shellを追加した。
+
+- Branch：`main`。本baselineは初期Expo shellとToday happy-path mockを含む。
+- Runtime：Node.js `v24.15.0`、npm `11.12.1`。
+- App：Expo `57.0.7`、React Native `0.86.0`、React `19.2.3`、TypeScript `6.0.3`。
+- Navigation：Expo Routerは未導入。M1で必要性を確認するまで固定採用しない。
+- Data boundary：Auth、Supabase、Database、Storage、Secretを接続していない。
+- Feature boundary：Public、Video、Member除外、Group削除を実装・有効化していない。
+- Visual boundary：launcher assetと無彩色shellはplaceholderであり、Typography、Accent、Icon、spacingの確定判断ではない。
+
+### M1 Today happy-pathの範囲
+
+現在のToday投稿前画面は、Theme取得成功・投稿前・Camera利用可能を想定したmock happy-path sliceである。`SCR-TOD-001`またはM1全体を完了扱いにしない。
+
+次は未実装・未確認のため、後続Taskで扱う。
+
+- Theme loading。
+- Theme error / retry。
+- Camera permission denied。
+- Group timezone不備時のfail-closed error / retry。
+- 承認済みassetがない固定Noise。
+- iPhone小画面・標準画面・文字拡大・VoiceOverによるvisual / accessibility acceptance。
+
+### 確認済みcommand
+
+PowerShell / Windowsで次を実測した。
+
+| Check | Command | Result |
+|---|---|---|
+| clean install | `npm.cmd ci` | 成功。`package-lock.json`から702 packagesを再現 |
+| local run | `$env:CI='1'; $env:EXPO_NO_TELEMETRY='1'; npm.cmd run start:offline -- --port 8081` | 成功。Metroがport 8081でLISTENし、`/status`がHTTP 200 |
+| lint | `npm.cmd run lint` | 成功。Error 0 |
+| typecheck | `npm.cmd run typecheck` | 成功。Error 0 |
+| unit smoke test | `npm.cmd test` | 成功。4 tests passed |
+| non-destructive iOS bundle | `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` | 成功。584 modulesをbundleし`dist`へexport。生成物はGit除外 |
+
+`npm audit`はCritical 0 / High 0 / Moderate 10。ModerateはExpo CLIが間接利用する`uuid` advisoryで、`npm audit fix --force`はExpo 46への破壊的downgradeを提示するため適用していない。Windows環境ではiOS Simulator / 実機表示とScreenshotは未検証で、M1のvisual acceptanceで確認する。
+
+## 文書の読み方
+
+1. [文書索引](docs/INDEX.md)で作業に必要な正本を確認する。
+2. 未決事項は[未決・リスク](docs/00-governance/open-items-risks-review.md)で確認する。
+3. 過去の壁打ちはreference配下にあり、現行仕様ではない。
+4. 同じ仕様を複数文書で説明している場合は、各文書のCanonical responsibilityを優先する。
+
+## Codexへの依頼方法
+
+一度に一つの小さな成果を依頼します。
+
+~~~text
+Goal:
+何を完成させたいか
+
+Context:
+読む正本文書とRequirement ID
+
+Constraints:
+変更禁止範囲、人間承認が必要な操作
+
+Done when:
+画面、テスト、差分、確認結果などの完了条件
+~~~
+
+依頼例：
+
+~~~text
+Goal:
+モックデータでToday投稿前画面を作る。
+
+Context:
+SCR-TOD-001、STA-002、DSN-003、DSN-007。
+
+Constraints:
+外部サービス、DB、認証、動画機能を追加しない。
+
+Done when:
+iPhone小画面で表示でき、スクリーンショットとテスト結果を報告する。
+~~~
+
+## デザイン確認
+
+- 1回の確認は最大3問。
+- 専門知識ではなく、A/B/Cの見た目と体験で選べるようにする。
+- Today、Group、Editor、Reader、Feed、Profileは別々に確認する。
+- 色、余白、文字、動き、写真の見せ方は人間が最終判断する。
+- Today仮サンプルは視覚参照であり、そのまま確定画面ではない。
+
+## 受け入れ確認
+
+各機能は、関連するRequirement IDとAcceptance Test IDを確認します。CriticalまたはHighが残る場合は受け入れません。詳細は[受け入れ・追跡](docs/04-verification/acceptance-accessibility-traceability.md)を参照してください。
+
+## 仕様変更
+
+変更したい内容を一文で説明し、Codexへ影響分析を依頼します。承認前に単一文書だけを書き換えてはいけません。プロダクト原則に触れる場合は、次を表示して停止します。
+
+~~~text
+PRINCIPLE CHANGE REVIEW REQUIRED
+~~~
+
+## 停止すべき状況
+
+- Private Groupまたは未完成ZINEが外部から見える。
+- 認証・権限を回避できる。
+- データ損失または復旧不能が疑われる。
+- Production、課金、Secret、公開設定へ触れる必要がある。
+- 承認済みβ範囲を越える必要がある。
+- 仕様の正本が判断できない。
+
+## Backup・staging・β配布
+
+- Productionへ変更する前にstagingで受け入れ確認する。
+- migration前にBackupと復旧手順を確認する。Databaseは毎日Backup、Storage Assetは独立Access境界へ暗号化日次copyし30日保持する。
+- RPO / RTOは各24時間を目標とし、月1回isolated stagingへの復元演習で実測する。
+- TestFlight配布は人間承認後のみ実行する。
+- 復旧演習が成功していない状態でβ開始しない。
+
+## 外部専門家が必要な時点
+
+- Privacy Policy、利用規約、公開同意、アカウント削除、データ保持を確定するとき。
+- 写真・動画の肖像権、著作権、未成年利用を決めるとき。
+- 第三者の監視・メール・動画処理サービスへ個人データを送るとき。
+
+## 緊急時
+
+公開範囲、権限、データ損失に関するCritical事象では、該当機能とβ配布を停止します。証拠を保存し、外部公開や削除を追加で行わず、[復旧手順](docs/05-operations/recovery-migrations-rollbacks.md)に従います。
+
+## TBD
+
+- 正式名称と読み。
+- β期間。
+- Public ZINEの最終運用。
+
+## Risks
+
+- 外部Service未設定、復元演習未成功、法務・Privacy / Security Review未完了のまま外部βを開始すること。
+
+## Change history
+
+| Version | Date | Change |
+|---|---|---|
+| 0.1.0 | 2026-07-21 | PHASE 4初稿 |
+| 0.1.1 | 2026-07-21 | PHASE 5でβスコープの仕様状態を明示 |
+| 0.1.2 | 2026-07-21 | Auth、Group timezone、Completion snapshotの承認結果とHigh件数を反映 |
+| 0.1.3 | 2026-07-21 | 初期Public OFF、30日Retention、Completion確定条件とHigh件数を反映 |
+| 0.1.4 | 2026-07-21 | Editor、Video、Resend Auth、Group同権限とHigh件数を反映 |
+| 0.1.5 | 2026-07-21 | Recovery、Group操作、Platform Roleを確定し、Critical 0 / High 0とPHASE 6判定を反映 |
