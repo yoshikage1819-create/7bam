@@ -10,16 +10,20 @@ import {
 } from 'react-native';
 
 import {
+  todayCameraPermissionMock,
   todayPrePostMock,
   todayThemeMock,
   todayTimezoneMock,
+  type TodayCameraPermissionStatus,
   type TodayThemeStatus,
   type TodayTimezoneStatus,
 } from '../mocks/today';
 import { prototypeTokens } from '../theme/tokens';
 
 type TodayPrePostScreenProps = {
+  cameraPermissionStatus?: TodayCameraPermissionStatus;
   onCameraPress?: () => void;
+  onCameraPermissionRetry?: () => void;
   onThemeRetry?: () => void;
   onTimezoneRetry?: () => void;
   themeStatus?: TodayThemeStatus;
@@ -27,7 +31,9 @@ type TodayPrePostScreenProps = {
 };
 
 export function TodayPrePostScreen({
+  cameraPermissionStatus = 'granted',
   onCameraPress = () => undefined,
+  onCameraPermissionRetry = () => undefined,
   onThemeRetry = () => undefined,
   onTimezoneRetry = () => undefined,
   themeStatus = 'ready',
@@ -65,7 +71,9 @@ export function TodayPrePostScreen({
         ) : null}
         {timezoneStatus === 'valid' ? (
           <ThemeState
+            cameraPermissionStatus={cameraPermissionStatus}
             onCameraPress={onCameraPress}
+            onCameraPermissionRetry={onCameraPermissionRetry}
             onRetry={onThemeRetry}
             status={themeStatus}
           />
@@ -76,11 +84,15 @@ export function TodayPrePostScreen({
 }
 
 function ThemeState({
+  cameraPermissionStatus,
   onCameraPress,
+  onCameraPermissionRetry,
   onRetry,
   status,
 }: {
+  cameraPermissionStatus: TodayCameraPermissionStatus;
   onCameraPress: () => void;
+  onCameraPermissionRetry: () => void;
   onRetry: () => void;
   status: TodayThemeStatus;
 }) {
@@ -88,7 +100,11 @@ function ThemeState({
     <>
       {status === 'loading' ? <ThemeLoadingState /> : null}
       {status === 'ready' ? (
-        <ThemeReadyState onCameraPress={onCameraPress} />
+        <ThemeReadyState
+          cameraPermissionStatus={cameraPermissionStatus}
+          onCameraPress={onCameraPress}
+          onCameraPermissionRetry={onCameraPermissionRetry}
+        />
       ) : null}
       {status === 'error' ? <ThemeErrorState onRetry={onRetry} /> : null}
     </>
@@ -181,7 +197,15 @@ function ThemeLoadingState() {
   );
 }
 
-function ThemeReadyState({ onCameraPress }: { onCameraPress: () => void }) {
+function ThemeReadyState({
+  cameraPermissionStatus,
+  onCameraPress,
+  onCameraPermissionRetry,
+}: {
+  cameraPermissionStatus: TodayCameraPermissionStatus;
+  onCameraPress: () => void;
+  onCameraPermissionRetry: () => void;
+}) {
   return (
     <>
       <View style={styles.themeBlock} testID="today-theme-ready">
@@ -195,21 +219,94 @@ function ThemeReadyState({ onCameraPress }: { onCameraPress: () => void }) {
 
       <View style={styles.actionBlock}>
         <Text style={styles.deadline}>{todayPrePostMock.deadlineLabel}</Text>
-        <Pressable
-          accessibilityHint="このモックではカメラは開きません"
-          accessibilityLabel="今日のテーマの写真を撮る"
-          accessibilityRole="button"
-          onPress={onCameraPress}
-          style={({ pressed }) => [
-            styles.primaryAction,
-            pressed && styles.primaryActionPressed,
-          ]}
-          testID="today-camera-action"
-        >
-          <Text style={styles.primaryActionLabel}>写真を撮る</Text>
-        </Pressable>
+        {cameraPermissionStatus === 'checking' ? (
+          <CameraPermissionCheckingState />
+        ) : null}
+        {cameraPermissionStatus === 'denied' ? (
+          <CameraPermissionDeniedState onRetry={onCameraPermissionRetry} />
+        ) : null}
+        {cameraPermissionStatus === 'granted' ? (
+          <CameraAction onCameraPress={onCameraPress} />
+        ) : null}
       </View>
     </>
+  );
+}
+
+function CameraPermissionCheckingState() {
+  const { checking } = todayCameraPermissionMock;
+
+  return (
+    <View
+      accessibilityLabel={`${checking.title}。${checking.description}`}
+      accessibilityLiveRegion="polite"
+      accessibilityRole="progressbar"
+      accessible
+      style={styles.permissionState}
+      testID="today-camera-permission-checking"
+    >
+      <ActivityIndicator
+        accessible={false}
+        color={color.actionPrimary}
+        size="small"
+        style={styles.permissionIndicator}
+      />
+      <Text style={styles.stateTitle}>{checking.title}</Text>
+      <Text style={styles.stateDescription}>{checking.description}</Text>
+    </View>
+  );
+}
+
+function CameraPermissionDeniedState({ onRetry }: { onRetry: () => void }) {
+  const { denied } = todayCameraPermissionMock;
+
+  return (
+    <>
+      <View
+        accessibilityLabel={`${denied.title}。${denied.impact}${denied.guidance}`}
+        accessibilityLiveRegion="assertive"
+        accessibilityRole="alert"
+        accessible
+        style={styles.permissionState}
+        testID="today-camera-permission-denied"
+      >
+        <Text style={styles.stateLabel}>{denied.label}</Text>
+        <Text style={styles.stateTitle}>{denied.title}</Text>
+        <Text style={styles.stateDescription}>{denied.impact}</Text>
+        <Text style={styles.stateGuidance}>{denied.guidance}</Text>
+      </View>
+      <Pressable
+        accessibilityHint={denied.retryAccessibilityHint}
+        accessibilityLabel={denied.retryAccessibilityLabel}
+        accessibilityRole="button"
+        onPress={onRetry}
+        style={({ pressed }) => [
+          styles.primaryAction,
+          pressed && styles.primaryActionPressed,
+        ]}
+        testID="today-camera-permission-retry"
+      >
+        <Text style={styles.primaryActionLabel}>{denied.retryLabel}</Text>
+      </Pressable>
+    </>
+  );
+}
+
+function CameraAction({ onCameraPress }: { onCameraPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityHint="このモックではカメラは開きません"
+      accessibilityLabel="今日のテーマの写真を撮る"
+      accessibilityRole="button"
+      onPress={onCameraPress}
+      style={({ pressed }) => [
+        styles.primaryAction,
+        pressed && styles.primaryActionPressed,
+      ]}
+      testID="today-camera-action"
+    >
+      <Text style={styles.primaryActionLabel}>写真を撮る</Text>
+    </Pressable>
   );
 }
 
@@ -327,6 +424,14 @@ const styles = StyleSheet.create({
   },
   loadingIndicator: {
     marginBottom: space.lg,
+  },
+  permissionState: {
+    alignItems: 'center',
+    paddingBottom: space.md,
+    paddingTop: space.sm,
+  },
+  permissionIndicator: {
+    marginBottom: space.md,
   },
   actionBlock: {
     alignItems: 'stretch',

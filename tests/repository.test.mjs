@@ -22,6 +22,7 @@ test('M1 shell has no Router or external data service dependency', async () => {
 
   assert.equal(dependencies['expo-router'], undefined);
   assert.equal(dependencies['@supabase/supabase-js'], undefined);
+  assert.equal(dependencies['expo-camera'], undefined);
 });
 
 test('Expo app identity is local 7bam without service configuration', async () => {
@@ -44,9 +45,11 @@ test('Today pre-post screen uses local mock data and replaceable tokens', async 
   assert.match(appSource, /TodayPrePostScreen/);
   assert.match(appSource, /useState<TodayThemeStatus>/);
   assert.match(appSource, /useState<TodayTimezoneStatus>/);
+  assert.match(appSource, /useState<TodayCameraPermissionStatus>/);
   assert.match(screenSource, /todayPrePostMock/);
   assert.match(screenSource, /todayThemeMock/);
   assert.match(screenSource, /todayTimezoneMock/);
+  assert.match(screenSource, /todayCameraPermissionMock/);
   assert.match(screenSource, /prototypeTokens/);
   assert.match(screenSource, /today-camera-action/);
   assert.match(mockSource, /themeTitle/);
@@ -163,18 +166,127 @@ test('Today timezone retry is accessible and clears local mock timers', async ()
   assert.match(mockSource, /安全のため、今日のThemeと投稿は利用できません/);
 });
 
-test('README keeps Today mock completion and server timezone boundaries explicit', async () => {
+test('Today camera permission has three explicit states in source structure', async () => {
+  const screenSource = await readFile(
+    'src/screens/TodayPrePostScreen.tsx',
+    'utf8',
+  );
+  const mockSource = await readFile('src/mocks/today.ts', 'utf8');
+  const readySource = screenSource.slice(
+    screenSource.indexOf('function ThemeReadyState'),
+    screenSource.indexOf('function CameraPermissionCheckingState'),
+  );
+
+  assert.match(mockSource, /'checking' \| 'granted' \| 'denied'/);
+  assert.match(readySource, /cameraPermissionStatus === 'checking'/);
+  assert.match(readySource, /cameraPermissionStatus === 'denied'/);
+  assert.match(readySource, /cameraPermissionStatus === 'granted'/);
+  assert.match(screenSource, /testID="today-camera-permission-checking"/);
+  assert.match(screenSource, /testID="today-camera-permission-denied"/);
+  assert.match(screenSource, /testID="today-camera-action"/);
+});
+
+test('Today camera permission fail-closed branches exclude camera callback in source structure', async () => {
+  const screenSource = await readFile(
+    'src/screens/TodayPrePostScreen.tsx',
+    'utf8',
+  );
+  const checkingSource = screenSource.slice(
+    screenSource.indexOf('function CameraPermissionCheckingState'),
+    screenSource.indexOf('function CameraPermissionDeniedState'),
+  );
+  const deniedSource = screenSource.slice(
+    screenSource.indexOf('function CameraPermissionDeniedState'),
+    screenSource.indexOf('function CameraAction'),
+  );
+  const actionSource = screenSource.slice(
+    screenSource.indexOf('function CameraAction'),
+    screenSource.indexOf('function ThemeErrorState'),
+  );
+
+  assert.doesNotMatch(checkingSource, /onCameraPress|today-camera-action/);
+  assert.doesNotMatch(deniedSource, /onCameraPress|today-camera-action/);
+  assert.match(actionSource, /onPress={onCameraPress}/);
+  assert.match(actionSource, /testID="today-camera-action"/);
+  assert.match(checkingSource, /accessibilityRole="progressbar"/);
+  assert.match(deniedSource, /accessibilityRole="alert"/);
+  assert.match(deniedSource, /accessibilityRole="button"/);
+});
+
+test('Today camera permission retry wiring clears timers in source structure', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const screenSource = await readFile(
+    'src/screens/TodayPrePostScreen.tsx',
+    'utf8',
+  );
+  const mockSource = await readFile('src/mocks/today.ts', 'utf8');
+
+  assert.match(appSource, /onCameraPermissionRetry={handleCameraPermissionRetry}/);
+  assert.match(appSource, /setCameraPermissionStatus\('checking'\)/);
+  assert.match(appSource, /setCameraPermissionStatus\('granted'\)/);
+  assert.ok(
+    (
+      appSource.match(
+        /clearTimeout\(cameraPermissionRetryTimeout\.current\)/g,
+      ) ?? []
+    ).length >= 2,
+  );
+  assert.match(
+    appSource,
+    /useEffect\([\s\S]*clearTimeout\(cameraPermissionRetryTimeout\.current\)/,
+  );
+  assert.match(
+    screenSource,
+    /accessibilityHint={denied\.retryAccessibilityHint}[\s\S]*accessibilityLabel={denied\.retryAccessibilityLabel}[\s\S]*accessibilityRole="button"[\s\S]*onPress={onRetry}/,
+  );
+  assert.match(mockSource, /local mockでもう一度確認します/);
+});
+
+test('Today timezone and theme gates remain ahead of camera permission in source structure', async () => {
+  const screenSource = await readFile(
+    'src/screens/TodayPrePostScreen.tsx',
+    'utf8',
+  );
+  const timezoneGateSource = screenSource.slice(
+    screenSource.indexOf('export function TodayPrePostScreen'),
+    screenSource.indexOf('function ThemeState'),
+  );
+  const themeStateSource = screenSource.slice(
+    screenSource.indexOf('function ThemeState'),
+    screenSource.indexOf('function TimezoneCheckingState'),
+  );
+
+  assert.match(
+    timezoneGateSource,
+    /timezoneStatus === 'valid' \? \(\s*<ThemeState[\s\S]*cameraPermissionStatus={cameraPermissionStatus}/,
+  );
+  assert.doesNotMatch(timezoneGateSource, /CameraAction|today-camera-action/);
+  assert.match(themeStateSource, /status === 'loading'/);
+  assert.match(themeStateSource, /status === 'ready'/);
+  assert.match(themeStateSource, /status === 'error'/);
+  assert.match(
+    themeStateSource,
+    /status === 'ready' \? \(\s*<ThemeReadyState[\s\S]*cameraPermissionStatus={cameraPermissionStatus}/,
+  );
+});
+
+test('README keeps Today local mock and external permission boundaries explicit', async () => {
   const readmeSource = await readFile('README.md', 'utf8');
 
   assert.match(readmeSource, /Theme loading \/ error \/ retry/);
   assert.match(
     readmeSource,
-    /Group timezone checking \/ fail-closed error \/ retryをlocal mockで実装済み/,
+    /Group timezone checking \/ fail-closed error \/ retry(?:を|、)/,
   );
   assert.match(readmeSource, /実ServerによるGroup timezone/);
+  assert.match(
+    readmeSource,
+    /Camera permission checking \/ denied \/ retryをlocal mockで実装済み/,
+  );
+  assert.match(readmeSource, /実OSのCamera permission API/);
   assert.match(readmeSource, /`TST-009` \/ `TST-042`/);
   assert.match(readmeSource, /`SCR-TOD-001`、M1全体を完了扱いにしない/);
-  assert.match(readmeSource, /Camera permission denied/);
+  assert.match(readmeSource, /実OS Camera permission deniedとの接続/);
   assert.match(readmeSource, /固定Noise/);
   assert.match(readmeSource, /VoiceOver/);
 });

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
+  todayCameraPermissionMock,
   todayThemeMock,
   todayTimezoneMock,
+  type TodayCameraPermissionStatus,
   type TodayThemeStatus,
   type TodayTimezoneStatus,
 } from './src/mocks/today';
@@ -15,6 +17,10 @@ export default function App() {
   const [timezoneStatus, setTimezoneStatus] = useState<TodayTimezoneStatus>(
     todayTimezoneMock.initialStatus,
   );
+  const [cameraPermissionStatus, setCameraPermissionStatus] =
+    useState<TodayCameraPermissionStatus>(
+      todayCameraPermissionMock.initialStatus,
+    );
   const themeRetryTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
   );
@@ -23,6 +29,9 @@ export default function App() {
   >(
     undefined,
   );
+  const cameraPermissionRetryTimeout = useRef<
+    ReturnType<typeof setTimeout> | undefined
+  >(undefined);
 
   useEffect(
     () => () => {
@@ -31,6 +40,9 @@ export default function App() {
       }
       if (timezoneRetryTimeout.current !== undefined) {
         clearTimeout(timezoneRetryTimeout.current);
+      }
+      if (cameraPermissionRetryTimeout.current !== undefined) {
+        clearTimeout(cameraPermissionRetryTimeout.current);
       }
     },
     [],
@@ -60,8 +72,22 @@ export default function App() {
     }, todayTimezoneMock.retryDelayMs);
   }, []);
 
+  const handleCameraPermissionRetry = useCallback(() => {
+    if (cameraPermissionRetryTimeout.current !== undefined) {
+      clearTimeout(cameraPermissionRetryTimeout.current);
+    }
+
+    setCameraPermissionStatus('checking');
+    cameraPermissionRetryTimeout.current = setTimeout(() => {
+      setCameraPermissionStatus('granted');
+      cameraPermissionRetryTimeout.current = undefined;
+    }, todayCameraPermissionMock.retryDelayMs);
+  }, []);
+
   return (
     <TodayPrePostScreen
+      cameraPermissionStatus={cameraPermissionStatus}
+      onCameraPermissionRetry={handleCameraPermissionRetry}
       onThemeRetry={handleThemeRetry}
       onTimezoneRetry={handleTimezoneRetry}
       themeStatus={themeStatus}
