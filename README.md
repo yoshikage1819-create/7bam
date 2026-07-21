@@ -74,16 +74,16 @@
 - Feature boundary：Public、Video、Member除外、Group削除を実装・有効化していない。
 - Visual boundary：launcher assetと無彩色shellはplaceholderであり、Typography、Accent、Icon、spacingの確定判断ではない。
 
-### M1 Today happy-pathの範囲
+### M1 Today mock stateの範囲
 
-現在のToday投稿前画面は、Theme取得成功・投稿前・Camera利用可能を想定したmock happy-path sliceである。`SCR-TOD-001`またはM1全体を完了扱いにしない。
+現在のToday投稿前画面は、Theme取得成功・投稿前・Camera利用可能を想定したhappy-pathに加え、Theme loading / error / retryと、Group timezone checking / fail-closed error / retryをlocal mockで実装済みである。timezoneを確認できない間はTheme、期限、Camera CTAを表示しない。
+
+実ServerによるGroup timezoneとgroup local dateの判定には接続していない。`TST-009` / `TST-042`、`SCR-TOD-001`、M1全体を完了扱いにしない。
 
 次は未実装・未確認のため、後続Taskで扱う。
 
-- Theme loading。
-- Theme error / retry。
+- 実Server timezone判定との接続。
 - Camera permission denied。
-- Group timezone不備時のfail-closed error / retry。
 - 承認済みassetがない固定Noise。
 - iPhone小画面・標準画面・文字拡大・VoiceOverによるvisual / accessibility acceptance。
 

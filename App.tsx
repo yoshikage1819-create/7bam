@@ -1,41 +1,71 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { todayThemeMock, type TodayThemeStatus } from './src/mocks/today';
+import {
+  todayThemeMock,
+  todayTimezoneMock,
+  type TodayThemeStatus,
+  type TodayTimezoneStatus,
+} from './src/mocks/today';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 
 export default function App() {
   const [themeStatus, setThemeStatus] = useState<TodayThemeStatus>(
     todayThemeMock.initialStatus,
   );
-  const retryTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+  const [timezoneStatus, setTimezoneStatus] = useState<TodayTimezoneStatus>(
+    todayTimezoneMock.initialStatus,
+  );
+  const themeRetryTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
+  const timezoneRetryTimeout = useRef<
+    ReturnType<typeof setTimeout> | undefined
+  >(
     undefined,
   );
 
   useEffect(
     () => () => {
-      if (retryTimeout.current !== undefined) {
-        clearTimeout(retryTimeout.current);
+      if (themeRetryTimeout.current !== undefined) {
+        clearTimeout(themeRetryTimeout.current);
+      }
+      if (timezoneRetryTimeout.current !== undefined) {
+        clearTimeout(timezoneRetryTimeout.current);
       }
     },
     [],
   );
 
-  const handleRetry = useCallback(() => {
-    if (retryTimeout.current !== undefined) {
-      clearTimeout(retryTimeout.current);
+  const handleThemeRetry = useCallback(() => {
+    if (themeRetryTimeout.current !== undefined) {
+      clearTimeout(themeRetryTimeout.current);
     }
 
     setThemeStatus('loading');
-    retryTimeout.current = setTimeout(() => {
+    themeRetryTimeout.current = setTimeout(() => {
       setThemeStatus('ready');
-      retryTimeout.current = undefined;
+      themeRetryTimeout.current = undefined;
     }, todayThemeMock.retryDelayMs);
+  }, []);
+
+  const handleTimezoneRetry = useCallback(() => {
+    if (timezoneRetryTimeout.current !== undefined) {
+      clearTimeout(timezoneRetryTimeout.current);
+    }
+
+    setTimezoneStatus('checking');
+    timezoneRetryTimeout.current = setTimeout(() => {
+      setTimezoneStatus('valid');
+      timezoneRetryTimeout.current = undefined;
+    }, todayTimezoneMock.retryDelayMs);
   }, []);
 
   return (
     <TodayPrePostScreen
-      onRetry={handleRetry}
+      onThemeRetry={handleThemeRetry}
+      onTimezoneRetry={handleTimezoneRetry}
       themeStatus={themeStatus}
+      timezoneStatus={timezoneStatus}
     />
   );
 }

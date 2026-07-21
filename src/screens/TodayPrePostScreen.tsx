@@ -12,21 +12,29 @@ import {
 import {
   todayPrePostMock,
   todayThemeMock,
+  todayTimezoneMock,
   type TodayThemeStatus,
+  type TodayTimezoneStatus,
 } from '../mocks/today';
 import { prototypeTokens } from '../theme/tokens';
 
 type TodayPrePostScreenProps = {
   onCameraPress?: () => void;
-  onRetry?: () => void;
+  onThemeRetry?: () => void;
+  onTimezoneRetry?: () => void;
   themeStatus?: TodayThemeStatus;
+  timezoneStatus?: TodayTimezoneStatus;
 };
 
 export function TodayPrePostScreen({
   onCameraPress = () => undefined,
-  onRetry = () => undefined,
+  onThemeRetry = () => undefined,
+  onTimezoneRetry = () => undefined,
   themeStatus = 'ready',
+  timezoneStatus = 'valid',
 }: TodayPrePostScreenProps) {
+  const hasValidTimezone = timezoneStatus === 'valid';
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
@@ -36,25 +44,116 @@ export function TodayPrePostScreen({
         showsVerticalScrollIndicator={false}
       >
         <View
-          accessibilityLabel={`${todayPrePostMock.groupName}、${todayPrePostMock.dayLabel}`}
+          accessibilityLabel={
+            hasValidTimezone
+              ? `${todayPrePostMock.groupName}、${todayPrePostMock.dayLabel}`
+              : todayPrePostMock.groupName
+          }
           accessibilityRole="summary"
           accessible
           style={styles.context}
         >
           <Text style={styles.contextText}>
-            {todayPrePostMock.groupName}・{todayPrePostMock.dayLabel}
+            {todayPrePostMock.groupName}
+            {hasValidTimezone ? `・${todayPrePostMock.dayLabel}` : null}
           </Text>
         </View>
 
-        {themeStatus === 'loading' ? <ThemeLoadingState /> : null}
-        {themeStatus === 'ready' ? (
-          <ThemeReadyState onCameraPress={onCameraPress} />
+        {timezoneStatus === 'checking' ? <TimezoneCheckingState /> : null}
+        {timezoneStatus === 'error' ? (
+          <TimezoneErrorState onRetry={onTimezoneRetry} />
         ) : null}
-        {themeStatus === 'error' ? (
-          <ThemeErrorState onRetry={onRetry} />
+        {timezoneStatus === 'valid' ? (
+          <ThemeState
+            onCameraPress={onCameraPress}
+            onRetry={onThemeRetry}
+            status={themeStatus}
+          />
         ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function ThemeState({
+  onCameraPress,
+  onRetry,
+  status,
+}: {
+  onCameraPress: () => void;
+  onRetry: () => void;
+  status: TodayThemeStatus;
+}) {
+  return (
+    <>
+      {status === 'loading' ? <ThemeLoadingState /> : null}
+      {status === 'ready' ? (
+        <ThemeReadyState onCameraPress={onCameraPress} />
+      ) : null}
+      {status === 'error' ? <ThemeErrorState onRetry={onRetry} /> : null}
+    </>
+  );
+}
+
+function TimezoneCheckingState() {
+  const { checking } = todayTimezoneMock;
+
+  return (
+    <View
+      accessibilityLabel={`${checking.title}。${checking.description}`}
+      accessibilityLiveRegion="polite"
+      accessibilityRole="progressbar"
+      accessible
+      style={styles.stateBlock}
+      testID="today-timezone-checking"
+    >
+      <ActivityIndicator
+        accessible={false}
+        color={color.actionPrimary}
+        size="large"
+        style={styles.loadingIndicator}
+      />
+      <Text style={styles.stateTitle}>{checking.title}</Text>
+      <Text style={styles.stateDescription}>{checking.description}</Text>
+    </View>
+  );
+}
+
+function TimezoneErrorState({ onRetry }: { onRetry: () => void }) {
+  const { error } = todayTimezoneMock;
+
+  return (
+    <>
+      <View
+        accessibilityLabel={`${error.title}。${error.impact}${error.guidance}`}
+        accessibilityLiveRegion="assertive"
+        accessibilityRole="alert"
+        accessible
+        style={styles.stateBlock}
+        testID="today-timezone-error"
+      >
+        <Text style={styles.stateLabel}>{error.label}</Text>
+        <Text style={styles.stateTitle}>{error.title}</Text>
+        <Text style={styles.stateDescription}>{error.impact}</Text>
+        <Text style={styles.stateGuidance}>{error.guidance}</Text>
+      </View>
+
+      <View style={styles.actionBlock}>
+        <Pressable
+          accessibilityHint={error.retryAccessibilityHint}
+          accessibilityLabel={error.retryAccessibilityLabel}
+          accessibilityRole="button"
+          onPress={onRetry}
+          style={({ pressed }) => [
+            styles.primaryAction,
+            pressed && styles.primaryActionPressed,
+          ]}
+          testID="today-timezone-retry"
+        >
+          <Text style={styles.primaryActionLabel}>{error.retryLabel}</Text>
+        </Pressable>
+      </View>
+    </>
   );
 }
 
