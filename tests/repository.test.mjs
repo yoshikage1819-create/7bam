@@ -408,6 +408,118 @@ test('Today Photo placeholder and local actions avoid Video and false success in
   assert.equal(dependencies['expo-image-picker'], undefined);
 });
 
+test('Reader local mock is an explicit completed-only preview with Photo pages', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const mockSource = await readFile('src/mocks/reader.ts', 'utf8');
+
+  assert.match(mockSource, /'editing' \| 'reviewing' \| 'completed'/);
+  assert.match(mockSource, /initialPreview: 'reader'/);
+  assert.match(mockSource, /status: 'completed'/);
+  assert.match(mockSource, /status: 'reviewing'/);
+  assert.equal(
+    (mockSource.match(/placeholderLabel: 'Photo placeholder'/g) ?? []).length,
+    3,
+  );
+  assert.match(appSource, /useState<LocalMockPreview>\(readerMock\.initialPreview\)/);
+  assert.match(appSource, /localMockPreview === 'reader'/);
+  assert.match(appSource, /<ReaderScreen[\s\S]*zine={readerMock\.completedZine}/);
+});
+
+test('Reader fails closed for non-completed ZINEs in source structure', async () => {
+  const readerSource = await readFile(
+    'src/screens/ReaderScreen.tsx',
+    'utf8',
+  );
+  const unavailableSource = readerSource.slice(
+    readerSource.indexOf(') : ('),
+    readerSource.indexOf('      </ScrollView>'),
+  );
+
+  assert.match(readerSource, /const isCompleted = zine\.status === 'completed'/);
+  assert.match(
+    readerSource,
+    /const hasReadablePages = isCompleted && zine\.pages\.length > 0/,
+  );
+  assert.match(unavailableSource, /testID="reader-unavailable"/);
+  assert.doesNotMatch(
+    unavailableSource,
+    /reader-photo-placeholder|reader-page-controls/,
+  );
+  assert.match(unavailableSource, /accessibilityRole="alert"/);
+});
+
+test('Reader page controls keep navigation within Photo page boundaries in source structure', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const readerSource = await readFile(
+    'src/screens/ReaderScreen.tsx',
+    'utf8',
+  );
+
+  assert.match(readerSource, /Math\.max\(0, currentIndex - 1\)/);
+  assert.match(readerSource, /Math\.min\(lastPageIndex, currentIndex \+ 1\)/);
+  assert.match(readerSource, /disabled={isFirstPage}/);
+  assert.match(readerSource, /disabled={isLastPage}/);
+  assert.match(readerSource, /accessibilityState={{ disabled: isFirstPage }}/);
+  assert.match(readerSource, /accessibilityState={{ disabled: isLastPage }}/);
+  assert.match(readerSource, /testID="reader-previous-page"/);
+  assert.match(readerSource, /testID="reader-next-page"/);
+  assert.match(appSource, /onBack={handleReaderBack}/);
+  assert.match(appSource, /setLocalMockPreview\('today'\)/);
+});
+
+test('Reader keeps Back, work, Photo, and controls in accessible source order', async () => {
+  const readerSource = await readFile(
+    'src/screens/ReaderScreen.tsx',
+    'utf8',
+  );
+  const markers = [
+    'reader-back',
+    'reader-zine-title',
+    'reader-photo-placeholder',
+    'reader-page-controls',
+  ];
+  const positions = markers.map((marker) => readerSource.indexOf(marker));
+
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.match(readerSource, /accessibilityRole="button"/);
+  assert.match(readerSource, /accessibilityRole="image"/);
+  assert.match(readerSource, /accessibilityHint={readerMock\.controls\.backHint}/);
+  assert.match(readerSource, /previousDisabledHint/);
+  assert.match(readerSource, /nextDisabledHint/);
+  assert.match(readerSource, /SafeAreaView/);
+  assert.match(readerSource, /ScrollView/);
+  assert.match(readerSource, /minHeight: 44/);
+  assert.match(readerSource, /minHeight: 48/);
+});
+
+test('Reader mock excludes Video, Public, and unresolved Reader additions in source structure', async () => {
+  const packageJson = await readJson('package.json');
+  const readerSource = await readFile(
+    'src/screens/ReaderScreen.tsx',
+    'utf8',
+  );
+  const mockSource = await readFile('src/mocks/reader.ts', 'utf8');
+  const readmeSource = await readFile('README.md', 'utf8');
+  const dependencies = {
+    ...packageJson.dependencies,
+    ...packageJson.devDependencies,
+  };
+
+  assert.doesNotMatch(
+    `${readerSource}\n${mockSource}`,
+    /Video|video|Public|public|END|Reaction|Comment|Inspire|Credit/i,
+  );
+  assert.equal(dependencies['expo-router'], undefined);
+  assert.equal(dependencies['expo-video'], undefined);
+  assert.match(readmeSource, /Completed ZINEだけを表示するReader/);
+  assert.match(readmeSource, /`TST-021`を完了扱いにしない/);
+  assert.match(
+    readmeSource,
+    /`SCR-RDR-001`、`CMP-002`、`CMP-007`、M1全体も未完了/,
+  );
+});
+
 test('README keeps Today local mock and external permission boundaries explicit', async () => {
   const readmeSource = await readFile('README.md', 'utf8');
 

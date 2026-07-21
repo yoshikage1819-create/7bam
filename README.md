@@ -90,6 +90,12 @@
 - 承認済みassetがない固定Noise。
 - iPhone小画面・標準画面・文字拡大・VoiceOverによるvisual / accessibility acceptance。
 
+### M1 Reader mock stateの範囲
+
+Completed ZINEだけを表示するReaderと、複数のPhoto placeholder Pageをlocal mockで実装済みである。固定Backはlocal callbackでToday mockへ戻り、Previous / NextはPage範囲内だけを移動する。実Asset、Video、Public Reader、END画面、Reaction、Comment、Page番号・progressには接続・実装していない。
+
+completed以外のZINEはReader本文とPhoto placeholderを表示しないfail-closed構造である。これはlocal mockであり、実ServerがCompleted ZINEだけを許可する`TST-021`を完了扱いにしない。`SCR-RDR-001`、`CMP-002`、`CMP-007`、M1全体も未完了である。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。

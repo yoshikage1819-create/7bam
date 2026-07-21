@@ -9,9 +9,13 @@ import {
   type TodayThemeStatus,
   type TodayTimezoneStatus,
 } from './src/mocks/today';
+import { readerMock, type LocalMockPreview } from './src/mocks/reader';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
+import { ReaderScreen } from './src/screens/ReaderScreen';
 
 export default function App() {
+  const [localMockPreview, setLocalMockPreview] =
+    useState<LocalMockPreview>(readerMock.initialPreview);
   const [themeStatus, setThemeStatus] = useState<TodayThemeStatus>(
     todayThemeMock.initialStatus,
   );
@@ -84,6 +88,19 @@ export default function App() {
       cameraPermissionRetryTimeout.current = undefined;
     }, todayCameraPermissionMock.retryDelayMs);
   }, []);
+
+  const handleReaderBack = useCallback(() => {
+    setLocalMockPreview('today');
+  }, []);
+
+  if (localMockPreview === 'reader') {
+    return (
+      <ReaderScreen
+        onBack={handleReaderBack}
+        zine={readerMock.completedZine}
+      />
+    );
+  }
 
   return (
     <TodayPrePostScreen
