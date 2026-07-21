@@ -1,13 +1,13 @@
 # Product Principles, Beta Scope, and Terms
 
 **Status:** DRAFT  
-**Version:** 0.1.4  
+**Version:** 0.1.5
 **Last updated:** 2026-07-21  
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Product原則、β目的・範囲、用語・命名  
 **Related documents:** [Flows](../01-experience/flows-and-states.md)、[Screens](../01-experience/screens.md)、[Decisions](decisions-and-changes.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-020  
+**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-021
 **Requirement IDs:** PRN-001〜PRN-005、SCP-001〜SCP-010
 
 ## Product原則
@@ -76,7 +76,7 @@ Not in Beta：
 | Term | Canonical meaning | Status |
 |---|---|---|
 | 7bam | 公開表示候補のProduct名 | PROVISIONAL |
-| Mewri | 旧・内部名称 | TBD |
+| Mewri | 現行7bamとは別の旧Project。名称、skill、handoff、code、Package構成、Schema、Promptを現行7bamへ統合しない | SUPERSEDED / EXCLUDED |
 | Group | 3〜5人でPrivate制作する招待制Workspace | CONFIRMED |
 | Group Admin | βのGroup内Roleとしては設けない。active Member間に管理権限差を作らない | CONFIRMED for beta |
 | Group settings mode | 作成時に作成者が`LOCKED`または`MEMBER_EDITABLE`を選ぶ。後者ではactive Member全員が名前・色・iconを変更できる。timezoneとmode自体はβ中固定し、作成後の作成者に特別権限はない | CONFIRMED for beta |
@@ -112,7 +112,7 @@ Not in Beta：
 
 ## TBD
 
-- 正式名称、読み、Mewriの扱い。
+- 正式名称、読み。
 - SoloのPublic、Theme / Free、Group移行、Asset共有。
 - β途中でPublic ZINEを導入する場合の同意、取消し、削除、Takedown。導入判断までは実装しない。
 - Friend / Reaction / Comment / Inspireの最終β Scope。
@@ -131,3 +131,4 @@ Not in Beta：
 | 0.1.2 | 2026-07-21 | DEC-011〜013に基づき初期Public OFFとβCompletionを確定 |
 | 0.1.3 | 2026-07-21 | DEC-017に基づきGroup Admin不採用、全Member招待、設定modeを定義 |
 | 0.1.4 | 2026-07-21 | DEC-019〜020に基づきGroup設定対象とPlatform Role用語を確定 |
+| 0.1.5 | 2026-07-21 | DEC-021に基づきMewriを別の旧Projectとして現行7bamから除外 |

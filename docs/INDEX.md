@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.5  
+**Version:** 0.1.6
 **Last updated:** 2026-07-21  
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-020  
+**Decision references:** DEC-007〜DEC-021
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -80,6 +80,13 @@
 
 [reference](../reference/README.md)は根拠確認用です。現行仕様がreferenceと矛盾する場合、docs配下と最新Decisionを優先します。
 
+## 現行Project境界
+
+- 現行7bamと旧Mewri / 旧7bamは別Projectであり、名称、skill、handoff、code、Package構成、Schema、Promptを統合しない。
+- Global skill `mewri-ship-beta`と`docs/mewri_*`系の旧文書は、現行7bamの正本ルートに含めない。
+- `reference/handoffs`とArchive内の旧資料は、現在のユーザーがlegacy監査・比較・移行を明示依頼した場合だけ読む。
+- 詳細な作業境界は[AGENTS.md](../AGENTS.md)、Decisionは[DEC-021](00-governance/decisions-and-changes.md)を正本とする。
+
 ## 現在の監査状態
 
 - 最終Decision Sprintと3PASS監査後：Critical 0、High 0。
@@ -100,3 +107,4 @@
 | 0.1.3 | 2026-07-21 | DEC-011〜013とHigh再集計を反映 |
 | 0.1.4 | 2026-07-21 | DEC-014〜017とHigh再集計を反映 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020、Critical 0 / High 0、PHASE 6判定を反映 |
+| 0.1.6 | 2026-07-21 | DEC-021に基づき現行7bamと旧Mewri / 旧7bamの文書ルートを分離 |

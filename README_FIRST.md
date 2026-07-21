@@ -18,6 +18,14 @@
 
 `reference/handoffs/7bam_ui_brand_handoff_legacy.md`はUI・ブランド検討の参考資料です。現行仕様と衝突する記述があるため、実装の正本としては使用しません。特にPublic ZINEは初期βではOFFです。
 
+## 旧Projectとの分離
+
+- 現行Projectはこの`C:\7bam` Repositoryであり、旧Mewri / 旧7bamとは別Projectです。
+- Global skill `mewri-ship-beta`は旧Project専用です。現行7bamでは使用しません。
+- 旧Projectのskill、handoff、code、Package構成、Schema、Promptを現行7bamへ統合・移植しません。
+- `reference`と`archive`の旧資料は履歴証拠です。現在のユーザーがlegacy監査・比較・移行を明示依頼した場合だけ参照します。
+- 通常作業では`AGENTS.md`と`docs/INDEX.md`から現行正本だけを選びます。
+
 ## 次に行う作業
 
 配布Baselineでの最初の作業は`M0：実Repositoryの非破壊監査`です。配布時点のセットにはアプリ本体のRepositoryは含まれていませんでした。

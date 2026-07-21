@@ -1,14 +1,14 @@
 # 7bam Codex Working Agreement
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.2  
+**Version:** 0.1.3
 **Last updated:** 2026-07-21  
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Codexの作業範囲、安全境界、検証・報告規則  
 **Related documents:** [文書索引](docs/INDEX.md)、[実装計画](docs/06-delivery/milestones-and-work-packages.md)  
 **Source references:** SRC-001、OpenAI Codex公式ガイダンス  
-**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-020  
-**Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-012
+**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-021
+**Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-013
 
 ## Codex requirements
 
@@ -26,6 +26,7 @@
 | OPS-CODEX-010 | 既存のUser変更と無関係なrefactorを混ぜない。 |
 | OPS-CODEX-011 | 実行できない検証を成功扱いせず報告する。 |
 | OPS-CODEX-012 | Outcome、Changed files、Requirements、Validation、Risk、Approvalを報告する。 |
+| OPS-CODEX-013 | 現行`C:\7bam`と旧Mewri / 旧7bamを分離し、旧skill・旧handoff・旧codeを現行実装へ流入させない。 |
 
 ## 最初に行うこと
 
@@ -34,6 +35,15 @@
 3. reference配下を現行仕様として使わない。
 4. Goal、Context、Constraints、Done whenを確認する。
 5. 不足が結果を大きく変える場合だけ、最大3問で確認する。
+
+## 現行Project / 旧Project隔離境界
+
+- 現行ProjectはこのRepository `C:\7bam`と、[docs/INDEX.md](docs/INDEX.md)から辿れる正本文書だけを実装入力とする。
+- Global skill `mewri-ship-beta`は旧Mewri Project専用であり、現行7bamでは呼び出さず、指示・設計・命名・codeを利用しない。
+- `docs/mewri_*`、旧Repository、旧Package構成、旧Prompt、旧Schemaを推測で現行7bamへ作成・移植しない。
+- `reference/handoffs`とArchive内の旧資料は履歴証拠であり、現行仕様・実装入力・欠落仕様の補完には使用しない。
+- 旧資料を読むのは、現在のユーザーがlegacy監査・比較・移行を明示依頼した場合だけとする。その場合も現行正本を変更せず、影響分析を先に報告する。
+- 旧Mewri / 旧7bamのcontextを誤って読み込んだ場合、そのcontextによる判断を破棄し、`docs/INDEX.md`から現行正本を選び直して報告する。
 
 ## 仕様の優先順位
 
@@ -179,3 +189,4 @@ Approval needed:
 | 0.1.0 | 2026-07-21 | GPT-5.6 SolのCodex運用を考慮した初稿 |
 | 0.1.1 | 2026-07-21 | PHASE 5でCodex運用要件IDを明文化 |
 | 0.1.2 | 2026-07-21 | PHASE 6の条件付き実装範囲、Public / Video / Group lifecycle Gateを追加 |
+| 0.1.3 | 2026-07-21 | DEC-021に基づき旧Mewri / 旧7bamとglobal skillの隔離境界を追加 |

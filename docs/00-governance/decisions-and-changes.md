@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
+**Version:** 0.1.6
 **Last updated:** 2026-07-21  
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-020  
+**Decision references:** DEC-001〜DEC-021
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -34,6 +34,7 @@
 | DEC-018 | 2026-07-21 | CONFIRMED / EXTERNAL SETUP GATE | Supabaseの毎日Database Backupと、独立Access境界に置く暗号化済みStorage Assetの日次copyを組み合わせる。Asset copyは30日保持、月1回isolated stagingへ復元し、RPO / RTO目標を各24時間とする | Database BackupにStorage object本体が含まれないため、ZINEを構成するMediaを別経路で保護する |
 | DEC-019 | 2026-07-21 | CONFIRMED | `MEMBER_EDITABLE`では全active Memberが名前・色・iconを直接変更でき、revision、Audit、全員通知を残す。timezoneとsettings modeは固定。本人退出は直接、他Member除外は対象外全員、Group削除は全員の承認を必要とする | Member間の同権限を維持しつつ、日常設定と破壊的操作の重さを分ける |
 | DEC-020 | 2026-07-21 | CONFIRMED | 7bam全体の運営Roleは`PLATFORM_ADMIN`と`RESEARCHER`の2種類。OperationsはPlatform Adminへ統合し、Researcherには仮名化Analytics / Observationだけを許可する。Private Mediaへの運営AccessはIncident時の理由・期限・Audit付きに限定する | 小規模βで管理可能なRole数のまま、調査と強い運営操作を分離する |
+| DEC-021 | 2026-07-21 | CONFIRMED | 現行`C:\7bam`と旧Mewri / 旧7bamを別Projectとして隔離する。Global skill `mewri-ship-beta`、`docs/mewri_*`系旧文書、旧handoff、旧code・Package構成・Schema・Promptを現行実装へ使用・統合しない。旧資料の参照は現在のユーザーがlegacy監査・比較・移行を明示依頼した場合に限定する | 同じGroup / ZINE用語によるskill誤適用と、旧仕様・旧実装の意図しない流入を防ぐ |
 
 ## Decision対象
 
@@ -120,3 +121,4 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.3 | 2026-07-21 | DEC-011〜013として初期Public OFF、30日Retention、Completion確定条件を記録 |
 | 0.1.4 | 2026-07-21 | DEC-014〜017としてEditor、Video、Auth、Group member同権限を記録 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020としてRecovery、Group設定・破壊操作、Platform Roleを確定 |
+| 0.1.6 | 2026-07-21 | DEC-021として現行7bamと旧Mewri / 旧7bamの隔離を確定 |
