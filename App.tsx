@@ -9,8 +9,20 @@ import {
   type TodayThemeStatus,
   type TodayTimezoneStatus,
 } from './src/mocks/today';
-import { readerMock, type LocalMockPreview } from './src/mocks/reader';
-import { editorMock } from './src/mocks/editor';
+import {
+  editorMock,
+  editorScreenStateMock,
+  type EditorScreenStatus,
+} from './src/mocks/editor';
+import {
+  groupMock,
+  type GroupScreenStatus,
+} from './src/mocks/group';
+import {
+  readerMock,
+  type LocalMockPreview,
+  type ReaderPresentationState,
+} from './src/mocks/reader';
 import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
@@ -19,6 +31,12 @@ import { ReaderScreen } from './src/screens/ReaderScreen';
 export default function App() {
   const [localMockPreview, setLocalMockPreview] =
     useState<LocalMockPreview>(editorMock.initialPreview);
+  const [readerPresentationState, setReaderPresentationState] =
+    useState<ReaderPresentationState>(readerMock.initialPresentationState);
+  const [groupScreenStatus, setGroupScreenStatus] =
+    useState<GroupScreenStatus>(groupMock.initialScreenStatus);
+  const [editorScreenStatus, setEditorScreenStatus] =
+    useState<EditorScreenStatus>(editorScreenStateMock.initialStatus);
   const [themeStatus, setThemeStatus] = useState<TodayThemeStatus>(
     todayThemeMock.initialStatus,
   );
@@ -97,24 +115,50 @@ export default function App() {
   }, []);
 
   const handleOpenCompletedGroupZine = useCallback(() => {
+    setReaderPresentationState('ready');
     setLocalMockPreview('reader');
+  }, []);
+
+  const handleReaderRetry = useCallback(() => {
+    setReaderPresentationState('retrying');
+  }, []);
+
+  const handleGroupRetry = useCallback(() => {
+    setGroupScreenStatus('retrying');
+  }, []);
+
+  const handleEditorRetry = useCallback(() => {
+    setEditorScreenStatus('retrying');
   }, []);
 
   if (localMockPreview === 'reader') {
     return (
       <ReaderScreen
         onBack={handleReaderBack}
+        onRetry={handleReaderRetry}
+        presentationState={readerPresentationState}
         zine={readerMock.completedZine}
       />
     );
   }
 
   if (localMockPreview === 'group') {
-    return <GroupScreen onOpenCompletedZine={handleOpenCompletedGroupZine} />;
+    return (
+      <GroupScreen
+        onOpenCompletedZine={handleOpenCompletedGroupZine}
+        onRetry={handleGroupRetry}
+        status={groupScreenStatus}
+      />
+    );
   }
 
   if (localMockPreview === 'editor') {
-    return <EditorLockScreen />;
+    return (
+      <EditorLockScreen
+        onRetry={handleEditorRetry}
+        screenStatus={editorScreenStatus}
+      />
+    );
   }
 
   return (

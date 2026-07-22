@@ -108,6 +108,12 @@ Completed ZINEだけがlocal callbackでReaderを開ける。editing / reviewing
 
 実編集、Asset tray、Placement、保存、revision、conflict、Undo / Redo、timer、lease、heartbeat、Server lock、connection recovery、Final Review、Approval、Completionは実装していない。`TST-014`〜`TST-016`、`TST-049`〜`TST-051`を完了扱いにしない。source構造testは実tap、実render、timer、Server behaviorを保証しない。実機renderが未利用のため、visual、Dynamic Type、Safe Area、VoiceOverは人間確認として残る。
 
+### M1 resilient local screen statesの範囲
+
+Reader、Group、Editorはそれぞれloading / ready / error / retryingをlocal presentation stateとして表示できる。non-ready stateはready contentを表示せず、errorは失敗内容とデータ変更がないこと、Retryで次にできることを示す。retryingはRetryをdisabledにして重複操作を防ぐ。ReaderのCompleted-only gate、GroupのCompleted ZINEだけのReader入口、Editorのfree / mine / other / expired / completed lock表示は維持する。
+
+これらは実通信、実Server、timer、component behavior testではない。source構造testは実render、tap、timer、Screen Reader behaviorを保証しない。M-001全体、visual、実機のDynamic Type、Safe Area、VoiceOver acceptanceは未完了であり、人間の視覚的受け入れ確認が必要である。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。

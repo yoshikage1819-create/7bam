@@ -7,6 +7,26 @@ export type EditorLockStatus =
   | 'expired'
   | 'completed';
 
+export type EditorScreenStatus = 'loading' | 'ready' | 'error' | 'retrying';
+
+export const editorScreenStateMock = {
+  initialStatus: 'ready' as EditorScreenStatus,
+  loading: {
+    accessibilityLabel: 'Editor を準備しています',
+    label: 'Editor を準備しています',
+  },
+  error: {
+    accessibilityLabel: 'Editor を表示できません',
+    label: 'Editor を表示できません',
+    description:
+      'データは変更されていません。もう一度試すことができます。',
+    retryAccessibilityHint: 'Editor の表示をもう一度試します',
+    retryAccessibilityLabel: 'Editor を再試行する',
+    retryingAccessibilityLabel: 'Editor の再試行中です',
+    retryingLabel: '再試行中です',
+  },
+} as const;
+
 export type EditorLockPage = {
   id: string;
   lockAccessibilityLabel: string;

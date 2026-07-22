@@ -1,5 +1,10 @@
 export type LocalMockPreview = 'today' | 'group' | 'reader' | 'editor';
 export type ReaderZineStatus = 'editing' | 'reviewing' | 'completed';
+export type ReaderPresentationState =
+  | 'loading'
+  | 'ready'
+  | 'error'
+  | 'retrying';
 
 export type ReaderPhotoPage = {
   id: string;
@@ -15,6 +20,7 @@ export type ReaderZine = {
 
 export const readerMock = {
   initialPreview: 'group' as LocalMockPreview,
+  initialPresentationState: 'ready' as ReaderPresentationState,
   completedZine: {
     title: '午後の窓辺',
     status: 'completed' as ReaderZineStatus,
@@ -48,6 +54,31 @@ export const readerMock = {
     title: 'このZINEはまだReaderで開けません',
     description:
       'completedではないため、作品の内容とPhoto placeholderは表示しません。',
+  },
+  presentation: {
+    loading: {
+      title: 'ZINEを開く準備をしています',
+      description: '少しお待ちください。まだページは表示していません。',
+      accessibilityLabel:
+        'ZINEを開く準備をしています。まだページは表示していません。',
+    },
+    error: {
+      title: 'ZINEを表示できませんでした',
+      description:
+        'ページやデータは変更されていません。もう一度試すことができます。',
+      retryLabel: 'もう一度試す',
+      retryAccessibilityLabel: 'ZINEの表示をもう一度試す',
+      retryAccessibilityHint:
+        'local mockの表示状態を再試行します。ページやデータは変更されません。',
+    },
+    retrying: {
+      title: 'もう一度試しています',
+      description:
+        '重複した再試行はできません。ページやデータは変更されていません。',
+      retryLabel: '再試行中',
+      retryAccessibilityLabel: 'ZINEの表示を再試行中',
+      retryAccessibilityHint: '再試行中のため、この操作は利用できません。',
+    },
   },
   controls: {
     backLabel: 'Todayへ戻る',

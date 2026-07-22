@@ -8,16 +8,41 @@ import {
   View,
 } from 'react-native';
 
-import { groupMock, type GroupZine } from '../mocks/group';
+import {
+  groupMock,
+  type GroupProgressStatus,
+  type GroupScreenStatus,
+  type GroupZine,
+} from '../mocks/group';
 import { prototypeTokens } from '../theme/tokens';
 
 type GroupScreenProps = {
+  onRetry?: () => void;
   onOpenCompletedZine?: () => void;
+  progressStatus?: GroupProgressStatus;
+  status?: GroupScreenStatus;
 };
 
 export function GroupScreen({
+  onRetry = () => undefined,
   onOpenCompletedZine = () => undefined,
+  progressStatus = groupMock.defaultProgressStatus,
+  status = groupMock.initialScreenStatus,
 }: GroupScreenProps) {
+  if (status === 'loading') {
+    return <GroupLoadingState />;
+  }
+
+  if (status === 'error') {
+    return <GroupErrorState onRetry={onRetry} />;
+  }
+
+  if (status === 'retrying') {
+    return <GroupRetryingState />;
+  }
+
+  const progress = groupMock.progress[progressStatus];
+
   return (
     <SafeAreaView style={styles.safeArea}>
       <StatusBar style="dark" />
@@ -51,12 +76,14 @@ export function GroupScreen({
 
         <Section title={groupMock.progress.title} testID="group-progress">
           <View
-            accessibilityLabel={groupMock.progress.accessibilityLabel}
+            accessibilityLabel={progress.accessibilityLabel}
             accessibilityRole="summary"
             accessible
             style={styles.progressSummary}
           >
-            <Text style={styles.progressText}>{groupMock.progress.summary}</Text>
+            <Text style={styles.progressStateLabel}>{progress.stateLabel}</Text>
+            <Text style={styles.progressText}>{progress.summary}</Text>
+            <Text style={styles.progressDescription}>{progress.description}</Text>
           </View>
         </Section>
 
@@ -87,6 +114,94 @@ export function GroupScreen({
           ))}
         </Section>
       </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function GroupLoadingState() {
+  return (
+    <StateContainer testID="group-loading">
+      <View
+        accessibilityLabel={groupMock.screenStates.loading.accessibilityLabel}
+        accessibilityLiveRegion="polite"
+        accessibilityRole="progressbar"
+        accessible
+        style={styles.stateNotice}
+      >
+        <Text style={styles.stateTitle}>{groupMock.screenStates.loading.label}</Text>
+      </View>
+    </StateContainer>
+  );
+}
+
+function GroupErrorState({ onRetry }: { onRetry: () => void }) {
+  const error = groupMock.screenStates.error;
+
+  return (
+    <StateContainer testID="group-error">
+      <View
+        accessibilityLabel={error.accessibilityLabel}
+        accessibilityLiveRegion="polite"
+        accessibilityRole="alert"
+        accessible
+        style={styles.stateNotice}
+      >
+        <Text style={styles.stateTitle}>{error.message}</Text>
+      </View>
+      <Pressable
+        accessibilityHint={error.retryAccessibilityHint}
+        accessibilityLabel={error.retryAccessibilityLabel}
+        accessibilityRole="button"
+        onPress={onRetry}
+        style={({ pressed }) => [styles.retryAction, pressed && styles.retryActionPressed]}
+        testID="group-retry"
+      >
+        <Text style={styles.retryActionLabel}>{error.retryLabel}</Text>
+      </Pressable>
+    </StateContainer>
+  );
+}
+
+function GroupRetryingState() {
+  const retrying = groupMock.screenStates.retrying;
+
+  return (
+    <StateContainer testID="group-retrying">
+      <View
+        accessibilityLabel={retrying.accessibilityLabel}
+        accessibilityLiveRegion="polite"
+        accessibilityRole="progressbar"
+        accessible
+        style={styles.stateNotice}
+      >
+        <Text style={styles.stateTitle}>{retrying.label}</Text>
+      </View>
+      <Pressable
+        accessibilityHint={retrying.retryAccessibilityHint}
+        accessibilityLabel={retrying.retryAccessibilityLabel}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: true }}
+        disabled
+        style={[styles.retryAction, styles.retryActionDisabled]}
+        testID="group-retry"
+      >
+        <Text style={styles.retryActionLabel}>{retrying.retryLabel}</Text>
+      </Pressable>
+    </StateContainer>
+  );
+}
+
+function StateContainer({
+  children,
+  testID,
+}: {
+  children: React.ReactNode;
+  testID: string;
+}) {
+  return (
+    <SafeAreaView style={styles.safeArea} testID={testID}>
+      <StatusBar style="dark" />
+      <View style={styles.stateContent}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -158,7 +273,9 @@ const styles = StyleSheet.create({
   memberList: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   memberName: { backgroundColor: color.onActionPrimary, borderRadius: radius.action, color: color.textPrimary, paddingHorizontal: space.md, paddingVertical: space.sm, ...type.body },
   progressSummary: { backgroundColor: color.onActionPrimary, borderRadius: radius.action, padding: space.md },
+  progressStateLabel: { color: color.textPrimary, ...type.action },
   progressText: { color: color.textPrimary, ...type.body },
+  progressDescription: { color: color.textSecondary, marginTop: space.xs, ...type.context },
   photoGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   photoPlaceholder: { alignItems: 'center', aspectRatio: 1, backgroundColor: color.textSecondary, borderRadius: radius.action, justifyContent: 'center', width: '31%' },
   photoPlaceholderLabel: { color: color.onActionPrimary, textAlign: 'center', ...type.context },
@@ -170,4 +287,11 @@ const styles = StyleSheet.create({
   readerActionDisabled: { backgroundColor: color.textSecondary },
   readerActionPressed: { backgroundColor: color.actionPressed },
   readerActionLabel: { color: color.onActionPrimary, textAlign: 'center', ...type.action },
+  stateContent: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg },
+  stateNotice: { backgroundColor: color.onActionPrimary, borderRadius: radius.action, padding: space.lg },
+  stateTitle: { color: color.textPrimary, textAlign: 'center', ...type.stateTitle },
+  retryAction: { alignItems: 'center', backgroundColor: color.actionPrimary, borderRadius: radius.action, justifyContent: 'center', marginTop: space.md, minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm },
+  retryActionDisabled: { backgroundColor: color.textSecondary },
+  retryActionPressed: { backgroundColor: color.actionPressed },
+  retryActionLabel: { color: color.onActionPrimary, textAlign: 'center', ...type.action },
 });

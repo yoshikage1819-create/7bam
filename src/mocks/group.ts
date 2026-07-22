@@ -1,4 +1,6 @@
 export type GroupZineStatus = 'editing' | 'reviewing' | 'completed';
+export type GroupScreenStatus = 'loading' | 'ready' | 'error' | 'retrying';
+export type GroupProgressStatus = 'empty' | 'partial' | 'complete';
 
 export type GroupMember = {
   active: true;
@@ -20,7 +22,15 @@ export type GroupZine = {
   readerAvailabilityHint: string;
 };
 
+export type GroupProgress = {
+  accessibilityLabel: string;
+  description: string;
+  stateLabel: string;
+  summary: string;
+};
+
 export const groupMock = {
+  initialScreenStatus: 'ready' as GroupScreenStatus,
   name: '午後の3人',
   // Group identity is deliberately independent from the Today theme surface.
   groupColor: '#315A74',
@@ -31,10 +41,51 @@ export const groupMock = {
     { active: true, id: 'member-3', name: 'レイ' },
     { active: true, id: 'member-4', name: 'ユウ' },
   ] satisfies readonly GroupMember[],
+  defaultProgressStatus: 'partial' as GroupProgressStatus,
   progress: {
-    title: '今日の進捗',
-    summary: '4人中3人がTheme Postを完了',
-    accessibilityLabel: '今日の進捗。4人中3人がTheme Postを完了。',
+    title: '今日のTheme Post',
+    empty: {
+      stateLabel: 'まだTheme Postがない',
+      summary: '今日のTheme Postはまだありません。',
+      description: 'MemberやGroupの状態を示すものではありません。',
+      accessibilityLabel:
+        '今日のTheme Post。まだTheme Postがありません。MemberやGroupの状態を示すものではありません。',
+    },
+    partial: {
+      stateLabel: 'Theme Postがそろいつつあります',
+      summary: '4人中3人がTheme Postを完了',
+      description: 'Theme Postの状況だけを伝えます。',
+      accessibilityLabel:
+        '今日のTheme Post。Theme Postがそろいつつあります。4人中3人がTheme Postを完了。Theme Postの状況だけを伝えます。',
+    },
+    complete: {
+      stateLabel: '全員のTheme Postがそろいました',
+      summary: '4人全員がTheme Postを完了',
+      description: 'Theme Postの状況だけを伝えます。',
+      accessibilityLabel:
+        '今日のTheme Post。全員のTheme Postがそろいました。4人全員がTheme Postを完了。Theme Postの状況だけを伝えます。',
+    },
+  },
+  screenStates: {
+    loading: {
+      accessibilityLabel: 'Groupを読み込み中です。',
+      label: 'Groupを読み込み中です',
+    },
+    error: {
+      accessibilityLabel:
+        'Groupを表示できません。保存済みのデータは変更されていません。もう一度試すことができます。',
+      message: 'Groupを表示できません。保存済みのデータは変更されていません。',
+      retryAccessibilityHint: 'local mockでGroupの表示をもう一度試します。',
+      retryAccessibilityLabel: 'Groupの表示をもう一度試す',
+      retryLabel: 'Retry',
+    },
+    retrying: {
+      accessibilityLabel: 'Groupの表示をもう一度試しています。Retryは完了するまで利用できません。',
+      label: 'Groupの表示をもう一度試しています',
+      retryAccessibilityHint: '再試行中のため、完了するまで利用できません。',
+      retryAccessibilityLabel: 'Groupを再試行中',
+      retryLabel: 'Retry中',
+    },
   },
   photoPosts: [
     { id: 'group-photo-1', accessibilityLabel: 'Photo placeholder。今日のPost 1。' },

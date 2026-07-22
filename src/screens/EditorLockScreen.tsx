@@ -1,5 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import {
+  Pressable,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -8,13 +9,36 @@ import {
 } from 'react-native';
 
 import {
+  editorScreenStateMock,
   editorMock,
   type EditorLockPage,
   type EditorLockStatus,
+  type EditorScreenStatus,
 } from '../mocks/editor';
 import { prototypeTokens } from '../theme/tokens';
 
-export function EditorLockScreen() {
+type EditorLockScreenProps = {
+  onRetry?: () => void;
+  screenStatus?: EditorScreenStatus;
+};
+
+export function EditorLockScreen({
+  onRetry,
+  screenStatus = editorScreenStateMock.initialStatus,
+}: EditorLockScreenProps) {
+  if (screenStatus === 'loading') {
+    return <EditorLoadingState />;
+  }
+
+  if (screenStatus === 'error' || screenStatus === 'retrying') {
+    return (
+      <EditorErrorState
+        isRetrying={screenStatus === 'retrying'}
+        onRetry={onRetry}
+      />
+    );
+  }
+
   const currentPage = editorMock.pages.find(
     (page) => page.id === editorMock.currentPageId,
   );
@@ -77,6 +101,62 @@ export function EditorLockScreen() {
   );
 }
 
+function EditorLoadingState() {
+  return (
+    <SafeAreaView style={styles.safeArea} testID="editor-loading">
+      <StatusBar style="dark" />
+      <View
+        accessibilityLabel={editorScreenStateMock.loading.accessibilityLabel}
+        accessibilityRole="progressbar"
+        accessible
+        style={styles.stateContainer}
+      >
+        <Text style={styles.stateTitle}>{editorScreenStateMock.loading.label}</Text>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function EditorErrorState({
+  isRetrying,
+  onRetry,
+}: {
+  isRetrying: boolean;
+  onRetry?: () => void;
+}) {
+  const error = editorScreenStateMock.error;
+  const label = isRetrying ? error.retryingLabel : error.label;
+
+  return (
+    <SafeAreaView style={styles.safeArea} testID={isRetrying ? 'editor-retrying' : 'editor-error'}>
+      <StatusBar style="dark" />
+      <View style={styles.stateContainer}>
+        <View
+          accessibilityLabel={isRetrying ? error.retryingAccessibilityLabel : error.accessibilityLabel}
+          accessibilityLiveRegion="polite"
+          accessibilityRole={isRetrying ? 'progressbar' : 'alert'}
+          accessible
+        >
+          <Text style={styles.stateTitle}>{label}</Text>
+          {!isRetrying ? <Text style={styles.stateDescription}>{error.description}</Text> : null}
+        </View>
+        <Pressable
+          accessibilityHint={error.retryAccessibilityHint}
+          accessibilityLabel={error.retryAccessibilityLabel}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isRetrying }}
+          disabled={isRetrying}
+          onPress={onRetry}
+          style={[styles.retryButton, isRetrying ? styles.retryButtonDisabled : null]}
+          testID="editor-retry"
+        >
+          <Text style={styles.retryButtonLabel}>Retry</Text>
+        </Pressable>
+      </View>
+    </SafeAreaView>
+  );
+}
+
 function LockBadge({ page }: { page: EditorLockPage }) {
   return (
     <View
@@ -123,4 +203,10 @@ const styles = StyleSheet.create({
   memberName: { color: color.textPrimary, marginTop: space.sm, ...type.body },
   remainingTime: { color: color.textSecondary, marginTop: space.sm, ...type.context },
   readOnlyDescription: { color: color.textSecondary, marginTop: space.sm, ...type.body },
+  stateContainer: { flex: 1, justifyContent: 'center', paddingHorizontal: space.lg, paddingVertical: space.xl },
+  stateTitle: { color: color.textPrimary, ...type.stateTitle },
+  stateDescription: { color: color.textSecondary, marginTop: space.sm, ...type.body },
+  retryButton: { alignItems: 'center', alignSelf: 'flex-start', backgroundColor: color.textPrimary, borderRadius: radius.action, justifyContent: 'center', marginTop: space.lg, minHeight: 48, paddingHorizontal: space.lg },
+  retryButtonDisabled: { opacity: 0.5 },
+  retryButtonLabel: { color: color.onActionPrimary, ...type.body },
 });

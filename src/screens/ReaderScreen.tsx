@@ -1,6 +1,7 @@
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -9,21 +10,31 @@ import {
   View,
 } from 'react-native';
 
-import { readerMock, type ReaderZine } from '../mocks/reader';
+import {
+  readerMock,
+  type ReaderPresentationState,
+  type ReaderZine,
+} from '../mocks/reader';
 import { prototypeTokens } from '../theme/tokens';
 
 type ReaderScreenProps = {
   onBack?: () => void;
+  onRetry?: () => void;
+  presentationState?: ReaderPresentationState;
   zine?: ReaderZine;
 };
 
 export function ReaderScreen({
   onBack = () => undefined,
+  onRetry = () => undefined,
+  presentationState = readerMock.initialPresentationState,
   zine = readerMock.completedZine,
 }: ReaderScreenProps) {
   const [pageIndex, setPageIndex] = useState(0);
   const isCompleted = zine.status === 'completed';
+  const isReady = presentationState === 'ready';
   const hasReadablePages = isCompleted && zine.pages.length > 0;
+  const hasReadyReadablePages = isReady && hasReadablePages;
   const lastPageIndex = Math.max(0, zine.pages.length - 1);
   const isFirstPage = pageIndex === 0;
   const isLastPage = pageIndex === lastPageIndex;
@@ -63,8 +74,14 @@ export function ReaderScreen({
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {hasReadablePages && currentPage ? (
-          <>
+        {presentationState === 'loading' ? <ReaderLoadingState /> : null}
+        {presentationState === 'error' ? (
+          <ReaderErrorState onRetry={onRetry} />
+        ) : null}
+        {presentationState === 'retrying' ? <ReaderRetryingState /> : null}
+        {isReady ? (
+          hasReadyReadablePages && currentPage ? (
+            <>
             <View style={styles.workInfo} testID="reader-work-info">
               <Text
                 accessibilityRole="header"
@@ -139,8 +156,8 @@ export function ReaderScreen({
                   : readerMock.controls.lastPageNotice}
               </Text>
             ) : null}
-          </>
-        ) : (
+            </>
+          ) : (
           <View
             accessibilityLabel={`${readerMock.unavailable.title}。${readerMock.unavailable.description}`}
             accessibilityRole="alert"
@@ -155,9 +172,96 @@ export function ReaderScreen({
               {readerMock.unavailable.description}
             </Text>
           </View>
-        )}
+          )
+        ) : null}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function ReaderLoadingState() {
+  const { loading } = readerMock.presentation;
+
+  return (
+    <View
+      accessibilityLabel={loading.accessibilityLabel}
+      accessibilityLiveRegion="polite"
+      accessibilityRole="progressbar"
+      accessible
+      style={styles.presentationState}
+      testID="reader-loading"
+    >
+      <ActivityIndicator
+        accessible={false}
+        color={color.actionPrimary}
+        size="large"
+        style={styles.loadingIndicator}
+      />
+      <Text style={styles.presentationTitle}>{loading.title}</Text>
+      <Text style={styles.presentationDescription}>{loading.description}</Text>
+    </View>
+  );
+}
+
+function ReaderErrorState({ onRetry }: { onRetry: () => void }) {
+  const { error } = readerMock.presentation;
+
+  return (
+    <View style={styles.presentationState} testID="reader-error">
+      <View
+        accessibilityLabel={`${error.title}。${error.description}`}
+        accessibilityLiveRegion="assertive"
+        accessibilityRole="alert"
+        accessible
+      >
+        <Text style={styles.presentationTitle}>{error.title}</Text>
+        <Text style={styles.presentationDescription}>{error.description}</Text>
+      </View>
+      <Pressable
+        accessibilityHint={error.retryAccessibilityHint}
+        accessibilityLabel={error.retryAccessibilityLabel}
+        accessibilityRole="button"
+        onPress={onRetry}
+        style={({ pressed }) => [
+          styles.retryAction,
+          pressed && styles.actionPressed,
+        ]}
+        testID="reader-retry"
+      >
+        <Text style={styles.retryActionLabel}>{error.retryLabel}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function ReaderRetryingState() {
+  const { retrying } = readerMock.presentation;
+
+  return (
+    <View style={styles.presentationState} testID="reader-retrying">
+      <View
+        accessibilityLabel={`${retrying.title}。${retrying.description}`}
+        accessibilityLiveRegion="polite"
+        accessibilityRole="progressbar"
+        accessible
+      >
+        <Text style={styles.presentationTitle}>{retrying.title}</Text>
+        <Text style={styles.presentationDescription}>
+          {retrying.description}
+        </Text>
+      </View>
+      <Pressable
+        accessibilityHint={retrying.retryAccessibilityHint}
+        accessibilityLabel={retrying.retryAccessibilityLabel}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: true }}
+        disabled
+        style={[styles.retryAction, styles.retryActionDisabled]}
+        testID="reader-retry-disabled"
+      >
+        <Text style={styles.retryActionLabel}>{retrying.retryLabel}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -272,5 +376,45 @@ const styles = StyleSheet.create({
     maxWidth: 340,
     textAlign: 'center',
     ...type.body,
+  },
+  presentationState: {
+    alignItems: 'center',
+    flex: 1,
+    justifyContent: 'center',
+    paddingVertical: space.xl,
+  },
+  loadingIndicator: {
+    marginBottom: space.lg,
+  },
+  presentationTitle: {
+    color: color.textPrimary,
+    flexShrink: 1,
+    textAlign: 'center',
+    ...type.stateTitle,
+  },
+  presentationDescription: {
+    color: color.textSecondary,
+    marginTop: space.md,
+    maxWidth: 340,
+    textAlign: 'center',
+    ...type.body,
+  },
+  retryAction: {
+    alignItems: 'center',
+    backgroundColor: color.actionPrimary,
+    borderRadius: radius.action,
+    justifyContent: 'center',
+    marginTop: space.lg,
+    minHeight: 44,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  retryActionDisabled: {
+    backgroundColor: color.textSecondary,
+  },
+  retryActionLabel: {
+    color: color.onActionPrimary,
+    textAlign: 'center',
+    ...type.action,
   },
 });

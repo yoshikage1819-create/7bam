@@ -425,13 +425,27 @@ test('Reader local mock is an explicit completed-only preview with Photo pages',
   assert.match(appSource, /<ReaderScreen[\s\S]*zine={readerMock\.completedZine}/);
 });
 
+test('Reader, Group, and Editor local presentation states are connected without new timers in source structure', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+
+  assert.match(appSource, /useState<ReaderPresentationState>\(readerMock\.initialPresentationState\)/);
+  assert.match(appSource, /useState<GroupScreenStatus>\(groupMock\.initialScreenStatus\)/);
+  assert.match(appSource, /useState<EditorScreenStatus>\(editorScreenStateMock\.initialStatus\)/);
+  assert.match(appSource, /setReaderPresentationState\('retrying'\)/);
+  assert.match(appSource, /setGroupScreenStatus\('retrying'\)/);
+  assert.match(appSource, /setEditorScreenStatus\('retrying'\)/);
+  assert.match(appSource, /onRetry={handleReaderRetry}/);
+  assert.match(appSource, /onRetry={handleGroupRetry}/);
+  assert.match(appSource, /onRetry={handleEditorRetry}/);
+});
+
 test('Editor lock local mock displays every CMP-005 lock state without color-only meaning', async () => {
   const appSource = await readFile('App.tsx', 'utf8');
   const mockSource = await readFile('src/mocks/editor.ts', 'utf8');
   const screenSource = await readFile('src/screens/EditorLockScreen.tsx', 'utf8');
 
   assert.match(appSource, /localMockPreview === 'editor'/);
-  assert.match(appSource, /<EditorLockScreen \/>/);
+  assert.match(appSource, /<EditorLockScreen[\s\S]*screenStatus={editorScreenStatus}/);
   assert.match(mockSource, /'free'[\s\S]*'mine'[\s\S]*'other'[\s\S]*'expired'[\s\S]*'completed'/);
   assert.match(screenSource, /testID={`editor-lock-badge-\$\{page\.lockStatus\}`}/);
   assert.match(screenSource, /lockBadgeLabel.*page\.lockLabel/s);
@@ -443,6 +457,10 @@ test('Editor lock local mock displays every CMP-005 lock state without color-onl
 test('Editor lock local mock fails closed and names the other member in source structure', async () => {
   const mockSource = await readFile('src/mocks/editor.ts', 'utf8');
   const screenSource = await readFile('src/screens/EditorLockScreen.tsx', 'utf8');
+  const readySource = screenSource.slice(
+    screenSource.indexOf('export function EditorLockScreen'),
+    screenSource.indexOf('function EditorLoadingState'),
+  );
 
   assert.match(mockSource, /memberName: 'みのり'/);
   assert.match(screenSource, /編集中: \{page\.memberName\}/);
@@ -450,7 +468,7 @@ test('Editor lock local mock fails closed and names the other member in source s
   assert.match(mockSource, /他Memberのlockは利用できないため、read-onlyです。/);
   assert.match(mockSource, /接続確認ができない、または状態不明のため、read-onlyです。/);
   assert.match(mockSource, /permanently lockedのため、read-onlyです。/);
-  assert.doesNotMatch(screenSource, /Pressable|onPress|useState|setTimeout|save\(/);
+  assert.doesNotMatch(readySource, /Pressable|onPress|useState|setTimeout|save\(/);
   assert.doesNotMatch(
     `${mockSource}\n${screenSource}`,
     /Supabase|Server|heartbeat|lease|revision|Undo|Redo|Public|Video/i,
@@ -482,7 +500,7 @@ test('Group overview is a read-only local mock with an independent Group Color',
   const screenSource = await readFile('src/screens/GroupScreen.tsx', 'utf8');
 
   assert.match(appSource, /localMockPreview === 'group'/);
-  assert.match(appSource, /<GroupScreen onOpenCompletedZine={handleOpenCompletedGroupZine}/);
+  assert.match(appSource, /<GroupScreen[\s\S]*onOpenCompletedZine={handleOpenCompletedGroupZine}/);
   assert.match(mockSource, /groupColor: '#315A74'/);
   assert.match(mockSource, /active: true/);
   assert.match(mockSource, /independent from the Today theme surface/);
@@ -547,7 +565,7 @@ test('Reader fails closed for non-completed ZINEs in source structure', async ()
     'utf8',
   );
   const unavailableSource = readerSource.slice(
-    readerSource.indexOf(') : ('),
+    readerSource.indexOf('testID="reader-unavailable"') - 400,
     readerSource.indexOf('      </ScrollView>'),
   );
 
@@ -607,6 +625,63 @@ test('Reader keeps Back, work, Photo, and controls in accessible source order', 
   assert.match(readerSource, /ScrollView/);
   assert.match(readerSource, /minHeight: 44/);
   assert.match(readerSource, /minHeight: 48/);
+});
+
+test('Reader, Group, and Editor source wiring uses timer-free local Retry without guaranteeing component behavior', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const editorMockSource = await readFile('src/mocks/editor.ts', 'utf8');
+  const retrySource = appSource.slice(
+    appSource.indexOf('const handleReaderRetry'),
+    appSource.indexOf("if (localMockPreview === 'reader')"),
+  );
+
+  assert.match(
+    appSource,
+    /useState<ReaderPresentationState>\(readerMock\.initialPresentationState\)/,
+  );
+  assert.match(
+    appSource,
+    /useState<GroupScreenStatus>\(groupMock\.initialScreenStatus\)/,
+  );
+  assert.match(
+    appSource,
+    /useState<EditorScreenStatus>\(editorScreenStateMock\.initialStatus\)/,
+  );
+  assert.match(retrySource, /setReaderPresentationState\('retrying'\)/);
+  assert.match(retrySource, /setGroupScreenStatus\('retrying'\)/);
+  assert.match(retrySource, /setEditorScreenStatus\('retrying'\)/);
+  assert.doesNotMatch(retrySource, /setTimeout|fetch\(|Supabase|Server/i);
+  assert.match(
+    appSource,
+    /onRetry={handleReaderRetry}[\s\S]*presentationState={readerPresentationState}/,
+  );
+  assert.match(
+    appSource,
+    /onRetry={handleGroupRetry}[\s\S]*status={groupScreenStatus}/,
+  );
+  assert.match(
+    appSource,
+    /onRetry={handleEditorRetry}[\s\S]*screenStatus={editorScreenStatus}/,
+  );
+  assert.match(editorMockSource, /データは変更されていません/);
+});
+
+test('README keeps resilient local screen-state scope and acceptance boundaries explicit', async () => {
+  const readmeSource = await readFile('README.md', 'utf8');
+
+  assert.match(
+    readmeSource,
+    /Reader、Group、Editorはそれぞれloading \/ ready \/ error \/ retryingをlocal presentation stateとして表示できる/,
+  );
+  assert.match(
+    readmeSource,
+    /実通信、実Server、timer、component behavior testではない/,
+  );
+  assert.match(readmeSource, /M-001全体.*未完了/);
+  assert.match(
+    readmeSource,
+    /visual、実機のDynamic Type、Safe Area、VoiceOver acceptanceは未完了/,
+  );
 });
 
 test('Reader mock excludes Video, Public, and unresolved Reader additions in source structure', async () => {
