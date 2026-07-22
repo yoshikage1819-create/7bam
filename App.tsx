@@ -37,10 +37,13 @@ import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
+import { VisionCutoutPrototypeScreen } from './src/screens/VisionCutoutPrototypeScreen';
 
 export default function App() {
-  const [localMockPreview, setLocalMockPreview] =
+  const [selectedLocalMockPreview, setLocalMockPreview] =
     useState<LocalMockPreview>(editorMock.initialPreview);
+  const [visionCutoutPrototypeClosed, setVisionCutoutPrototypeClosed] =
+    useState(false);
   const [readerPresentationState, setReaderPresentationState] =
     useState<ReaderPresentationState>(readerMock.initialPresentationState);
   const [groupScreenStatus, setGroupScreenStatus] =
@@ -145,6 +148,11 @@ export default function App() {
 
   const handleEditorRetry = useCallback(() => {
     setEditorScreenStatus('retrying');
+  }, []);
+
+  const handleVisionCutoutPrototypeBack = useCallback(() => {
+    setVisionCutoutPrototypeClosed(true);
+    setLocalMockPreview('editor');
   }, []);
 
   const dispatchDoodle = useCallback((action: LocalDoodleHistoryAction) => {
@@ -294,6 +302,18 @@ export default function App() {
       });
     });
   }, []);
+
+  const localMockPreview: LocalMockPreview =
+    process.env.EXPO_PUBLIC_7BAM_LOCAL_PREVIEW === 'vision-cutout' &&
+    !visionCutoutPrototypeClosed
+      ? 'vision-cutout'
+      : selectedLocalMockPreview;
+
+  if (localMockPreview === 'vision-cutout') {
+    return (
+      <VisionCutoutPrototypeScreen onBack={handleVisionCutoutPrototypeBack} />
+    );
+  }
 
   if (localMockPreview === 'reader') {
     return (

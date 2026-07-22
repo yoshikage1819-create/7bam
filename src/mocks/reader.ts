@@ -1,4 +1,9 @@
-export type LocalMockPreview = 'today' | 'group' | 'reader' | 'editor';
+export type LocalMockPreview =
+  | 'today'
+  | 'group'
+  | 'reader'
+  | 'editor'
+  | 'vision-cutout';
 export type ReaderZineStatus = 'editing' | 'reviewing' | 'completed';
 export type ReaderPresentationState =
   | 'loading'
