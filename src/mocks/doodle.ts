@@ -1,4 +1,5 @@
 import type { EditorLockStatus } from './editor';
+import { createPageDoodleLayer, type DoodleStroke } from '../doodle/strokeSchema.ts';
 
 export type DoodleToolState =
   | 'idle'
@@ -10,9 +11,22 @@ export type DoodleToolState =
 
 export type DoodleLockStatus = EditorLockStatus | 'unknown';
 
-export type LocalMockStroke = {
-  id: string;
-  label: string;
+const initialStroke: DoodleStroke = {
+  strokeId: 'local-doodle-stroke-fixture-1',
+  createdOrder: 0,
+  points: [
+    { order: 0, x: 0.2, y: 0.55 },
+    { order: 1, x: 0.72, y: 0.42 },
+  ],
+};
+
+const latestFixtureStroke: DoodleStroke = {
+  strokeId: 'local-doodle-stroke-latest-1',
+  createdOrder: 0,
+  points: [
+    { order: 0, x: 0.25, y: 0.38 },
+    { order: 1, x: 0.68, y: 0.6 },
+  ],
 };
 
 export const doodleMock = {
@@ -20,19 +34,10 @@ export const doodleMock = {
   fixedPen: {
     accessibilityLabel: 'Fixed pen. This beta mock has one pen only.',
     label: 'Fixed pen',
+    strokeWidth: 3,
   },
-  initialSnapshot: [
-    {
-      id: 'local-provisional-stroke-1',
-      label: 'Provisional local mock stroke',
-    },
-  ] satisfies readonly LocalMockStroke[],
-  latestLocalFixture: [
-    {
-      id: 'local-fixture-latest-stroke',
-      label: 'Latest local fixture stroke',
-    },
-  ] satisfies readonly LocalMockStroke[],
+  initialSnapshot: createPageDoodleLayer([initialStroke])!,
+  latestLocalFixture: createPageDoodleLayer([latestFixtureStroke])!,
   failed: {
     accessibilityLabel: 'Local Doodle save failed. Page data has not changed.',
     description:

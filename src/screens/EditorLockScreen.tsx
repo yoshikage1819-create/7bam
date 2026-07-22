@@ -19,16 +19,18 @@ import {
   doodleMock,
 } from '../mocks/doodle';
 import type { LocalDoodleHistoryState } from '../mocks/doodleHistory';
+import type { DoodleStroke } from '../doodle/strokeSchema';
 import { prototypeTokens } from '../theme/tokens';
 import { DoodleTool } from './DoodleTool';
 
 type EditorLockScreenProps = {
   doodleHistory?: LocalDoodleHistoryState;
-  onDoodleAddProvisionalStroke?: () => void;
   onDoodleAcknowledgeSave?: () => void;
   onDoodleAdoptLatest?: () => void;
   onDoodleClearLayer?: () => void;
+  onDoodleCompleteStroke?: (stroke: DoodleStroke) => void;
   onDoodleDiscardLocalChanges?: () => void;
+  onDoodleEndDrawing?: () => void;
   onDoodlePreviewLockLoss?: () => void;
   onDoodlePreviewFailure?: () => void;
   onDoodlePreviewStaleAcknowledgement?: () => void;
@@ -45,11 +47,12 @@ type EditorLockScreenProps = {
 
 export function EditorLockScreen({
   doodleHistory,
-  onDoodleAddProvisionalStroke,
   onDoodleAcknowledgeSave,
   onDoodleAdoptLatest,
   onDoodleClearLayer,
+  onDoodleCompleteStroke,
   onDoodleDiscardLocalChanges,
+  onDoodleEndDrawing,
   onDoodlePreviewLockLoss,
   onDoodlePreviewFailure,
   onDoodlePreviewStaleAcknowledgement,
@@ -102,6 +105,7 @@ export function EditorLockScreen({
       <ScrollView
         bounces={false}
         contentContainerStyle={styles.content}
+        scrollEnabled={localDoodleHistory.state !== 'drawing'}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.heading} testID="editor-lock-heading">
@@ -133,11 +137,12 @@ export function EditorLockScreen({
             </View>
             <DoodleTool
               history={localDoodleHistory}
-              onAddProvisionalStroke={onDoodleAddProvisionalStroke}
               onAcknowledgeSave={onDoodleAcknowledgeSave}
               onAdoptLatest={onDoodleAdoptLatest}
               onClearLayer={onDoodleClearLayer}
+              onCompleteStroke={onDoodleCompleteStroke}
               onDiscardLocalChanges={onDoodleDiscardLocalChanges}
+              onEndDrawing={onDoodleEndDrawing}
               onPreviewLockLoss={onDoodlePreviewLockLoss}
               onPreviewFailure={onDoodlePreviewFailure}
               onPreviewStaleAcknowledgement={onDoodlePreviewStaleAcknowledgement}

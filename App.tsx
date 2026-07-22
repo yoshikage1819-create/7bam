@@ -14,7 +14,8 @@ import {
   editorScreenStateMock,
   type EditorScreenStatus,
 } from './src/mocks/editor';
-import { doodleMock, type LocalMockStroke } from './src/mocks/doodle';
+import { doodleMock } from './src/mocks/doodle';
+import type { DoodleStroke } from './src/doodle/strokeSchema';
 import {
   createLocalDoodleHistoryState,
   localDoodleEditableAccess,
@@ -153,18 +154,13 @@ export default function App() {
     dispatchDoodle({ type: 'start-drawing' });
   }, [dispatchDoodle]);
 
-  const handleDoodleAddProvisionalStroke = useCallback(() => {
-    setDoodleHistory((history) => {
-      const stroke: LocalMockStroke = {
-        id: `local-provisional-stroke-${history.present.length + history.past.length + history.future.length + 1}`,
-        label: 'Provisional local mock stroke',
-      };
-      return reduceLocalDoodleHistory(history, {
-        stroke,
-        type: 'complete-stroke',
-      });
-    });
-  }, []);
+  const handleDoodleCompleteStroke = useCallback((stroke: DoodleStroke) => {
+    dispatchDoodle({ stroke, type: 'complete-stroke' });
+  }, [dispatchDoodle]);
+
+  const handleDoodleEndDrawing = useCallback(() => {
+    dispatchDoodle({ type: 'finish-drawing' });
+  }, [dispatchDoodle]);
 
   const handleDoodleUndo = useCallback(() => {
     dispatchDoodle({ type: 'undo' });
@@ -299,11 +295,12 @@ export default function App() {
     return (
       <EditorLockScreen
         doodleHistory={doodleHistory}
-        onDoodleAddProvisionalStroke={handleDoodleAddProvisionalStroke}
         onDoodleAcknowledgeSave={handleDoodleAcknowledgeSave}
         onDoodleAdoptLatest={handleDoodleAdoptLatest}
         onDoodleClearLayer={handleDoodleClearLayer}
+        onDoodleCompleteStroke={handleDoodleCompleteStroke}
         onDoodleDiscardLocalChanges={handleDoodleDiscardLocalChanges}
+        onDoodleEndDrawing={handleDoodleEndDrawing}
         onDoodlePreviewLockLoss={handleDoodlePreviewLockLoss}
         onDoodlePreviewFailure={handleDoodlePreviewFailure}
         onDoodlePreviewStaleAcknowledgement={handleDoodlePreviewStaleAcknowledgement}

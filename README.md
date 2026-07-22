@@ -243,6 +243,12 @@ Local mock save captures an expected revision and advances it only once for a ma
 
 This does not implement freehand drawing, a Server Page revision, a real lease or heartbeat, network recovery, or persistent storage. It does not complete `SCR-EDT-001`, `M4-DS-02`, `TST-049`–`TST-051`, or `TST-070`–`TST-072` as end-to-end acceptance.
 
+### M4-DS-02-freehand-01 Page-local SVG freehand local slice
+
+The current local slice uses `react-native-svg` and the React Native core Responder to draw one active fixed-pen stroke over the current Page content. It stores validated Page-normalized points, derives SVG paths for the measured Page bounds, and commits one completed stroke to the existing 20-operation local history only on responder release. Termination, explicit drawing-mode exit, lock loss, unavailable lease, invalid bounds, and invalid stroke data discard the active buffer without claiming a Server save; parent Editor scrolling is disabled only while drawing mode is active.
+
+Smoothing, simplification, pressure / tilt, production point / stroke / byte limits, performance and memory limits, real lease / heartbeat, Server PageRevision persistence, device gesture and line-quality checks, and real accessibility behavior remain unmeasured or unimplemented. Input is not claimed to be safe without production limits. This slice does not complete `SCR-EDT-001`, `M4-DS-02`, `TST-049`–`TST-051`, `TST-070`–`TST-072` / `TST-080`, visual acceptance, or Server PageRevision behavior.
+
 ## Change history
 
 | Version | Date | Change |

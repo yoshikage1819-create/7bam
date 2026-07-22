@@ -1,13 +1,20 @@
 import type {
   DoodleLockStatus,
   DoodleToolState,
-  LocalMockStroke,
 } from './doodle';
 import type { EditorScreenStatus } from './editor';
+import {
+  createEmptyPageDoodleLayer,
+  createPageDoodleLayer,
+  validateDoodleStroke,
+  validatePageDoodleLayer,
+  type DoodleStroke,
+  type PageDoodleLayer,
+} from '../doodle/strokeSchema.ts';
 
 export const localDoodleHistoryLimit = 20;
 
-export type DoodleSnapshot = readonly LocalMockStroke[];
+export type DoodleSnapshot = PageDoodleLayer;
 
 export type LocalLeaseStatus = 'confirmed' | 'unavailable';
 
@@ -49,7 +56,8 @@ export type LocalDoodleHistoryState = {
 
 export type LocalDoodleHistoryAction =
   | { type: 'start-drawing' }
-  | { stroke: LocalMockStroke; type: 'complete-stroke' }
+  | { stroke: DoodleStroke; type: 'complete-stroke' }
+  | { type: 'finish-drawing' }
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'clear' }
@@ -77,19 +85,22 @@ export type LocalDoodleHistoryAction =
 export function createLocalDoodleHistoryState({
   access = localDoodleEditableAccess,
   expectedRevision = 1,
-  snapshot = [],
+  snapshot = createEmptyPageDoodleLayer(),
 }: {
   access?: DoodleAccess;
   expectedRevision?: number;
   snapshot?: DoodleSnapshot;
 } = {}): LocalDoodleHistoryState {
+  const validatedSnapshot = validatePageDoodleLayer(snapshot)
+    ? snapshot
+    : createEmptyPageDoodleLayer();
   return {
     access,
     expectedRevision,
     future: [],
-    lastSavedSnapshot: snapshot,
+    lastSavedSnapshot: validatedSnapshot,
     past: [],
-    present: snapshot,
+    present: validatedSnapshot,
     state: canEditAccess(access) ? 'idle' : 'read-only',
   };
 }
@@ -134,6 +145,10 @@ export function reduceLocalDoodleHistory(
         : state;
     case 'complete-stroke':
       return completeStroke(state, action.stroke);
+    case 'finish-drawing':
+      return state.state === 'drawing'
+        ? { ...state, state: canEditAccess(state.access) ? 'idle' : 'read-only' }
+        : state;
     case 'undo':
       return undo(state);
     case 'redo':
@@ -161,13 +176,19 @@ export function reduceLocalDoodleHistory(
 
 function completeStroke(
   state: LocalDoodleHistoryState,
-  stroke: LocalMockStroke,
+  stroke: DoodleStroke,
 ): LocalDoodleHistoryState {
-  if (state.state !== 'drawing' || !canMutateDoodle(state)) {
+  if (
+    state.state !== 'drawing' ||
+    !canMutateDoodle(state) ||
+    !validateDoodleStroke(stroke) ||
+    state.present.strokes.some(({ strokeId }) => strokeId === stroke.strokeId)
+  ) {
     return state;
   }
 
-  return commitSnapshot(state, [...state.present, stroke]);
+  const nextSnapshot = createPageDoodleLayer([...state.present.strokes, stroke]);
+  return nextSnapshot ? commitSnapshot(state, nextSnapshot, 'drawing') : state;
 }
 
 function undo(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
@@ -199,11 +220,11 @@ function redo(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
 }
 
 function clear(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
-  if (state.state !== 'idle' || !canMutateDoodle(state) || state.present.length === 0) {
+  if (state.state !== 'idle' || !canMutateDoodle(state) || state.present.strokes.length === 0) {
     return state;
   }
 
-  return commitSnapshot(state, []);
+  return commitSnapshot(state, createEmptyPageDoodleLayer());
 }
 
 function startLocalSave(
@@ -306,7 +327,11 @@ function recoverLocalLock(
   state: LocalDoodleHistoryState,
   action: Extract<LocalDoodleHistoryAction, { type: 'recover-local-lock' }>,
 ): LocalDoodleHistoryState {
-  if (state.state !== 'read-only' || !canEditAccess(state.access)) {
+  if (
+    state.state !== 'read-only' ||
+    !canEditAccess(state.access) ||
+    !validatePageDoodleLayer(action.latestSnapshot)
+  ) {
     return state;
   }
   if (action.serverRevision !== state.expectedRevision) {
@@ -323,7 +348,7 @@ function adoptLatestLocalSnapshot(
     { type: 'adopt-latest-local-snapshot' }
   >,
 ): LocalDoodleHistoryState {
-  if (state.state !== 'conflict') {
+  if (state.state !== 'conflict' || !validatePageDoodleLayer(action.latestSnapshot)) {
     return state;
   }
 
@@ -360,8 +385,9 @@ function reduceAccess(
 function commitSnapshot(
   state: LocalDoodleHistoryState,
   present: DoodleSnapshot,
+  nextState: DoodleToolState = 'idle',
 ): LocalDoodleHistoryState {
-  if (sameSnapshot(state.present, present)) {
+  if (!validatePageDoodleLayer(present) || sameSnapshot(state.present, present)) {
     return state;
   }
 
@@ -370,7 +396,7 @@ function commitSnapshot(
     future: [],
     past: trimPast([...state.past, state.present]),
     present,
-    state: 'idle',
+    state: nextState,
   };
 }
 
@@ -402,7 +428,9 @@ function readOnlyReason(access: DoodleAccess): DoodleErrorReason {
 
 function sameSnapshot(left: DoodleSnapshot, right: DoodleSnapshot) {
   return (
-    left.length === right.length &&
-    left.every((stroke, index) => stroke.id === right[index]?.id)
+    left.strokes.length === right.strokes.length &&
+    left.strokes.every(
+      (stroke, index) => stroke.strokeId === right.strokes[index]?.strokeId,
+    )
   );
 }
