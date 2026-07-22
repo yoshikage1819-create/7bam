@@ -96,6 +96,12 @@ Completed ZINEだけを表示するReaderと、複数のPhoto placeholder Page�
 
 completed以外のZINEはReader本文とPhoto placeholderを表示しないfail-closed構造である。これはlocal mockであり、実ServerがCompleted ZINEだけを許可する`TST-021`を完了扱いにしない。`SCR-RDR-001`、`CMP-002`、`CMP-007`、M1全体も未完了である。
 
+### M1 Group overview mock stateの範囲
+
+`SCR-GRP-001`に対応するread-only Group overviewをlocal mockとして追加した。Group name、Today Colorから独立したGroup Color、active Member一覧、当日のGroup progress、6件のPhoto placeholder grid、Current ZINEの状態を表示する。投稿数、貢献度、人気、順位によるMember評価は表示しない。Group Admin / owner、Invite、Group設定write、退出、Member除外、Group削除、Editor、Final Review、Public、Videoは実装していない。
+
+Completed ZINEだけがlocal callbackでReaderを開ける。editing / reviewing ZINEはdisabled理由を読み上げるbuttonとして表示し、Readerへ到達できない。画面はSafe Area、Scroll、Dynamic Typeで縮小しないtext、意味のあるsource上の読み上げ順（Group name / color、Member、progress、Photo grid、Current ZINE）を備える。`ACC-002`、`ACC-005`、`ACC-006`、`ACC-011`と`CMP-004`の一部をlocal mock構造で確認するが、source構造testは実tapや実render behaviorを保証しない。実機renderが未利用のため、visual、Dynamic Type、Safe Area、VoiceOverは人間確認として残る。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。

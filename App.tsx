@@ -10,6 +10,7 @@ import {
   type TodayTimezoneStatus,
 } from './src/mocks/today';
 import { readerMock, type LocalMockPreview } from './src/mocks/reader';
+import { GroupScreen } from './src/screens/GroupScreen';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 
@@ -93,6 +94,10 @@ export default function App() {
     setLocalMockPreview('today');
   }, []);
 
+  const handleOpenCompletedGroupZine = useCallback(() => {
+    setLocalMockPreview('reader');
+  }, []);
+
   if (localMockPreview === 'reader') {
     return (
       <ReaderScreen
@@ -100,6 +105,10 @@ export default function App() {
         zine={readerMock.completedZine}
       />
     );
+  }
+
+  if (localMockPreview === 'group') {
+    return <GroupScreen onOpenCompletedZine={handleOpenCompletedGroupZine} />;
   }
 
   return (

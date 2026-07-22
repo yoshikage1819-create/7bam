@@ -413,7 +413,7 @@ test('Reader local mock is an explicit completed-only preview with Photo pages',
   const mockSource = await readFile('src/mocks/reader.ts', 'utf8');
 
   assert.match(mockSource, /'editing' \| 'reviewing' \| 'completed'/);
-  assert.match(mockSource, /initialPreview: 'reader'/);
+  assert.match(mockSource, /initialPreview: 'group'/);
   assert.match(mockSource, /status: 'completed'/);
   assert.match(mockSource, /status: 'reviewing'/);
   assert.equal(
@@ -423,6 +423,71 @@ test('Reader local mock is an explicit completed-only preview with Photo pages',
   assert.match(appSource, /useState<LocalMockPreview>\(readerMock\.initialPreview\)/);
   assert.match(appSource, /localMockPreview === 'reader'/);
   assert.match(appSource, /<ReaderScreen[\s\S]*zine={readerMock\.completedZine}/);
+});
+
+test('Group overview is a read-only local mock with an independent Group Color', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const mockSource = await readFile('src/mocks/group.ts', 'utf8');
+  const screenSource = await readFile('src/screens/GroupScreen.tsx', 'utf8');
+
+  assert.match(appSource, /localMockPreview === 'group'/);
+  assert.match(appSource, /<GroupScreen onOpenCompletedZine={handleOpenCompletedGroupZine}/);
+  assert.match(mockSource, /groupColor: '#315A74'/);
+  assert.match(mockSource, /active: true/);
+  assert.match(mockSource, /independent from the Today theme surface/);
+  assert.match(screenSource, /testID="group-color"/);
+  assert.match(screenSource, /backgroundColor: groupMock\.groupColor/);
+  assert.match(screenSource, /testID="group-members"/);
+  assert.match(screenSource, /testID="group-progress"/);
+  assert.doesNotMatch(
+    `${mockSource}\n${screenSource}`,
+    /ranking|rank|popular|popularity|contribution|Admin|owner/i,
+  );
+});
+
+test('Group overview keeps Photo placeholders and only completed ZINE Reader callback enabled in source structure', async () => {
+  const mockSource = await readFile('src/mocks/group.ts', 'utf8');
+  const screenSource = await readFile('src/screens/GroupScreen.tsx', 'utf8');
+  const appSource = await readFile('App.tsx', 'utf8');
+
+  assert.equal(
+    (mockSource.match(/accessibilityLabel: 'Photo placeholder/g) ?? []).length,
+    6,
+  );
+  assert.match(screenSource, /testID={`group-photo-placeholder-\$\{post\.id\}`}/);
+  assert.match(mockSource, /status: 'editing'/);
+  assert.match(mockSource, /status: 'reviewing'/);
+  assert.match(mockSource, /status: 'completed'/);
+  assert.match(screenSource, /const isCompleted = zine\.status === 'completed'/);
+  assert.match(screenSource, /disabled={!isCompleted}/);
+  assert.match(screenSource, /onPress={isCompleted \? onOpenCompletedZine : undefined}/);
+  assert.match(screenSource, /accessibilityState={{ disabled: !isCompleted }}/);
+  assert.match(appSource, /setLocalMockPreview\('reader'\)/);
+});
+
+test('Group overview keeps a meaningful accessible source order and excludes out-of-scope features', async () => {
+  const mockSource = await readFile('src/mocks/group.ts', 'utf8');
+  const screenSource = await readFile('src/screens/GroupScreen.tsx', 'utf8');
+  const orderedMarkers = [
+    'group-overview-heading',
+    'group-members',
+    'group-progress',
+    'group-photo-grid',
+    'group-current-zines',
+  ];
+  const positions = orderedMarkers.map((marker) => screenSource.indexOf(marker));
+
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.match(screenSource, /SafeAreaView/);
+  assert.match(screenSource, /ScrollView/);
+  assert.match(screenSource, /accessibilityRole="summary"/);
+  assert.match(screenSource, /accessibilityRole="button"/);
+  assert.match(screenSource, /minHeight: 48/);
+  assert.doesNotMatch(
+    `${mockSource}\n${screenSource}`,
+    /Public|Video|Invite|settings|remove member|delete group|Editor|Final Review/i,
+  );
 });
 
 test('Reader fails closed for non-completed ZINEs in source structure', async () => {

@@ -1,4 +1,4 @@
-export type LocalMockPreview = 'today' | 'reader';
+export type LocalMockPreview = 'today' | 'group' | 'reader';
 export type ReaderZineStatus = 'editing' | 'reviewing' | 'completed';
 
 export type ReaderPhotoPage = {
@@ -14,7 +14,7 @@ export type ReaderZine = {
 };
 
 export const readerMock = {
-  initialPreview: 'reader' as LocalMockPreview,
+  initialPreview: 'group' as LocalMockPreview,
   completedZine: {
     title: '午後の窓辺',
     status: 'completed' as ReaderZineStatus,
