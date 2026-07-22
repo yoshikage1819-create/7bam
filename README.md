@@ -235,6 +235,14 @@ PRINCIPLE CHANGE REVIEW REQUIRED
 
 - 外部Service未設定、復元演習未成功、法務・Privacy / Security Review未完了のまま外部βを開始すること。
 
+### M4-DS-02 Local Doodle revision/history mock
+
+The current local mock now keeps a pure Page-local Doodle history with `past` / `present` / `future`, last acknowledged local snapshot, explicit expected revision, and a maximum of 20 completed operations. Layer clear is one undoable operation; empty clear, disabled actions, and failed actions do not create history. The local mock fails closed unless the Editor is ready, the Page lock is `mine`, the mock lease is confirmed, and the ZINE is still editing.
+
+Local mock save captures an expected revision and advances it only once for a matching local acknowledgement. Stale acknowledgement, lock loss, unavailable lease, and recovery revision mismatch enter read-only or conflict without an automatic merge or a successful-save claim. Conflict offers an explicit local-fixture retry boundary for matching revisions and an explicit latest-adoption path that discards unsaved local changes.
+
+This does not implement freehand drawing, a Server Page revision, a real lease or heartbeat, network recovery, or persistent storage. It does not complete `SCR-EDT-001`, `M4-DS-02`, `TST-049`–`TST-051`, or `TST-070`–`TST-072` as end-to-end acceptance.
+
 ## Change history
 
 | Version | Date | Change |

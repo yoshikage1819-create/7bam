@@ -57,7 +57,7 @@ test('Editor ready source preserves all five page-lock states and permanent comp
   assert.match(screenSource, /testID={`editor-lock-badge-\$\{page\.lockStatus\}`}/);
   assert.match(mockSource, /permanently locked/);
   assert.match(mockSource, /read-only/);
-  assert.doesNotMatch(`${mockSource}\n${screenSource}`, /Pressable[\s\S]*save\(|heartbeat|lease|revision|Server mutation/i);
+  assert.doesNotMatch(`${mockSource}\n${screenSource}`, /Pressable[\s\S]*save\(|heartbeat|Server mutation/i);
 });
 
 test('Editor state source includes accessible progress, alert, focus order, safe area, and dynamic type structures without guaranteeing render, tap, timer, or Screen Reader behavior', async () => {

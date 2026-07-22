@@ -17,21 +17,25 @@ import {
 } from '../mocks/editor';
 import {
   doodleMock,
-  type DoodleToolState,
-  type LocalDoodleLayer,
 } from '../mocks/doodle';
+import type { LocalDoodleHistoryState } from '../mocks/doodleHistory';
 import { prototypeTokens } from '../theme/tokens';
 import { DoodleTool } from './DoodleTool';
 
 type EditorLockScreenProps = {
-  doodleLayer?: LocalDoodleLayer;
-  doodleState?: DoodleToolState;
+  doodleHistory?: LocalDoodleHistoryState;
   onDoodleAddProvisionalStroke?: () => void;
+  onDoodleAcknowledgeSave?: () => void;
+  onDoodleAdoptLatest?: () => void;
   onDoodleClearLayer?: () => void;
-  onDoodleDiscardFailure?: () => void;
+  onDoodleDiscardLocalChanges?: () => void;
+  onDoodlePreviewLockLoss?: () => void;
   onDoodlePreviewFailure?: () => void;
+  onDoodlePreviewStaleAcknowledgement?: () => void;
   onDoodleRedo?: () => void;
-  onDoodleRetry?: () => void;
+  onDoodleRecoverLock?: () => void;
+  onDoodleRetryConflict?: () => void;
+  onDoodleRetryFailure?: () => void;
   onDoodleSave?: () => void;
   onDoodleStartDrawing?: () => void;
   onDoodleUndo?: () => void;
@@ -40,20 +44,41 @@ type EditorLockScreenProps = {
 };
 
 export function EditorLockScreen({
-  doodleLayer = doodleMock.initialLayer,
-  doodleState = doodleMock.initialState,
+  doodleHistory,
   onDoodleAddProvisionalStroke,
+  onDoodleAcknowledgeSave,
+  onDoodleAdoptLatest,
   onDoodleClearLayer,
-  onDoodleDiscardFailure,
+  onDoodleDiscardLocalChanges,
+  onDoodlePreviewLockLoss,
   onDoodlePreviewFailure,
+  onDoodlePreviewStaleAcknowledgement,
   onDoodleRedo,
-  onDoodleRetry,
+  onDoodleRecoverLock,
+  onDoodleRetryConflict,
+  onDoodleRetryFailure,
   onDoodleSave,
   onDoodleStartDrawing,
   onDoodleUndo,
   onRetry,
   screenStatus = editorScreenStateMock.initialStatus,
 }: EditorLockScreenProps) {
+  const localDoodleHistory =
+    doodleHistory ??
+    ({
+      access: {
+        leaseStatus: 'confirmed',
+        lockStatus: 'mine',
+        screenStatus: 'ready',
+        zineStatus: 'editing',
+      },
+      expectedRevision: 1,
+      future: [],
+      lastSavedSnapshot: doodleMock.initialSnapshot,
+      past: [],
+      present: doodleMock.initialSnapshot,
+      state: doodleMock.initialState,
+    } satisfies LocalDoodleHistoryState);
   if (screenStatus === 'loading') {
     return <EditorLoadingState />;
   }
@@ -107,18 +132,22 @@ export function EditorLockScreen({
             <ReadOnlyDescription page={currentPage} />
             </View>
             <DoodleTool
-              layer={doodleLayer}
-              lockStatus={currentPage.lockStatus}
+              history={localDoodleHistory}
               onAddProvisionalStroke={onDoodleAddProvisionalStroke}
+              onAcknowledgeSave={onDoodleAcknowledgeSave}
+              onAdoptLatest={onDoodleAdoptLatest}
               onClearLayer={onDoodleClearLayer}
-              onDiscardFailure={onDoodleDiscardFailure}
+              onDiscardLocalChanges={onDoodleDiscardLocalChanges}
+              onPreviewLockLoss={onDoodlePreviewLockLoss}
               onPreviewFailure={onDoodlePreviewFailure}
+              onPreviewStaleAcknowledgement={onDoodlePreviewStaleAcknowledgement}
               onRedo={onDoodleRedo}
-              onRetry={onDoodleRetry}
+              onRecoverLock={onDoodleRecoverLock}
+              onRetryConflict={onDoodleRetryConflict}
+              onRetryFailure={onDoodleRetryFailure}
               onSave={onDoodleSave}
               onStartDrawing={onDoodleStartDrawing}
               onUndo={onDoodleUndo}
-              presentationState={doodleState}
             />
           </View>
         ) : null}

@@ -14,13 +14,14 @@ import {
   editorScreenStateMock,
   type EditorScreenStatus,
 } from './src/mocks/editor';
+import { doodleMock, type LocalMockStroke } from './src/mocks/doodle';
 import {
-  doodleMock,
-  type DoodleHistoryEntry,
-  type DoodleToolState,
-  type LocalDoodleLayer,
-  type LocalMockStroke,
-} from './src/mocks/doodle';
+  createLocalDoodleHistoryState,
+  localDoodleEditableAccess,
+  reduceLocalDoodleHistory,
+  type LocalDoodleHistoryAction,
+  type LocalDoodleHistoryState,
+} from './src/mocks/doodleHistory';
 import {
   groupMock,
   type GroupScreenStatus,
@@ -44,11 +45,11 @@ export default function App() {
     useState<GroupScreenStatus>(groupMock.initialScreenStatus);
   const [editorScreenStatus, setEditorScreenStatus] =
     useState<EditorScreenStatus>(editorScreenStateMock.initialStatus);
-  const [doodleState, setDoodleState] = useState<DoodleToolState>(
-    doodleMock.initialState,
-  );
-  const [doodleLayer, setDoodleLayer] = useState<LocalDoodleLayer>(
-    doodleMock.initialLayer,
+  const [doodleHistory, setDoodleHistory] = useState<LocalDoodleHistoryState>(
+    () =>
+      createLocalDoodleHistoryState({
+        snapshot: doodleMock.initialSnapshot,
+      }),
   );
   const [themeStatus, setThemeStatus] = useState<TodayThemeStatus>(
     todayThemeMock.initialStatus,
@@ -144,100 +145,133 @@ export default function App() {
     setEditorScreenStatus('retrying');
   }, []);
 
-  const handleDoodleStartDrawing = useCallback(() => {
-    setDoodleState('drawing');
+  const dispatchDoodle = useCallback((action: LocalDoodleHistoryAction) => {
+    setDoodleHistory((history) => reduceLocalDoodleHistory(history, action));
   }, []);
 
+  const handleDoodleStartDrawing = useCallback(() => {
+    dispatchDoodle({ type: 'start-drawing' });
+  }, [dispatchDoodle]);
+
   const handleDoodleAddProvisionalStroke = useCallback(() => {
-    setDoodleLayer((layer) => {
+    setDoodleHistory((history) => {
       const stroke: LocalMockStroke = {
-        id: `local-provisional-stroke-${layer.strokes.length + layer.undoStack.length + layer.redoStack.length + 1}`,
+        id: `local-provisional-stroke-${history.present.length + history.past.length + history.future.length + 1}`,
         label: 'Provisional local mock stroke',
       };
-      const historyEntry: DoodleHistoryEntry = { kind: 'stroke', stroke };
-
-      return {
-        redoStack: [],
-        strokes: [...layer.strokes, stroke],
-        undoStack: [...layer.undoStack, historyEntry],
-      };
+      return reduceLocalDoodleHistory(history, {
+        stroke,
+        type: 'complete-stroke',
+      });
     });
-    setDoodleState('idle');
   }, []);
 
   const handleDoodleUndo = useCallback(() => {
-    setDoodleLayer((layer) => {
-      const historyEntry = layer.undoStack.at(-1);
-      if (!historyEntry) {
-        return layer;
-      }
-
-      const strokes =
-        historyEntry.kind === 'stroke'
-          ? layer.strokes.filter((stroke) => stroke.id !== historyEntry.stroke.id)
-          : historyEntry.strokes;
-
-      return {
-        redoStack: [...layer.redoStack, historyEntry],
-        strokes,
-        undoStack: layer.undoStack.slice(0, -1),
-      };
-    });
-  }, []);
+    dispatchDoodle({ type: 'undo' });
+  }, [dispatchDoodle]);
 
   const handleDoodleRedo = useCallback(() => {
-    setDoodleLayer((layer) => {
-      const historyEntry = layer.redoStack.at(-1);
-      if (!historyEntry) {
-        return layer;
-      }
-
-      const strokes =
-        historyEntry.kind === 'stroke'
-          ? [...layer.strokes, historyEntry.stroke]
-          : [];
-
-      return {
-        redoStack: layer.redoStack.slice(0, -1),
-        strokes,
-        undoStack: [...layer.undoStack, historyEntry],
-      };
-    });
-  }, []);
+    dispatchDoodle({ type: 'redo' });
+  }, [dispatchDoodle]);
 
   const handleDoodleClearLayer = useCallback(() => {
-    setDoodleLayer((layer) => {
-      if (layer.strokes.length === 0) {
-        return layer;
-      }
+    dispatchDoodle({ type: 'clear' });
+  }, [dispatchDoodle]);
 
-      const historyEntry: DoodleHistoryEntry = {
-        kind: 'clear',
-        strokes: layer.strokes,
-      };
+  const handleDoodleSave = useCallback(() => {
+    setDoodleHistory((history) =>
+      reduceLocalDoodleHistory(history, {
+        requestId: `local-save-r${history.expectedRevision}`,
+        type: 'start-local-save',
+      }),
+    );
+  }, []);
 
-      return {
-        redoStack: [],
-        strokes: [],
-        undoStack: [...layer.undoStack, historyEntry],
-      };
+  const handleDoodleAcknowledgeSave = useCallback(() => {
+    setDoodleHistory((history) => {
+      const pendingSave = history.pendingSave;
+      return pendingSave
+        ? reduceLocalDoodleHistory(history, {
+            expectedRevision: pendingSave.expectedRevision,
+            requestId: pendingSave.id,
+            type: 'acknowledge-local-save',
+          })
+        : history;
     });
   }, []);
 
-  const handleDoodleSave = useCallback(() => {
-    setDoodleState('saving');
+  const handleDoodlePreviewStaleAcknowledgement = useCallback(() => {
+    setDoodleHistory((history) => {
+      const saving = reduceLocalDoodleHistory(history, {
+        requestId: `local-stale-r${history.expectedRevision}`,
+        type: 'start-local-save',
+      });
+      const pendingSave = saving.pendingSave;
+      return pendingSave
+        ? reduceLocalDoodleHistory(saving, {
+            expectedRevision: pendingSave.expectedRevision - 1,
+            requestId: pendingSave.id,
+            type: 'acknowledge-local-save',
+          })
+        : saving;
+    });
   }, []);
 
   const handleDoodlePreviewFailure = useCallback(() => {
-    setDoodleState('failed');
+    dispatchDoodle({ type: 'preview-local-save-failure' });
+  }, [dispatchDoodle]);
+
+  const handleDoodleRetryFailure = useCallback(() => {
+    setDoodleHistory((history) =>
+      reduceLocalDoodleHistory(history, {
+        serverRevision: history.expectedRevision,
+        type: 'retry-local-save',
+      }),
+    );
   }, []);
 
-  const handleDoodleRetry = useCallback(() => {
-    setDoodleState('saving');
+  const handleDoodleRetryConflict = useCallback(() => {
+    setDoodleHistory((history) =>
+      reduceLocalDoodleHistory(history, {
+        serverRevision: history.expectedRevision,
+        type: 'retry-local-save',
+      }),
+    );
   }, []);
 
-  const handleDoodleDiscardFailure = useCallback(() => {
-    setDoodleState('idle');
+  const handleDoodleDiscardLocalChanges = useCallback(() => {
+    dispatchDoodle({ type: 'discard-local-changes' });
+  }, [dispatchDoodle]);
+
+  const handleDoodleAdoptLatest = useCallback(() => {
+    setDoodleHistory((history) =>
+      reduceLocalDoodleHistory(history, {
+        latestSnapshot: doodleMock.latestLocalFixture,
+        serverRevision: history.expectedRevision + 1,
+        type: 'adopt-latest-local-snapshot',
+      }),
+    );
+  }, []);
+
+  const handleDoodlePreviewLockLoss = useCallback(() => {
+    dispatchDoodle({
+      access: { ...localDoodleEditableAccess, lockStatus: 'other' },
+      type: 'set-access',
+    });
+  }, [dispatchDoodle]);
+
+  const handleDoodleRecoverLock = useCallback(() => {
+    setDoodleHistory((history) => {
+      const restoredAccess = reduceLocalDoodleHistory(history, {
+        access: localDoodleEditableAccess,
+        type: 'set-access',
+      });
+      return reduceLocalDoodleHistory(restoredAccess, {
+        latestSnapshot: doodleMock.latestLocalFixture,
+        serverRevision: restoredAccess.expectedRevision,
+        type: 'recover-local-lock',
+      });
+    });
   }, []);
 
   if (localMockPreview === 'reader') {
@@ -264,14 +298,19 @@ export default function App() {
   if (localMockPreview === 'editor') {
     return (
       <EditorLockScreen
-        doodleLayer={doodleLayer}
-        doodleState={doodleState}
+        doodleHistory={doodleHistory}
         onDoodleAddProvisionalStroke={handleDoodleAddProvisionalStroke}
+        onDoodleAcknowledgeSave={handleDoodleAcknowledgeSave}
+        onDoodleAdoptLatest={handleDoodleAdoptLatest}
         onDoodleClearLayer={handleDoodleClearLayer}
-        onDoodleDiscardFailure={handleDoodleDiscardFailure}
+        onDoodleDiscardLocalChanges={handleDoodleDiscardLocalChanges}
+        onDoodlePreviewLockLoss={handleDoodlePreviewLockLoss}
         onDoodlePreviewFailure={handleDoodlePreviewFailure}
+        onDoodlePreviewStaleAcknowledgement={handleDoodlePreviewStaleAcknowledgement}
         onDoodleRedo={handleDoodleRedo}
-        onDoodleRetry={handleDoodleRetry}
+        onDoodleRecoverLock={handleDoodleRecoverLock}
+        onDoodleRetryConflict={handleDoodleRetryConflict}
+        onDoodleRetryFailure={handleDoodleRetryFailure}
         onDoodleSave={handleDoodleSave}
         onDoodleStartDrawing={handleDoodleStartDrawing}
         onDoodleUndo={handleDoodleUndo}

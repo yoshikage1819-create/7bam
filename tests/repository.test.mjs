@@ -471,7 +471,7 @@ test('Editor lock local mock fails closed and names the other member in source s
   assert.doesNotMatch(readySource, /Pressable|onPress|useState|setTimeout|save\(/);
   assert.doesNotMatch(
     `${mockSource}\n${screenSource}`,
-    /Supabase|Server|heartbeat|lease|revision|Public|Video/i,
+    /Supabase|heartbeat|Public|Video/i,
   );
 });
 
@@ -650,7 +650,7 @@ test('Reader, Group, and Editor source wiring uses timer-free local Retry withou
   assert.match(retrySource, /setReaderPresentationState\('retrying'\)/);
   assert.match(retrySource, /setGroupScreenStatus\('retrying'\)/);
   assert.match(retrySource, /setEditorScreenStatus\('retrying'\)/);
-  assert.doesNotMatch(retrySource, /setTimeout|fetch\(|Supabase|Server/i);
+  assert.doesNotMatch(retrySource, /setTimeout|fetch\(|Supabase/i);
   assert.match(
     appSource,
     /onRetry={handleReaderRetry}[\s\S]*presentationState={readerPresentationState}/,

@@ -1,59 +1,62 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { doodleMock } from '../mocks/doodle';
 import {
-  doodleMock,
-  type DoodleLockStatus,
-  type DoodleToolState,
-  type LocalDoodleLayer,
-} from '../mocks/doodle';
+  canEditAccess,
+  isDoodleDirty,
+  type LocalDoodleHistoryState,
+} from '../mocks/doodleHistory';
 import { prototypeTokens } from '../theme/tokens';
 
 type DoodleToolProps = {
-  layer: LocalDoodleLayer;
-  lockStatus: DoodleLockStatus;
+  history: LocalDoodleHistoryState;
+  onAcknowledgeSave?: () => void;
   onAddProvisionalStroke?: () => void;
+  onAdoptLatest?: () => void;
   onClearLayer?: () => void;
-  onDiscardFailure?: () => void;
+  onDiscardLocalChanges?: () => void;
   onPreviewFailure?: () => void;
+  onPreviewLockLoss?: () => void;
+  onPreviewStaleAcknowledgement?: () => void;
+  onRecoverLock?: () => void;
   onRedo?: () => void;
-  onRetry?: () => void;
+  onRetryConflict?: () => void;
+  onRetryFailure?: () => void;
   onSave?: () => void;
   onStartDrawing?: () => void;
   onUndo?: () => void;
-  presentationState: DoodleToolState;
 };
 
 export function DoodleTool({
-  layer,
-  lockStatus,
+  history,
+  onAcknowledgeSave,
   onAddProvisionalStroke,
+  onAdoptLatest,
   onClearLayer,
-  onDiscardFailure,
+  onDiscardLocalChanges,
   onPreviewFailure,
+  onPreviewLockLoss,
+  onPreviewStaleAcknowledgement,
+  onRecoverLock,
   onRedo,
-  onRetry,
+  onRetryConflict,
+  onRetryFailure,
   onSave,
   onStartDrawing,
   onUndo,
-  presentationState,
 }: DoodleToolProps) {
-  const canEdit = lockStatus === 'mine' && presentationState !== 'read-only';
-  const state = canEdit ? presentationState : 'read-only';
-  const isSaving = state === 'saving';
-  const canUndo = canEdit && !isSaving && layer.undoStack.length > 0;
-  const canRedo = canEdit && !isSaving && layer.redoStack.length > 0;
-  const canClear = canEdit && !isSaving && layer.strokes.length > 0;
+  const state = history.state;
+  const canEdit = canEditAccess(history.access);
+  const canChangeLayer = canEdit && state === 'idle';
+  const canUndo = canChangeLayer && history.past.length > 0;
+  const canRedo = canChangeLayer && history.future.length > 0;
+  const canClear = canChangeLayer && history.present.length > 0;
+  const canSave = canChangeLayer && isDoodleDirty(history);
+  const disabledReason = getDisabledReason(history);
 
   return (
-    <View
-      style={styles.container}
-      testID="editor-page-local-doodle-layer"
-    >
-      <View
-        accessibilityLabel="Page-local Doodle layer"
-        accessibilityRole="summary"
-        accessible
-      >
+    <View style={styles.container} testID="editor-page-local-doodle-layer">
+      <View accessibilityLabel="Page-local Doodle layer" accessibilityRole="summary" accessible>
         <Text accessibilityRole="header" style={styles.heading}>
           Doodle layer
         </Text>
@@ -76,27 +79,30 @@ export function DoodleTool({
       <View
         accessibilityLabel={`Doodle state: ${state}. Local mock only.`}
         accessibilityLiveRegion="polite"
-        accessibilityRole={isSaving ? 'progressbar' : 'text'}
+        accessibilityRole={state === 'saving' ? 'progressbar' : 'text'}
         accessible
         style={styles.state}
         testID={`doodle-state-${state}`}
       >
         <Text style={styles.stateLabel}>State: {state}</Text>
-        {isSaving ? (
+        <Text style={styles.stateDescription}>
+          Expected local revision: {history.expectedRevision}. {isDoodleDirty(history) ? 'Unsaved local changes.' : 'Matches the last local mock acknowledgement.'}
+        </Text>
+        {state === 'saving' ? (
           <Text style={styles.stateDescription}>
-            Saving is a local mock state. Editing controls are disabled to prevent duplicate operations.
+            Saving is a local mock request with its captured expected revision. Editing controls are disabled until its acknowledgement resolves.
           </Text>
         ) : null}
       </View>
 
       <View
-        accessibilityLabel={`Page-local provisional layer with ${layer.strokes.length} local mock stroke${layer.strokes.length === 1 ? '' : 's'}.`}
+        accessibilityLabel={`Page-local provisional layer with ${history.present.length} local mock stroke${history.present.length === 1 ? '' : 's'}.`}
         accessibilityRole="image"
         accessible
         style={styles.overlay}
         testID="doodle-provisional-overlay"
       >
-        {layer.strokes.map((stroke, index) => (
+        {history.present.map((stroke, index) => (
           <View
             key={stroke.id}
             accessibilityLabel={stroke.label}
@@ -109,45 +115,59 @@ export function DoodleTool({
       {state === 'failed' ? (
         <DoodleFailureActions
           canEdit={canEdit}
-          onDiscardFailure={onDiscardFailure}
-          onRetry={onRetry}
+          onDiscardLocalChanges={onDiscardLocalChanges}
+          onRetryFailure={onRetryFailure}
+        />
+      ) : state === 'conflict' ? (
+        <DoodleConflictActions
+          canEdit={canEdit}
+          onAdoptLatest={onAdoptLatest}
+          onRetryConflict={onRetryConflict}
         />
       ) : state === 'read-only' ? (
-        <Text style={styles.readOnlyDescription} testID="doodle-read-only-reason">
-          {doodleMock.readOnlyDescriptions[lockStatus]}
-        </Text>
+        <DoodleReadOnlyState
+          history={history}
+          onRecoverLock={onRecoverLock}
+        />
+      ) : state === 'saving' ? (
+        <View style={styles.actionRow} testID="doodle-saving-actions">
+          <DoodleButton
+            disabled={false}
+            disabledReason=""
+            hint="Acknowledge the current local mock request once with its captured expected revision. This does not contact a Server."
+            label="Acknowledge local mock save"
+            onPress={onAcknowledgeSave}
+            testID="doodle-acknowledge-save"
+          />
+          <DoodleButton
+            disabled={false}
+            disabledReason=""
+            hint="Preview a stale expected revision acknowledgement. It enters conflict without saving or automatically merging changes."
+            label="Preview stale acknowledgement"
+            onPress={onPreviewStaleAcknowledgement}
+            testID="doodle-preview-stale-acknowledgement"
+          />
+        </View>
       ) : (
         <>
           <View accessibilityRole="toolbar" style={styles.toolbar} testID="doodle-controls">
             <DoodleButton
               disabled={!canUndo}
-              disabledReason={
-                isSaving
-                  ? 'Undo is unavailable while the local mock is saving.'
-                  : 'Undo is unavailable because there is no local Doodle operation to undo.'
-              }
+              disabledReason={disabledReason ?? 'Undo is unavailable because there is no completed local Doodle operation to undo.'}
               label="Undo"
               onPress={canUndo ? onUndo : undefined}
               testID="doodle-undo"
             />
             <DoodleButton
               disabled={!canRedo}
-              disabledReason={
-                isSaving
-                  ? 'Redo is unavailable while the local mock is saving.'
-                  : 'Redo is unavailable because there is no local Doodle operation to redo.'
-              }
+              disabledReason={disabledReason ?? 'Redo is unavailable because there is no local Doodle operation to redo.'}
               label="Redo"
               onPress={canRedo ? onRedo : undefined}
               testID="doodle-redo"
             />
             <DoodleButton
               disabled={!canClear}
-              disabledReason={
-                isSaving
-                  ? 'Clear layer is unavailable while the local mock is saving.'
-                  : 'Clear layer is unavailable because the local Doodle layer is empty.'
-              }
+              disabledReason={disabledReason ?? 'Clear Doodle layer is unavailable because the local Doodle layer is empty.'}
               label="Clear Doodle layer"
               onPress={canClear ? onClearLayer : undefined}
               testID="doodle-clear-layer"
@@ -157,35 +177,49 @@ export function DoodleTool({
           {state === 'drawing' ? (
             <View style={styles.actionRow}>
               <DoodleButton
-                disabled={isSaving}
-                disabledReason="Local mock strokes cannot be added while saving."
-                label="Add provisional local stroke"
-                onPress={isSaving ? undefined : onAddProvisionalStroke}
+                disabled={!canEdit}
+                disabledReason={disabledReason ?? 'The local mock stroke cannot be completed.'}
+                label="Complete provisional local stroke"
+                onPress={canEdit ? onAddProvisionalStroke : undefined}
                 testID="doodle-add-provisional-stroke"
-              />
-              <DoodleButton
-                disabled={isSaving}
-                disabledReason="Local mock save cannot start while saving."
-                label="Save local mock"
-                onPress={isSaving ? undefined : onSave}
-                testID="doodle-save"
               />
             </View>
           ) : (
             <View style={styles.actionRow}>
               <DoodleButton
-                disabled={!canEdit || isSaving}
-                disabledReason="A confirmed lock is required before the local Doodle mock can start."
+                disabled={!canEdit}
+                disabledReason={disabledReason ?? 'A confirmed lock is required before the local Doodle mock can start.'}
                 label="Start local mock stroke"
-                onPress={canEdit && !isSaving ? onStartDrawing : undefined}
+                onPress={canEdit ? onStartDrawing : undefined}
                 testID="doodle-start"
               />
               <DoodleButton
-                disabled={!canEdit || isSaving}
-                disabledReason="A confirmed lock is required before a local failure state can be previewed."
+                disabled={!canSave}
+                disabledReason={disabledReason ?? 'Save local mock is unavailable because there are no unsaved local Doodle changes.'}
+                label="Save local mock"
+                onPress={canSave ? onSave : undefined}
+                testID="doodle-save"
+              />
+              <DoodleButton
+                disabled={!canSave}
+                disabledReason={disabledReason ?? 'A local unsaved change is required before local save failure can be previewed.'}
                 label="Preview local save failure"
-                onPress={canEdit && !isSaving ? onPreviewFailure : undefined}
+                onPress={canSave ? onPreviewFailure : undefined}
                 testID="doodle-preview-failure"
+              />
+              <DoodleButton
+                disabled={!canSave}
+                disabledReason={disabledReason ?? 'A local unsaved change is required before stale acknowledgement can be previewed.'}
+                label="Preview local revision conflict"
+                onPress={canSave ? onPreviewStaleAcknowledgement : undefined}
+                testID="doodle-preview-conflict"
+              />
+              <DoodleButton
+                disabled={!canEdit}
+                disabledReason={disabledReason ?? 'A confirmed lock is required before local lock loss can be previewed.'}
+                label="Preview local lock loss"
+                onPress={canEdit ? onPreviewLockLoss : undefined}
+                testID="doodle-preview-lock-loss"
               />
             </View>
           )}
@@ -197,46 +231,94 @@ export function DoodleTool({
 
 function DoodleFailureActions({
   canEdit,
-  onDiscardFailure,
-  onRetry,
+  onDiscardLocalChanges,
+  onRetryFailure,
 }: {
   canEdit: boolean;
-  onDiscardFailure?: () => void;
-  onRetry?: () => void;
+  onDiscardLocalChanges?: () => void;
+  onRetryFailure?: () => void;
 }) {
   return (
-    <View
-      style={styles.failure}
-      testID="doodle-failed"
-    >
-      <View
-        accessibilityLabel={doodleMock.failed.accessibilityLabel}
-        accessibilityRole="alert"
-        accessible
-      >
+    <View style={styles.failure} testID="doodle-failed">
+      <View accessibilityLabel={doodleMock.failed.accessibilityLabel} accessibilityRole="alert" accessible>
         <Text style={styles.failureTitle}>Local save failed</Text>
         <Text style={styles.stateDescription}>{doodleMock.failed.description}</Text>
       </View>
       <View style={styles.actionRow}>
-        <DoodleButton
-          disabled={!canEdit}
-          disabledReason="Retry is unavailable because this Page is read-only."
-          hint={doodleMock.failed.retryAccessibilityHint}
-          label="Retry local mock"
-          onPress={canEdit ? onRetry : undefined}
-          testID="doodle-retry"
-        />
-        <DoodleButton
-          disabled={!canEdit}
-          disabledReason="Discard is unavailable because this Page is read-only."
-          hint={doodleMock.failed.discardAccessibilityHint}
-          label="Discard local mock"
-          onPress={canEdit ? onDiscardFailure : undefined}
-          testID="doodle-discard"
-        />
+        <DoodleButton disabled={!canEdit} disabledReason="Retry is unavailable because this Page is read-only." hint={doodleMock.failed.retryAccessibilityHint} label="Retry local mock" onPress={canEdit ? onRetryFailure : undefined} testID="doodle-retry" />
+        <DoodleButton disabled={!canEdit} disabledReason="Discard is unavailable because this Page is read-only." hint={doodleMock.failed.discardAccessibilityHint} label="Discard local changes" onPress={canEdit ? onDiscardLocalChanges : undefined} testID="doodle-discard" />
       </View>
     </View>
   );
+}
+
+function DoodleConflictActions({
+  canEdit,
+  onAdoptLatest,
+  onRetryConflict,
+}: {
+  canEdit: boolean;
+  onAdoptLatest?: () => void;
+  onRetryConflict?: () => void;
+}) {
+  return (
+    <View style={styles.failure} testID="doodle-conflict">
+      <View accessibilityLabel={doodleMock.conflict.accessibilityLabel} accessibilityRole="alert" accessible>
+        <Text style={styles.failureTitle}>Local revision conflict</Text>
+        <Text style={styles.stateDescription}>{doodleMock.conflict.description}</Text>
+      </View>
+      <View style={styles.actionRow}>
+        <DoodleButton disabled={!canEdit} disabledReason="Retry is unavailable because this Page is read-only." hint={doodleMock.conflict.retryAccessibilityHint} label="Retry matching local revision" onPress={canEdit ? onRetryConflict : undefined} testID="doodle-conflict-retry" />
+        <DoodleButton disabled={!canEdit} disabledReason="Adopt latest is unavailable because this Page is read-only." hint={doodleMock.conflict.discardAccessibilityHint} label="Adopt latest and discard local changes" onPress={canEdit ? onAdoptLatest : undefined} testID="doodle-adopt-latest" />
+      </View>
+    </View>
+  );
+}
+
+function DoodleReadOnlyState({
+  history,
+  onRecoverLock,
+}: {
+  history: LocalDoodleHistoryState;
+  onRecoverLock?: () => void;
+}) {
+  const canRecover = history.errorReason === 'lock-lost' && history.access.zineStatus !== 'completed';
+  return (
+    <View style={styles.failure} testID="doodle-read-only">
+      <Text style={styles.readOnlyDescription} testID="doodle-read-only-reason">
+        {readOnlyDescription(history)}
+      </Text>
+      {canRecover ? (
+        <DoodleButton
+          disabled={false}
+          disabledReason=""
+          hint="Checks the local fixture revision against the expected revision. A mismatch enters conflict and requires latest adoption; no automatic merge occurs."
+          label="Recover local mock after lock loss"
+          onPress={onRecoverLock}
+          testID="doodle-recover-lock"
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function getDisabledReason(history: LocalDoodleHistoryState) {
+  if (history.state === 'saving') return 'Doodle controls are unavailable while the local mock is saving.';
+  if (history.state === 'conflict') return 'Doodle controls are unavailable until the local revision conflict is resolved.';
+  if (history.state === 'read-only') return readOnlyDescription(history);
+  if (history.state === 'drawing') return 'Finish the current provisional local mock stroke before changing Doodle history.';
+  return undefined;
+}
+
+function readOnlyDescription(history: LocalDoodleHistoryState) {
+  switch (history.errorReason) {
+    case 'completed': return doodleMock.readOnlyDescriptions.completed;
+    case 'lease-unavailable': return 'The local mock lease cannot be confirmed, so Doodle is read-only and unsaved work is not reported as saved.';
+    case 'lock-lost': return 'The Page lock was lost in this local mock. Doodle is read-only; unsaved changes remain unsaved until recovery confirms the expected revision.';
+    case 'lock-unavailable': return doodleMock.readOnlyDescriptions.unknown;
+    case 'screen-unavailable': return 'The outer Editor screen is not ready, so Doodle is read-only.';
+    default: return doodleMock.readOnlyDescriptions[history.access.lockStatus];
+  }
 }
 
 function DoodleButton({
@@ -255,16 +337,7 @@ function DoodleButton({
   testID: string;
 }) {
   return (
-    <Pressable
-      accessibilityHint={disabled ? disabledReason : hint}
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.button, disabled ? styles.buttonDisabled : null]}
-      testID={testID}
-    >
+    <Pressable accessibilityHint={disabled ? disabledReason : hint} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.button, disabled ? styles.buttonDisabled : null]} testID={testID}>
       <Text style={styles.buttonLabel}>{label}</Text>
     </Pressable>
   );
@@ -273,59 +346,23 @@ function DoodleButton({
 const { color, radius, space, type } = prototypeTokens;
 
 const styles = StyleSheet.create({
-  container: {
-    borderColor: color.textPrimary,
-    borderRadius: radius.action,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: space.lg,
-    padding: space.md,
-  },
+  container: { borderColor: color.textPrimary, borderRadius: radius.action, borderWidth: StyleSheet.hairlineWidth, marginTop: space.lg, padding: space.md },
   heading: { color: color.textPrimary, ...type.stateTitle },
   description: { color: color.textSecondary, marginTop: space.xs, ...type.body },
-  pen: {
-    borderColor: color.textPrimary,
-    borderRadius: radius.action,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginTop: space.md,
-    padding: space.sm,
-  },
+  pen: { borderColor: color.textPrimary, borderRadius: radius.action, borderWidth: StyleSheet.hairlineWidth, marginTop: space.md, padding: space.sm },
   penLabel: { color: color.textPrimary, ...type.action },
   penDescription: { color: color.textSecondary, marginTop: space.xs, ...type.context },
   state: { marginTop: space.md },
   stateLabel: { color: color.textPrimary, ...type.action },
   stateDescription: { color: color.textSecondary, marginTop: space.xs, ...type.body },
-  overlay: {
-    backgroundColor: color.onActionPrimary,
-    borderColor: color.textPrimary,
-    borderRadius: radius.action,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 116,
-    marginTop: space.md,
-    overflow: 'hidden',
-    padding: space.md,
-  },
+  overlay: { backgroundColor: color.onActionPrimary, borderColor: color.textPrimary, borderRadius: radius.action, borderWidth: StyleSheet.hairlineWidth, minHeight: 116, marginTop: space.md, overflow: 'hidden', padding: space.md },
   overlayLabel: { color: color.textSecondary, ...type.context },
-  stroke: {
-    backgroundColor: color.textPrimary,
-    height: 3,
-    left: space.lg,
-    opacity: 0.72,
-    position: 'absolute',
-    width: '56%',
-  },
+  stroke: { backgroundColor: color.textPrimary, height: 3, left: space.lg, opacity: 0.72, position: 'absolute', width: '56%' },
   strokeForward: { top: 48, transform: [{ rotate: '-13deg' }] },
   strokeBackward: { top: 78, transform: [{ rotate: '11deg' }] },
   toolbar: { gap: space.sm, marginTop: space.md },
   actionRow: { gap: space.sm, marginTop: space.md },
-  button: {
-    alignItems: 'center',
-    backgroundColor: color.textPrimary,
-    borderRadius: radius.action,
-    justifyContent: 'center',
-    minHeight: 48,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-  },
+  button: { alignItems: 'center', backgroundColor: color.textPrimary, borderRadius: radius.action, justifyContent: 'center', minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm },
   buttonDisabled: { opacity: 0.45 },
   buttonLabel: { color: color.onActionPrimary, textAlign: 'center', ...type.body },
   failure: { marginTop: space.md },
