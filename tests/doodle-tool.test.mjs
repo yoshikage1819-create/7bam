@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 const disclaimer =
@@ -81,11 +81,19 @@ test(`Doodle source presents local expected-revision conflict and recovery bound
   assert.match(mockSource, /did not save or automatically merge/);
 });
 
-test(`Doodle source preserves existing Editor gates without adding a drawing engine ${disclaimer}`, async () => {
+test(
+  `approved react-native-svg dependency is pinned while unapproved drawing stacks remain absent and no renderer source is mixed into the dependency-only change ${disclaimer}`,
+  async () => {
   const appSource = await readFile('App.tsx', 'utf8');
   const editorSource = await readFile('src/screens/EditorLockScreen.tsx', 'utf8');
   const toolSource = await readFile('src/screens/DoodleTool.tsx', 'utf8');
-  const packageSource = await readFile('package.json', 'utf8');
+  const packageJson = JSON.parse(await readFile('package.json', 'utf8'));
+  const packageLock = JSON.parse(await readFile('package-lock.json', 'utf8'));
+  const sourcePaths = [
+    'App.tsx',
+    ...(await readdir('src', { recursive: true })).filter((path) => /\.tsx?$/.test(path)).map((path) => `src/${path}`),
+  ];
+  const sourceContents = await Promise.all(sourcePaths.map((path) => readFile(path, 'utf8')));
 
   assert.match(editorSource, /testID={`editor-lock-badge-\$\{page\.lockStatus\}`}/);
   assert.match(editorSource, /testID="editor-loading"/);
@@ -95,6 +103,42 @@ test(`Doodle source preserves existing Editor gates without adding a drawing eng
   const positions = focusMarkers.map((marker) => toolSource.indexOf(marker));
   assert.ok(positions.every((position) => position >= 0));
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
-  assert.doesNotMatch(`${toolSource}\n${packageSource}`, /react-native-svg|@shopify\/react-native-skia/);
+  assert.equal(packageJson.dependencies['react-native-svg'], '15.15.4');
+  assert.equal(packageJson.dependencies.expo, '~57.0.7');
+  assert.equal(packageJson.dependencies['expo-status-bar'], '~57.0.1');
+  assert.equal(packageJson.dependencies.react, '19.2.3');
+  assert.equal(packageJson.dependencies['react-native'], '0.86.0');
+  assert.deepEqual(packageJson.scripts, {
+    start: 'expo start',
+    'start:offline': 'expo start --offline',
+    ios: 'expo start --ios',
+    lint: 'eslint .',
+    typecheck: 'tsc --noEmit',
+    test: 'node --test',
+    'build:ios': 'expo export --platform ios --output-dir dist',
+  });
+  assert.equal(packageLock.lockfileVersion, 3);
+  assert.equal(packageLock.packages[''].dependencies['react-native-svg'], packageJson.dependencies['react-native-svg']);
+  assert.equal(packageLock.packages['node_modules/react-native-svg'].version, '15.15.4');
+  assert.ok(packageLock.packages['node_modules/react-native-svg'].resolved);
+  assert.ok(packageLock.packages['node_modules/react-native-svg'].integrity);
+
+  const unapprovedDrawingPackages = [
+    '@shopify/react-native-skia',
+    'react-native-gesture-handler',
+    'react-native-reanimated',
+    'react-native-webview',
+  ];
+  for (const packageName of unapprovedDrawingPackages) {
+    assert.equal(packageJson.dependencies[packageName], undefined);
+    assert.equal(packageLock.packages[`node_modules/${packageName}`], undefined);
+  }
+
+  for (const source of sourceContents) {
+    assert.doesNotMatch(source, /(?:import\s+(?:[\s\S]*?\s+from\s+)?|require\(\s*)['"]react-native-svg['"]/);
+    assert.doesNotMatch(source, /(?:import\s+(?:[\s\S]*?\s+from\s+)?|require\(\s*)['"](?:@shopify\/react-native-skia|react-native-gesture-handler|react-native-reanimated|react-native-webview)['"]/);
+    assert.doesNotMatch(source, /PencilKit|signature[- ]canvas|custom native module/i);
+  }
   assert.doesNotMatch(toolSource, /<Canvas|<Svg/);
-});
+  },
+);
