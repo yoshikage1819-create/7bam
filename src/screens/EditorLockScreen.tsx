@@ -20,6 +20,7 @@ import {
 } from '../mocks/doodle';
 import type { LocalDoodleHistoryState } from '../mocks/doodleHistory';
 import type { DoodleStroke } from '../doodle/strokeSchema';
+import type { BundledStickerPlacement } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
 import { DoodleTool } from './DoodleTool';
 
@@ -41,6 +42,12 @@ type EditorLockScreenProps = {
   onDoodleSave?: () => void;
   onDoodleStartDrawing?: () => void;
   onDoodleUndo?: () => void;
+  onPlaceBundledSticker?: (placement: BundledStickerPlacement) => void;
+  onMoveBundledSticker?: (placementId: string, direction: 'up' | 'down' | 'left' | 'right') => void;
+  onScaleBundledSticker?: (placementId: string, direction: 'smaller' | 'larger') => void;
+  onRotateBundledSticker?: (placementId: string, direction: 'left' | 'right') => void;
+  onMoveBundledStickerZOrder?: (placementId: string, direction: 'backward' | 'forward') => void;
+  onRemoveBundledSticker?: (placementId: string) => void;
   onRetry?: () => void;
   screenStatus?: EditorScreenStatus;
 };
@@ -63,6 +70,12 @@ export function EditorLockScreen({
   onDoodleSave,
   onDoodleStartDrawing,
   onDoodleUndo,
+  onPlaceBundledSticker,
+  onMoveBundledSticker,
+  onScaleBundledSticker,
+  onRotateBundledSticker,
+  onMoveBundledStickerZOrder,
+  onRemoveBundledSticker,
   onRetry,
   screenStatus = editorScreenStateMock.initialStatus,
 }: EditorLockScreenProps) {
@@ -153,6 +166,12 @@ export function EditorLockScreen({
               onSave={onDoodleSave}
               onStartDrawing={onDoodleStartDrawing}
               onUndo={onDoodleUndo}
+              onPlaceBundledSticker={onPlaceBundledSticker}
+              onMoveBundledSticker={onMoveBundledSticker}
+              onScaleBundledSticker={onScaleBundledSticker}
+              onRotateBundledSticker={onRotateBundledSticker}
+              onMoveBundledStickerZOrder={onMoveBundledStickerZOrder}
+              onRemoveBundledSticker={onRemoveBundledSticker}
             />
           </View>
         ) : null}

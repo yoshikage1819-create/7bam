@@ -1,5 +1,6 @@
 import type { EditorLockStatus } from './editor';
 import { createPageDoodleLayer, type DoodleStroke } from '../doodle/strokeSchema.ts';
+import { createPageDecorationSnapshot } from '../stickers/stickerSchema.ts';
 
 export type DoodleToolState =
   | 'idle'
@@ -36,8 +37,8 @@ export const doodleMock = {
     label: 'Fixed pen',
     strokeWidth: 3,
   },
-  initialSnapshot: createPageDoodleLayer([initialStroke])!,
-  latestLocalFixture: createPageDoodleLayer([latestFixtureStroke])!,
+  initialSnapshot: createPageDecorationSnapshot({ doodleLayer: createPageDoodleLayer([initialStroke])! })!,
+  latestLocalFixture: createPageDecorationSnapshot({ doodleLayer: createPageDoodleLayer([latestFixtureStroke])! })!,
   failed: {
     accessibilityLabel: 'Local Doodle save failed. Page data has not changed.',
     description:

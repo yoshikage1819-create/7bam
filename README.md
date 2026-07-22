@@ -249,6 +249,12 @@ The current local slice uses `react-native-svg` and the React Native core Respon
 
 Smoothing, simplification, pressure / tilt, production point / stroke / byte limits, performance and memory limits, real lease / heartbeat, Server PageRevision persistence, device gesture and line-quality checks, and real accessibility behavior remain unmeasured or unimplemented. Input is not claimed to be safe without production limits. This slice does not complete `SCR-EDT-001`, `M4-DS-02`, `TST-049`–`TST-051`, `TST-070`–`TST-072` / `TST-080`, visual acceptance, or Server PageRevision behavior.
 
+### M4-DS-03a provisional bundled Sticker placement local mock
+
+The Editor local mock now has a code-native provisional bundled Sticker catalog with simple geometric fixtures only; it adds no artwork files, raster assets, downloads, author data, username Credit, reuse grant, or Photo cutout. A selected fixture can be placed non-destructively on the current Page and then moved, scaled, rotated, reordered among other Stickers, or removed from that Page through accessible buttons. The Page snapshot keeps normalized Placement values separate from immutable bundled sources, and Sticker actions share the existing 20-operation Page Undo / Redo history with completed Doodle strokes. Clear Doodle leaves Sticker placements intact, while removing a Sticker placement leaves its bundled source intact.
+
+The move, scale, rotation, center, and local safety values are provisional local constants, not production or brand decisions. The current SVG order renders Doodle paths before provisional Sticker fixtures only as a local structure; final Doodle / Sticker layering remains TBD. Final artwork, visual acceptance, REV-007, Server PageRevision persistence and permission, gestures, transforms on devices, and real accessibility behavior remain uncompleted. This does not complete `SCR-EDT-001`, `M4-DS-03`, `TST-051`, `TST-071`, `TST-073`–`TST-074`, `TST-079`–`TST-080`, or REV-007.
+
 ## Change history
 
 | Version | Date | Change |

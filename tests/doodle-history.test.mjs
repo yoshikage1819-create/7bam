@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createPageDoodleLayer } from '../src/doodle/strokeSchema.ts';
+import { createPageDecorationSnapshot } from '../src/stickers/stickerSchema.ts';
 import {
   createLocalDoodleHistoryState,
   localDoodleEditableAccess,
@@ -17,14 +18,14 @@ const stroke = (id, createdOrder = 0) => ({
     { order: 1, x: 0.75, y: 0.6 },
   ],
 });
-const layer = (...strokes) => createPageDoodleLayer(strokes);
+const layer = (...strokes) => createPageDecorationSnapshot({ doodleLayer: createPageDoodleLayer(strokes) });
 const reduce = (state, action) => reduceLocalDoodleHistory(state, action);
 const completeWhileDrawing = (state, value) =>
   reduce(reduce(state, { type: 'start-drawing' }), {
     stroke: value,
     type: 'complete-stroke',
   });
-const addStroke = (state, id, createdOrder = state.present.strokes.length) =>
+const addStroke = (state, id, createdOrder = state.present.doodleLayer.strokes.length) =>
   reduce(completeWhileDrawing(state, stroke(id, createdOrder)), { type: 'finish-drawing' });
 const startSave = (state, id = 'local-save-1') =>
   reduce(state, { requestId: id, type: 'start-local-save' });
@@ -35,9 +36,9 @@ test('local Doodle history behavior: one completed stroke is one operation and c
   const redone = reduce(undone, { type: 'redo' });
 
   assert.equal(added.past.length, 1);
-  assert.equal(undone.present.strokes.length, 0);
-  assert.equal(redone.present.strokes[0]?.strokeId, 'local-doodle-stroke-one');
-  assert.equal(redone.present.strokes[0], added.present.strokes[0]);
+  assert.equal(undone.present.doodleLayer.strokes.length, 0);
+  assert.equal(redone.present.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-one');
+  assert.equal(redone.present.doodleLayer.strokes[0], added.present.doodleLayer.strokes[0]);
 });
 
 test('local Doodle history behavior: a new stroke after Undo discards Redo history', () => {
@@ -45,7 +46,7 @@ test('local Doodle history behavior: a new stroke after Undo discards Redo histo
   const replaced = addStroke(undone, 'two');
 
   assert.equal(replaced.future.length, 0);
-  assert.equal(replaced.present.strokes[0]?.strokeId, 'local-doodle-stroke-two');
+  assert.equal(replaced.present.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-two');
 });
 
 test('local Doodle history behavior: only the latest 20 completed operations remain undoable', () => {
@@ -58,21 +59,21 @@ test('local Doodle history behavior: only the latest 20 completed operations rem
   for (let index = 0; index < localDoodleHistoryLimit; index += 1) {
     state = reduce(state, { type: 'undo' });
   }
-  assert.equal(state.present.strokes[0]?.strokeId, 'local-doodle-stroke-1');
+  assert.equal(state.present.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-1');
   assert.equal(reduce(state, { type: 'undo' }), state);
 });
 
 test('local Doodle history behavior: clear is one operation and clear Undo Redo restores and clears the same strokes', () => {
   const beforeClear = addStroke(createLocalDoodleHistoryState(), 'one');
-  const originalStroke = beforeClear.present.strokes[0];
+  const originalStroke = beforeClear.present.doodleLayer.strokes[0];
   const cleared = reduce(beforeClear, { type: 'clear' });
   const restored = reduce(cleared, { type: 'undo' });
   const clearedAgain = reduce(restored, { type: 'redo' });
 
-  assert.equal(cleared.present.strokes.length, 0);
+  assert.equal(cleared.present.doodleLayer.strokes.length, 0);
   assert.equal(cleared.past.length, 2);
-  assert.equal(restored.present.strokes[0], originalStroke);
-  assert.equal(clearedAgain.present.strokes.length, 0);
+  assert.equal(restored.present.doodleLayer.strokes[0], originalStroke);
+  assert.equal(clearedAgain.present.doodleLayer.strokes.length, 0);
   assert.equal(reduce(createLocalDoodleHistoryState(), { type: 'clear' }).past.length, 0);
 });
 
@@ -109,7 +110,7 @@ test('local Doodle history behavior: saving rejects Doodle mutations and does no
 
   assert.equal(rejected, saving);
   assert.equal(rejected.past.length, 1);
-  assert.equal(rejected.present.strokes[0]?.strokeId, 'local-doodle-stroke-one');
+  assert.equal(rejected.present.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-one');
 });
 
 test('local Doodle history behavior: all non-mine lock states fail closed', () => {
@@ -158,7 +159,7 @@ test('local Doodle history behavior: a matching expected revision acknowledges e
   const duplicate = reduce(acknowledged, { expectedRevision: 1, requestId: 'local-save-1', type: 'acknowledge-local-save' });
 
   assert.equal(acknowledged.expectedRevision, 2);
-  assert.equal(acknowledged.lastSavedSnapshot.strokes[0]?.strokeId, 'local-doodle-stroke-one');
+  assert.equal(acknowledged.lastSavedSnapshot.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-one');
   assert.equal(duplicate, acknowledged);
 });
 
@@ -168,8 +169,8 @@ test('local Doodle history behavior: stale acknowledgement becomes conflict with
 
   assert.equal(conflict.state, 'conflict');
   assert.equal(conflict.expectedRevision, 1);
-  assert.equal(conflict.present.strokes[0]?.strokeId, 'local-doodle-stroke-one');
-  assert.equal(conflict.lastSavedSnapshot.strokes.length, 0);
+  assert.equal(conflict.present.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-one');
+  assert.equal(conflict.lastSavedSnapshot.doodleLayer.strokes.length, 0);
 });
 
 test('local Doodle history behavior: failed local save retries the same shared snapshot without adding history', () => {
@@ -193,9 +194,9 @@ test('local Doodle history behavior: recovery requires a matching local fixture 
   const conflict = reduce(restoredAccess, { latestSnapshot: latest, serverRevision: 2, type: 'recover-local-lock' });
 
   assert.equal(recovered.state, 'idle');
-  assert.equal(recovered.present.strokes[0]?.strokeId, 'local-doodle-stroke-one');
+  assert.equal(recovered.present.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-one');
   assert.equal(conflict.state, 'conflict');
-  assert.equal(conflict.lastSavedSnapshot.strokes[0]?.strokeId, 'local-doodle-stroke-latest');
+  assert.equal(conflict.lastSavedSnapshot.doodleLayer.strokes[0]?.strokeId, 'local-doodle-stroke-latest');
 });
 
 test('local Doodle history behavior: conflict retry and latest adoption preserve revision boundaries', () => {

@@ -16,6 +16,7 @@ import {
 } from './src/mocks/editor';
 import { doodleMock } from './src/mocks/doodle';
 import type { DoodleStroke } from './src/doodle/strokeSchema';
+import type { BundledStickerPlacement } from './src/stickers/stickerSchema';
 import {
   createLocalDoodleHistoryState,
   localDoodleEditableAccess,
@@ -174,6 +175,30 @@ export default function App() {
     dispatchDoodle({ type: 'clear' });
   }, [dispatchDoodle]);
 
+  const handlePlaceBundledSticker = useCallback((placement: BundledStickerPlacement) => {
+    dispatchDoodle({ placement, type: 'place-bundled-sticker' });
+  }, [dispatchDoodle]);
+
+  const handleMoveBundledSticker = useCallback((placementId: string, direction: 'up' | 'down' | 'left' | 'right') => {
+    dispatchDoodle({ direction, placementId, type: 'move-bundled-sticker' });
+  }, [dispatchDoodle]);
+
+  const handleScaleBundledSticker = useCallback((placementId: string, direction: 'smaller' | 'larger') => {
+    dispatchDoodle({ direction, placementId, type: 'scale-bundled-sticker' });
+  }, [dispatchDoodle]);
+
+  const handleRotateBundledSticker = useCallback((placementId: string, direction: 'left' | 'right') => {
+    dispatchDoodle({ direction, placementId, type: 'rotate-bundled-sticker' });
+  }, [dispatchDoodle]);
+
+  const handleMoveBundledStickerZOrder = useCallback((placementId: string, direction: 'backward' | 'forward') => {
+    dispatchDoodle({ direction, placementId, type: 'move-bundled-sticker-z-order' });
+  }, [dispatchDoodle]);
+
+  const handleRemoveBundledSticker = useCallback((placementId: string) => {
+    dispatchDoodle({ placementId, type: 'remove-bundled-sticker' });
+  }, [dispatchDoodle]);
+
   const handleDoodleSave = useCallback(() => {
     setDoodleHistory((history) =>
       reduceLocalDoodleHistory(history, {
@@ -311,6 +336,12 @@ export default function App() {
         onDoodleSave={handleDoodleSave}
         onDoodleStartDrawing={handleDoodleStartDrawing}
         onDoodleUndo={handleDoodleUndo}
+        onPlaceBundledSticker={handlePlaceBundledSticker}
+        onMoveBundledSticker={handleMoveBundledSticker}
+        onScaleBundledSticker={handleScaleBundledSticker}
+        onRotateBundledSticker={handleRotateBundledSticker}
+        onMoveBundledStickerZOrder={handleMoveBundledStickerZOrder}
+        onRemoveBundledSticker={handleRemoveBundledSticker}
         onRetry={handleEditorRetry}
         screenStatus={editorScreenStatus}
       />

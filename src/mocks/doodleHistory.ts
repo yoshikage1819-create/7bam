@@ -7,14 +7,23 @@ import {
   createEmptyPageDoodleLayer,
   createPageDoodleLayer,
   validateDoodleStroke,
-  validatePageDoodleLayer,
   type DoodleStroke,
-  type PageDoodleLayer,
 } from '../doodle/strokeSchema.ts';
+import {
+  createEmptyPageDecorationSnapshot,
+  createPageDecorationSnapshot,
+  normalizeBundledStickerZOrder,
+  normalizeRotationDegrees,
+  provisionalStickerPlacement,
+  validateBundledStickerPlacement,
+  validatePageDecorationSnapshot,
+  type BundledStickerPlacement,
+  type PageDecorationSnapshot,
+} from '../stickers/stickerSchema.ts';
 
 export const localDoodleHistoryLimit = 20;
 
-export type DoodleSnapshot = PageDoodleLayer;
+export type DoodleSnapshot = PageDecorationSnapshot;
 
 export type LocalLeaseStatus = 'confirmed' | 'unavailable';
 
@@ -61,6 +70,12 @@ export type LocalDoodleHistoryAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'clear' }
+  | { placement: BundledStickerPlacement; type: 'place-bundled-sticker' }
+  | { placementId: string; type: 'move-bundled-sticker'; direction: 'up' | 'down' | 'left' | 'right' }
+  | { placementId: string; type: 'scale-bundled-sticker'; direction: 'smaller' | 'larger' }
+  | { placementId: string; type: 'rotate-bundled-sticker'; direction: 'left' | 'right' }
+  | { placementId: string; type: 'move-bundled-sticker-z-order'; direction: 'backward' | 'forward' }
+  | { placementId: string; type: 'remove-bundled-sticker' }
   | { requestId: string; type: 'start-local-save' }
   | {
       expectedRevision: number;
@@ -85,15 +100,15 @@ export type LocalDoodleHistoryAction =
 export function createLocalDoodleHistoryState({
   access = localDoodleEditableAccess,
   expectedRevision = 1,
-  snapshot = createEmptyPageDoodleLayer(),
+  snapshot = createEmptyPageDecorationSnapshot()!,
 }: {
   access?: DoodleAccess;
   expectedRevision?: number;
   snapshot?: DoodleSnapshot;
 } = {}): LocalDoodleHistoryState {
-  const validatedSnapshot = validatePageDoodleLayer(snapshot)
+  const validatedSnapshot = validatePageDecorationSnapshot(snapshot)
     ? snapshot
-    : createEmptyPageDoodleLayer();
+    : createEmptyPageDecorationSnapshot()!;
   return {
     access,
     expectedRevision,
@@ -155,6 +170,18 @@ export function reduceLocalDoodleHistory(
       return redo(state);
     case 'clear':
       return clear(state);
+    case 'place-bundled-sticker':
+      return placeBundledSticker(state, action.placement);
+    case 'move-bundled-sticker':
+      return moveBundledSticker(state, action.placementId, action.direction);
+    case 'scale-bundled-sticker':
+      return scaleBundledSticker(state, action.placementId, action.direction);
+    case 'rotate-bundled-sticker':
+      return rotateBundledSticker(state, action.placementId, action.direction);
+    case 'move-bundled-sticker-z-order':
+      return moveBundledStickerZOrder(state, action.placementId, action.direction);
+    case 'remove-bundled-sticker':
+      return removeBundledSticker(state, action.placementId);
     case 'start-local-save':
       return startLocalSave(state, action.requestId);
     case 'acknowledge-local-save':
@@ -182,12 +209,15 @@ function completeStroke(
     state.state !== 'drawing' ||
     !canMutateDoodle(state) ||
     !validateDoodleStroke(stroke) ||
-    state.present.strokes.some(({ strokeId }) => strokeId === stroke.strokeId)
+    state.present.doodleLayer.strokes.some(({ strokeId }) => strokeId === stroke.strokeId)
   ) {
     return state;
   }
 
-  const nextSnapshot = createPageDoodleLayer([...state.present.strokes, stroke]);
+  const doodleLayer = createPageDoodleLayer([...state.present.doodleLayer.strokes, stroke]);
+  const nextSnapshot = doodleLayer
+    ? createPageDecorationSnapshot({ bundledStickerPlacements: state.present.bundledStickerPlacements, doodleLayer })
+    : undefined;
   return nextSnapshot ? commitSnapshot(state, nextSnapshot, 'drawing') : state;
 }
 
@@ -220,11 +250,102 @@ function redo(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
 }
 
 function clear(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
-  if (state.state !== 'idle' || !canMutateDoodle(state) || state.present.strokes.length === 0) {
+  if (state.state !== 'idle' || !canMutateDoodle(state) || state.present.doodleLayer.strokes.length === 0) {
     return state;
   }
 
-  return commitSnapshot(state, createEmptyPageDoodleLayer());
+  const present = createPageDecorationSnapshot({
+    bundledStickerPlacements: state.present.bundledStickerPlacements,
+    doodleLayer: createEmptyPageDoodleLayer(),
+  });
+  return present ? commitSnapshot(state, present) : state;
+}
+
+function placeBundledSticker(state: LocalDoodleHistoryState, placement: BundledStickerPlacement) {
+  if (!canMutateSticker(state) || !validateBundledStickerPlacement(placement) || state.present.bundledStickerPlacements.some((item) => item.placementId === placement.placementId)) {
+    return state;
+  }
+  const placements = normalizeBundledStickerZOrder([
+    ...state.present.bundledStickerPlacements,
+    { ...placement, zOrder: state.present.bundledStickerPlacements.length },
+  ]);
+  return placements ? commitStickerPlacements(state, placements) : state;
+}
+
+function moveBundledSticker(state: LocalDoodleHistoryState, placementId: string, direction: 'up' | 'down' | 'left' | 'right') {
+  const delta = {
+    down: { x: 0, y: provisionalStickerPlacement.moveStep },
+    left: { x: -provisionalStickerPlacement.moveStep, y: 0 },
+    right: { x: provisionalStickerPlacement.moveStep, y: 0 },
+    up: { x: 0, y: -provisionalStickerPlacement.moveStep },
+  }[direction];
+  return updateBundledStickerPlacement(state, placementId, (placement) => {
+    const x = placement.x + delta.x;
+    const y = placement.y + delta.y;
+    return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { ...placement, x, y } : undefined;
+  });
+}
+
+function scaleBundledSticker(state: LocalDoodleHistoryState, placementId: string, direction: 'smaller' | 'larger') {
+  const delta = direction === 'larger' ? provisionalStickerPlacement.scaleStep : -provisionalStickerPlacement.scaleStep;
+  return updateBundledStickerPlacement(state, placementId, (placement) => {
+    const scale = Number((placement.scale + delta).toFixed(4));
+    return scale >= provisionalStickerPlacement.minScale && scale <= provisionalStickerPlacement.maxScale
+      ? { ...placement, scale }
+      : undefined;
+  });
+}
+
+function rotateBundledSticker(state: LocalDoodleHistoryState, placementId: string, direction: 'left' | 'right') {
+  const delta = direction === 'right' ? provisionalStickerPlacement.rotationStepDegrees : -provisionalStickerPlacement.rotationStepDegrees;
+  return updateBundledStickerPlacement(state, placementId, (placement) => {
+    const rotationDegrees = normalizeRotationDegrees(placement.rotationDegrees + delta);
+    return rotationDegrees === undefined || rotationDegrees === placement.rotationDegrees
+      ? undefined
+      : { ...placement, rotationDegrees };
+  });
+}
+
+function moveBundledStickerZOrder(state: LocalDoodleHistoryState, placementId: string, direction: 'backward' | 'forward') {
+  if (!canMutateSticker(state)) return state;
+  const ordered = normalizeBundledStickerZOrder(state.present.bundledStickerPlacements);
+  const index = ordered?.findIndex((placement) => placement.placementId === placementId) ?? -1;
+  const target = direction === 'forward' ? index + 1 : index - 1;
+  if (!ordered || index < 0 || target < 0 || target >= ordered.length) return state;
+  const swapped = ordered.slice();
+  [swapped[index], swapped[target]] = [swapped[target], swapped[index]];
+  const placements = normalizeBundledStickerZOrder(swapped.map((placement, zOrder) => ({ ...placement, zOrder })));
+  return placements ? commitStickerPlacements(state, placements) : state;
+}
+
+function removeBundledSticker(state: LocalDoodleHistoryState, placementId: string) {
+  if (!canMutateSticker(state)) return state;
+  const remaining = state.present.bundledStickerPlacements.filter((placement) => placement.placementId !== placementId);
+  if (remaining.length === state.present.bundledStickerPlacements.length) return state;
+  const placements = normalizeBundledStickerZOrder(remaining);
+  return placements ? commitStickerPlacements(state, placements) : state;
+}
+
+function updateBundledStickerPlacement(
+  state: LocalDoodleHistoryState,
+  placementId: string,
+  update: (placement: BundledStickerPlacement) => BundledStickerPlacement | undefined,
+) {
+  if (!canMutateSticker(state)) return state;
+  const current = state.present.bundledStickerPlacements.find((placement) => placement.placementId === placementId);
+  const next = current ? update(current) : undefined;
+  if (!next || !validateBundledStickerPlacement(next)) return state;
+  const placements = state.present.bundledStickerPlacements.map((placement) => placement.placementId === placementId ? next : placement);
+  return commitStickerPlacements(state, placements);
+}
+
+function canMutateSticker(state: LocalDoodleHistoryState) {
+  return state.state === 'idle' && canEditAccess(state.access);
+}
+
+function commitStickerPlacements(state: LocalDoodleHistoryState, bundledStickerPlacements: readonly BundledStickerPlacement[]) {
+  const present = createPageDecorationSnapshot({ bundledStickerPlacements, doodleLayer: state.present.doodleLayer });
+  return present ? commitSnapshot(state, present) : state;
 }
 
 function startLocalSave(
@@ -330,7 +451,7 @@ function recoverLocalLock(
   if (
     state.state !== 'read-only' ||
     !canEditAccess(state.access) ||
-    !validatePageDoodleLayer(action.latestSnapshot)
+    !validatePageDecorationSnapshot(action.latestSnapshot)
   ) {
     return state;
   }
@@ -348,7 +469,7 @@ function adoptLatestLocalSnapshot(
     { type: 'adopt-latest-local-snapshot' }
   >,
 ): LocalDoodleHistoryState {
-  if (state.state !== 'conflict' || !validatePageDoodleLayer(action.latestSnapshot)) {
+  if (state.state !== 'conflict' || !validatePageDecorationSnapshot(action.latestSnapshot)) {
     return state;
   }
 
@@ -387,7 +508,7 @@ function commitSnapshot(
   present: DoodleSnapshot,
   nextState: DoodleToolState = 'idle',
 ): LocalDoodleHistoryState {
-  if (!validatePageDoodleLayer(present) || sameSnapshot(state.present, present)) {
+  if (!validatePageDecorationSnapshot(present) || sameSnapshot(state.present, present)) {
     return state;
   }
 
@@ -428,9 +549,16 @@ function readOnlyReason(access: DoodleAccess): DoodleErrorReason {
 
 function sameSnapshot(left: DoodleSnapshot, right: DoodleSnapshot) {
   return (
-    left.strokes.length === right.strokes.length &&
-    left.strokes.every(
-      (stroke, index) => stroke.strokeId === right.strokes[index]?.strokeId,
-    )
+    left.doodleLayer.strokes.length === right.doodleLayer.strokes.length &&
+    left.doodleLayer.strokes.every(
+      (stroke, index) => stroke.strokeId === right.doodleLayer.strokes[index]?.strokeId,
+    ) &&
+    left.bundledStickerPlacements.length === right.bundledStickerPlacements.length &&
+    left.bundledStickerPlacements.every((placement, index) => {
+      const other = right.bundledStickerPlacements[index];
+      return placement.placementId === other?.placementId && placement.stickerId === other.stickerId &&
+        placement.x === other.x && placement.y === other.y && placement.scale === other.scale &&
+        placement.rotationDegrees === other.rotationDegrees && placement.zOrder === other.zOrder;
+    })
   );
 }

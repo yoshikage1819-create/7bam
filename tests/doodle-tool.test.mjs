@@ -12,7 +12,7 @@ test(`Doodle source keeps the transparent SVG overlay inside current Page conten
   const mockSource = await readSource('src/mocks/doodle.ts');
 
   assert.ok(editorSource.indexOf('editor-current-page') < editorSource.indexOf('<DoodleTool'));
-  assert.match(toolSource, /import Svg, { Path } from 'react-native-svg'/);
+  assert.match(toolSource, /import Svg, { Circle, G, Path, Rect } from 'react-native-svg'/);
   assert.match(toolSource, /testID="doodle-page-surface"/);
   assert.match(toolSource, /testID="doodle-svg-overlay"/);
   assert.match(toolSource, /completedPaths\.map/);
@@ -39,7 +39,7 @@ test(`Doodle responder source keeps active points outside history and commits on
   assert.match(toolSource, /activeStroke\.released = true/);
   assert.match(toolSource, /onCompleteStroke\?\.\(stroke\)/);
   assert.match(appSource, /dispatchDoodle\({ stroke, type: 'complete-stroke' }\)/);
-  assert.match(historySource, /state\.present\.strokes\.some/);
+  assert.match(historySource, /state\.present\.doodleLayer\.strokes\.some/);
   assert.match(historySource, /commitSnapshot\(state, nextSnapshot, 'drawing'\)/);
 });
 
@@ -111,6 +111,33 @@ test(`SVG subtree is hidden from accessibility while summary and non-gesture con
   assert.ok(summaryPosition < overlayPosition);
   assert.ok(overlayPosition < endPosition);
   assert.match(toolSource, /minHeight: 48/);
+});
+
+test(`Sticker source structure keeps provisional bundled sources separate from Page-local placements without guaranteeing render, tap, transforms, focus, gesture, or Screen Reader behavior`, async () => {
+  const appSource = await readSource('App.tsx');
+  const toolSource = await readSource('src/screens/DoodleTool.tsx');
+  const historySource = await readSource('src/mocks/doodleHistory.ts');
+  const schemaSource = await readSource('src/stickers/stickerSchema.ts');
+
+  assert.match(schemaSource, /bundled-provisional-v1/);
+  assert.match(schemaSource, /Object\.freeze\(\[/);
+  assert.match(schemaSource, /validateBundledStickerPlacement/);
+  assert.match(schemaSource, /createPageDecorationSnapshot/);
+  assert.match(schemaSource, /\['graphicKey', 'label', 'sourceKind', 'stickerId'\]/);
+  assert.match(toolSource, /testID="bundled-sticker-placement-controls"/);
+  assert.match(toolSource, /testID="bundled-sticker-place"/);
+  for (const marker of ['move-up', 'move-down', 'move-left', 'move-right', 'scale-down', 'scale-up', 'rotate-left', 'rotate-right', 'z-backward', 'z-forward', 'remove']) {
+    assert.match(toolSource, new RegExp(`testID="bundled-sticker-${marker}"`));
+  }
+  assert.match(toolSource, /isDrawingMode/);
+  assert.match(toolSource, /accessibilityState=\{\{ disabled, selected \}\}/);
+  assert.match(toolSource, /accessibilityElementsHidden/);
+  assert.match(historySource, /place-bundled-sticker/);
+  assert.match(historySource, /move-bundled-sticker-z-order/);
+  assert.match(historySource, /remove-bundled-sticker/);
+  assert.match(historySource, /state\.state === 'idle' && canEditAccess/);
+  assert.match(appSource, /type: 'place-bundled-sticker'/);
+  assert.doesNotMatch(`${appSource}\n${toolSource}\n${schemaSource}`, /Photo cutout|Member author|reuse grant|react-native-gesture-handler|react-native-reanimated|@shopify\/react-native-skia/i);
 });
 
 test(`approved react-native-svg is pinned while unapproved drawing stacks remain absent ${disclaimer}`, async () => {

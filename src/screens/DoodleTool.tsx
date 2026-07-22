@@ -7,7 +7,7 @@ import {
   type GestureResponderEvent,
   type LayoutChangeEvent,
 } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 
 import {
   createLocalDoodleStrokeId,
@@ -23,6 +23,13 @@ import {
   isDoodleDirty,
   type LocalDoodleHistoryState,
 } from '../mocks/doodleHistory';
+import {
+  bundledStickerCatalog,
+  createLocalBundledStickerPlacementId,
+  findBundledStickerDefinition,
+  provisionalStickerPlacement,
+  type BundledStickerPlacement,
+} from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
 
 type PageBounds = { height: number; width: number };
@@ -49,6 +56,12 @@ type DoodleToolProps = {
   onSave?: () => void;
   onStartDrawing?: () => void;
   onUndo?: () => void;
+  onPlaceBundledSticker?: (placement: BundledStickerPlacement) => void;
+  onMoveBundledSticker?: (placementId: string, direction: 'up' | 'down' | 'left' | 'right') => void;
+  onScaleBundledSticker?: (placementId: string, direction: 'smaller' | 'larger') => void;
+  onRotateBundledSticker?: (placementId: string, direction: 'left' | 'right') => void;
+  onMoveBundledStickerZOrder?: (placementId: string, direction: 'backward' | 'forward') => void;
+  onRemoveBundledSticker?: (placementId: string) => void;
 };
 
 export function DoodleTool({
@@ -69,6 +82,12 @@ export function DoodleTool({
   onSave,
   onStartDrawing,
   onUndo,
+  onPlaceBundledSticker,
+  onMoveBundledSticker,
+  onScaleBundledSticker,
+  onRotateBundledSticker,
+  onMoveBundledStickerZOrder,
+  onRemoveBundledSticker,
 }: DoodleToolProps) {
   const [activePoints, setActivePoints] = useState<readonly DoodlePoint[]>([]);
   const [inputStatus, setInputStatus] = useState('No active stroke.');
@@ -76,7 +95,7 @@ export function DoodleTool({
   const activeStrokeRef = useRef<ActiveStrokeSession | undefined>(undefined);
   const onEndDrawingRef = useRef(onEndDrawing);
   const strokeSequenceRef = useRef(
-    history.present.strokes.reduce(
+    history.present.doodleLayer.strokes.reduce(
       (highestOrder, stroke) => Math.max(highestOrder, stroke.createdOrder + 1),
       0,
     ),
@@ -90,10 +109,10 @@ export function DoodleTool({
   const canChangeLayer = canEdit && state === 'idle';
   const canUndo = canChangeLayer && history.past.length > 0;
   const canRedo = canChangeLayer && history.future.length > 0;
-  const canClear = canChangeLayer && history.present.strokes.length > 0;
+  const canClear = canChangeLayer && history.present.doodleLayer.strokes.length > 0;
   const canSave = canChangeLayer && isDoodleDirty(history);
   const disabledReason = getDisabledReason(history);
-  const completedPaths = history.present.strokes.map((stroke) => ({
+  const completedPaths = history.present.doodleLayer.strokes.map((stroke) => ({
     path: pointsToSvgPath(stroke.points, pageBounds.width, pageBounds.height),
     strokeId: stroke.strokeId,
   }));
@@ -192,7 +211,7 @@ export function DoodleTool({
 
     const sequence = strokeSequenceRef.current;
     const strokeId = createLocalDoodleStrokeId('page', sequence);
-    const createdOrder = history.present.strokes.reduce(
+    const createdOrder = history.present.doodleLayer.strokes.reduce(
       (highestOrder, stroke) => Math.max(highestOrder, stroke.createdOrder + 1),
       0,
     );
@@ -208,7 +227,7 @@ export function DoodleTool({
     strokeSequenceRef.current += 1;
     onCompleteStroke?.(stroke);
     setInputStatus('Stroke added once to local Undo history. It has not been saved to a Server.');
-  }, [canCaptureInput, history.present.strokes, onCompleteStroke]);
+  }, [canCaptureInput, history.present.doodleLayer.strokes, onCompleteStroke]);
 
   const handleCancelDrawing = useCallback(
     (message: string) => {
@@ -221,7 +240,7 @@ export function DoodleTool({
   return (
     <View style={styles.container} testID="editor-page-local-doodle-layer">
       <View
-        accessibilityLabel={`Page-local Doodle layer. ${history.present.strokes.length} completed local stroke${history.present.strokes.length === 1 ? '' : 's'}. ${isDrawingMode ? 'Drawing mode. Parent scrolling is stopped.' : 'Drawing mode off.'} ${state === 'saving' ? 'Local save request in progress.' : inputStatus}`}
+        accessibilityLabel={`Page-local Doodle layer. ${history.present.doodleLayer.strokes.length} completed local stroke${history.present.doodleLayer.strokes.length === 1 ? '' : 's'}. ${isDrawingMode ? 'Drawing mode. Parent scrolling is stopped.' : 'Drawing mode off.'} ${state === 'saving' ? 'Local save request in progress.' : inputStatus}`}
         accessibilityRole="summary"
         accessible
         testID="doodle-layer-summary"
@@ -305,6 +324,21 @@ export function DoodleTool({
                 testID="doodle-active-path"
               />
             ) : null}
+            {history.present.bundledStickerPlacements
+              .slice()
+              .sort((left, right) => left.zOrder - right.zOrder || left.placementId.localeCompare(right.placementId))
+              .map((placement) => {
+                const source = findBundledStickerDefinition(placement.stickerId);
+                return source ? (
+                  <BundledStickerGraphic
+                    height={pageBounds.height}
+                    key={placement.placementId}
+                    placement={placement}
+                    graphicKey={source.graphicKey}
+                    width={pageBounds.width}
+                  />
+                ) : null;
+              })}
           </Svg>
         </View>
       </View>
@@ -354,6 +388,161 @@ export function DoodleTool({
           </View>
         </>
       )}
+      <StickerPlacementControls
+        canEdit={canEdit}
+        hasValidPageBounds={hasValidPageBounds}
+        isDrawingMode={isDrawingMode}
+        onMove={onMoveBundledSticker}
+        onMoveZOrder={onMoveBundledStickerZOrder}
+        onPlace={onPlaceBundledSticker}
+        onRemove={onRemoveBundledSticker}
+        onRotate={onRotateBundledSticker}
+        onScale={onScaleBundledSticker}
+        placements={history.present.bundledStickerPlacements}
+        state={state}
+      />
+    </View>
+  );
+}
+
+function BundledStickerGraphic({
+  graphicKey,
+  height,
+  placement,
+  width,
+}: {
+  graphicKey: 'circle-v1' | 'square-v1';
+  height: number;
+  placement: BundledStickerPlacement;
+  width: number;
+}) {
+  const x = placement.x * width;
+  const y = placement.y * height;
+  const size = Math.min(width, height) * 0.12;
+  const transform = `translate(${x} ${y}) rotate(${placement.rotationDegrees}) scale(${placement.scale})`;
+  return (
+    <G transform={transform} testID={`bundled-sticker-graphic-${placement.placementId}`}>
+      {graphicKey === 'circle-v1' ? (
+        <Circle cx={0} cy={0} fill="none" r={size / 2} stroke={color.textPrimary} strokeWidth={2} />
+      ) : (
+        <Rect fill="none" height={size} stroke={color.textPrimary} strokeWidth={2} width={size} x={-size / 2} y={-size / 2} />
+      )}
+    </G>
+  );
+}
+
+function StickerPlacementControls({
+  canEdit,
+  hasValidPageBounds,
+  isDrawingMode,
+  onMove,
+  onMoveZOrder,
+  onPlace,
+  onRemove,
+  onRotate,
+  onScale,
+  placements,
+  state,
+}: {
+  canEdit: boolean;
+  hasValidPageBounds: boolean;
+  isDrawingMode: boolean;
+  onMove?: (placementId: string, direction: 'up' | 'down' | 'left' | 'right') => void;
+  onMoveZOrder?: (placementId: string, direction: 'backward' | 'forward') => void;
+  onPlace?: (placement: BundledStickerPlacement) => void;
+  onRemove?: (placementId: string) => void;
+  onRotate?: (placementId: string, direction: 'left' | 'right') => void;
+  onScale?: (placementId: string, direction: 'smaller' | 'larger') => void;
+  placements: readonly BundledStickerPlacement[];
+  state: LocalDoodleHistoryState['state'];
+}) {
+  const [selectedCatalogId, setSelectedCatalogId] = useState<string | undefined>();
+  const [selectedPlacementId, setSelectedPlacementId] = useState<string | undefined>();
+  const catalogSelectionRef = useRef<string | undefined>(undefined);
+  const placementSequenceRef = useRef(0);
+  const selectedPlacement = placements.find((placement) => placement.placementId === selectedPlacementId);
+  const editable = canEdit && state === 'idle' && !isDrawingMode;
+  const canPlace = editable && hasValidPageBounds && Boolean(selectedCatalogId);
+  const mutationReason = isDrawingMode
+    ? 'End drawing mode before changing Sticker placements.'
+    : !canEdit || state !== 'idle'
+      ? 'Sticker placements are read-only until the Page lock, lease, and local state are editable.'
+      : !hasValidPageBounds
+        ? 'Sticker placement waits for valid Page bounds.'
+        : 'Select a Page-local Sticker placement first.';
+
+  const selectCatalog = (stickerId: string) => {
+    if (isDrawingMode) return;
+    catalogSelectionRef.current = stickerId;
+    setSelectedCatalogId(stickerId);
+  };
+  const placeSelected = () => {
+    const stickerId = catalogSelectionRef.current;
+    if (!stickerId || !canPlace) return;
+    const placementId = createLocalBundledStickerPlacementId('page', placementSequenceRef.current);
+    if (!placementId) return;
+    placementSequenceRef.current += 1;
+    catalogSelectionRef.current = undefined;
+    setSelectedCatalogId(undefined);
+    setSelectedPlacementId(placementId);
+    onPlace?.({
+      placementId,
+      rotationDegrees: 0,
+      scale: provisionalStickerPlacement.initialScale,
+      stickerId,
+      x: provisionalStickerPlacement.initialX,
+      y: provisionalStickerPlacement.initialY,
+      zOrder: placements.length,
+    });
+  };
+  const runMutation = (operation: () => void) => {
+    if (editable && selectedPlacement) operation();
+  };
+
+  return (
+    <View style={styles.stickerSection} testID="bundled-sticker-placement-controls">
+      <View accessibilityLabel={`Provisional local bundled Sticker layer. ${placements.length} Page-local placement${placements.length === 1 ? '' : 's'}. ${selectedPlacement ? `${findBundledStickerDefinition(selectedPlacement.stickerId)?.label ?? 'Unknown fixture'} selected at Page order ${selectedPlacement.zOrder + 1}.` : 'No placement selected.'} Bundled fixtures have no individual attribution.`} accessibilityRole="summary" accessible testID="bundled-sticker-summary">
+        <Text accessibilityRole="header" style={styles.heading}>Provisional bundled Stickers</Text>
+        <Text style={styles.description}>Code-native local fixtures only. Their current overlay order is provisional and does not decide final Doodle layering.</Text>
+      </View>
+      <View accessibilityRole="toolbar" style={styles.stickerCatalog}>
+        {bundledStickerCatalog.map((definition) => (
+          <DoodleButton
+            disabled={isDrawingMode}
+            disabledReason="End drawing mode before selecting a Sticker fixture."
+            hint="Selects a provisional local bundled fixture; it does not add a Member Credit."
+            key={definition.stickerId}
+            label={definition.label}
+            onPress={() => selectCatalog(definition.stickerId)}
+            selected={selectedCatalogId === definition.stickerId}
+            testID={`bundled-sticker-catalog-${definition.stickerId}`}
+          />
+        ))}
+      </View>
+      <DoodleButton disabled={!canPlace} disabledReason={mutationReason} hint="Places the selected provisional fixture once at the provisional Page center." label="Place on Page" onPress={placeSelected} testID="bundled-sticker-place" />
+      <View style={styles.stickerPlacementList}>
+        {placements
+          .slice()
+          .sort((left, right) => left.zOrder - right.zOrder || left.placementId.localeCompare(right.placementId))
+          .map((placement) => {
+            const definition = findBundledStickerDefinition(placement.stickerId);
+            const selected = placement.placementId === selectedPlacementId;
+            return <DoodleButton disabled={false} disabledReason="" hint={`Selects Page order ${placement.zOrder + 1} for non-gesture local controls.`} key={placement.placementId} label={`${definition?.label ?? 'Unknown fixture'}, Page order ${placement.zOrder + 1}`} onPress={() => setSelectedPlacementId(placement.placementId)} selected={selected} testID={`bundled-sticker-select-${placement.placementId}`} />;
+          })}
+      </View>
+      <View accessibilityRole="toolbar" style={styles.toolbar}>
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Move Sticker up" onPress={() => runMutation(() => onMove?.(selectedPlacement!.placementId, 'up'))} testID="bundled-sticker-move-up" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Move Sticker down" onPress={() => runMutation(() => onMove?.(selectedPlacement!.placementId, 'down'))} testID="bundled-sticker-move-down" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Move Sticker left" onPress={() => runMutation(() => onMove?.(selectedPlacement!.placementId, 'left'))} testID="bundled-sticker-move-left" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Move Sticker right" onPress={() => runMutation(() => onMove?.(selectedPlacement!.placementId, 'right'))} testID="bundled-sticker-move-right" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Make Sticker smaller" onPress={() => runMutation(() => onScale?.(selectedPlacement!.placementId, 'smaller'))} testID="bundled-sticker-scale-down" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Make Sticker larger" onPress={() => runMutation(() => onScale?.(selectedPlacement!.placementId, 'larger'))} testID="bundled-sticker-scale-up" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Rotate Sticker left" onPress={() => runMutation(() => onRotate?.(selectedPlacement!.placementId, 'left'))} testID="bundled-sticker-rotate-left" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Rotate Sticker right" onPress={() => runMutation(() => onRotate?.(selectedPlacement!.placementId, 'right'))} testID="bundled-sticker-rotate-right" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Move Sticker one layer back" onPress={() => runMutation(() => onMoveZOrder?.(selectedPlacement!.placementId, 'backward'))} testID="bundled-sticker-z-backward" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} label="Move Sticker one layer forward" onPress={() => runMutation(() => onMoveZOrder?.(selectedPlacement!.placementId, 'forward'))} testID="bundled-sticker-z-forward" />
+        <DoodleButton disabled={!editable || !selectedPlacement} disabledReason={mutationReason} hint="Removes only this Page-local placement. The bundled source remains available and Undo can restore it." label="Remove from Page" onPress={() => runMutation(() => onRemove?.(selectedPlacement!.placementId))} testID="bundled-sticker-remove" />
+      </View>
     </View>
   );
 }
@@ -417,9 +606,9 @@ function readOnlyDescription(history: LocalDoodleHistoryState) {
   }
 }
 
-function DoodleButton({ disabled, disabledReason, hint, label, onPress, testID }: { disabled: boolean; disabledReason: string; hint?: string; label: string; onPress?: () => void; testID: string }) {
+function DoodleButton({ disabled, disabledReason, hint, label, onPress, selected, testID }: { disabled: boolean; disabledReason: string; hint?: string; label: string; onPress?: () => void; selected?: boolean; testID: string }) {
   return (
-    <Pressable accessibilityHint={disabled ? disabledReason : hint} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.button, disabled ? styles.buttonDisabled : null]} testID={testID}>
+    <Pressable accessibilityHint={disabled ? disabledReason : hint} accessibilityLabel={label} accessibilityRole="button" accessibilityState={{ disabled, selected }} disabled={disabled} onPress={onPress} style={[styles.button, disabled ? styles.buttonDisabled : null, selected ? styles.buttonSelected : null]} testID={testID}>
       <Text style={styles.buttonLabel}>{label}</Text>
     </Pressable>
   );
@@ -441,9 +630,13 @@ const styles = StyleSheet.create({
   pagePlaceholder: { color: color.textSecondary, padding: space.md, ...type.context },
   svgOverlay: { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 },
   toolbar: { gap: space.sm, marginTop: space.md },
+  stickerSection: { borderTopColor: color.textSecondary, borderTopWidth: StyleSheet.hairlineWidth, marginTop: space.lg, paddingTop: space.md },
+  stickerCatalog: { gap: space.sm, marginTop: space.md },
+  stickerPlacementList: { gap: space.sm, marginTop: space.md },
   actionRow: { gap: space.sm, marginTop: space.md },
   button: { alignItems: 'center', backgroundColor: color.textPrimary, borderRadius: radius.action, justifyContent: 'center', minHeight: 48, paddingHorizontal: space.md, paddingVertical: space.sm },
   buttonDisabled: { opacity: 0.45 },
+  buttonSelected: { borderColor: color.onActionPrimary, borderWidth: 2 },
   buttonLabel: { color: color.onActionPrimary, textAlign: 'center', ...type.body },
   failure: { marginTop: space.md },
   failureTitle: { color: color.textPrimary, ...type.action },
