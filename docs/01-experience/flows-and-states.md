@@ -1,14 +1,14 @@
 # User Flows and State Transitions
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Product Owner / UX  
 **Canonical responsibility:** User flow、状態遷移、ユーザー可視Error、Retry、Discard  
 **Related documents:** [Screens](screens.md)、[Media](../03-architecture/media-publication-lifecycle.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-020  
-**Requirement IDs:** FLW-001〜FLW-009、STA-001〜STA-012
+**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023
+**Requirement IDs:** FLW-001〜FLW-010、STA-001〜STA-013
 
 ## 中核Flow
 
@@ -19,7 +19,7 @@ Invite
 → See Today Theme
 → Post Photo
 → See Group progress
-→ Edit one Page
+→ Edit one Page with Photo Placement / direct Doodle / Sticker Placement
 → Final Review
 → All active members approve
 → Read Completed ZINE
@@ -274,6 +274,53 @@ awaiting_approvals → rejected / cancelled / membership_changed
 - 最後の承認で実行する破壊操作は15分以内の再認証を要求し、Group削除はsoft deleteから開始する。
 - pending / approved / rejected / cancelledと、誰の回答待ちかを全Memberが確認できる。
 
+## FLW-010 Doodle / Sticker Editor
+
+DoodleはPage lockを保持するMemberが現在Page上へ直接描き、Page revision内のdrawing layerとして保存する。Stickerは固定同梱setを非破壊Placementとして配置する。自己所有Photoの被写体切り抜きStickerは技術Gate通過時だけ追加する。他作者Stickerの新規再利用は同一Private Group内に限定し、作者の明示許可とREV-004 Gateを満たすまで無効にする。
+
+STA-013 Page decoration：
+
+~~~text
+idle
+→ drawing
+→ saving
+→ saved
+
+drawing → undoing / redoing / clearing → drawing
+drawing / saving
+→ failed → retrying / discarded
+
+bundled_sticker_selected
+→ placement_pending
+→ saving
+→ saved
+
+photo_cutout_selected [TECH GATE]
+→ processing_on_device
+  ├→ preview → sticker_saved → placement_pending
+  └→ unsupported / failed → retrying / discarded
+
+other_author_sticker_selected [REUSE GATE]
+→ same_group_and_reuse_permission_check
+  ├→ allowed → placement_pending
+  └→ denied / unknown / revoked → reuse_blocked
+~~~
+
+Rules：
+
+- Doodle描画、Sticker選択、Placement保存には対象Pageの有効なlock tokenとexpected revisionを必要とする。
+- DoodleはPage上で直接作成し、Page revisionのdrawing layerへ保存する。白紙背景のDoodle source AssetやDoodle Placementは作らない。
+- βのDoodleは固定pen一種類、Undo / Redo、layer全消去だけ。Brush / palette / eraser / stroke単位選択は導入せず、全消去はUndo可能な一操作として扱う。
+- 固定同梱StickerのMove / Scale / Rotate、z-orderはPlacementへ保存し、bundled sourceを変更しない。
+- Photo切り抜きStickerは本人が所有するPhotoだけを入力とし、端末内処理を第一候補とする。品質・処理時間・対象端末・Privacy・Accessibility・Dependency Gateを満たすまでfeature OFFとする。
+- Photo切り抜きがunsupported / failedの場合、本人の明示承認なしに外部Serviceへ送信しない。新規Dependency、外部処理、課金が必要なら人間承認前に停止する。
+- 他作者Stickerは同じPrivate GroupのMemberが作者で、Server上の有効なreuse grantが対象Groupに存在する場合だけ新規Placementを作成できる。
+- 許可確認不能、取消し、network errorを許可として扱わない。
+- Member作成Stickerのsource author idと表示用username CreditをPlacement / revisionから追跡できるようにする。固定同梱StickerはMember Credit対象外とする。
+- completed ZINEではDoodle / Stickerを含む全編集操作を拒否する。
+- Undo / Redo、conflict、切断復旧はFLW-005と同じPage revision境界を使う。
+- Photo切り抜きStickerの保存形式と、reuse grant取消し後の既存Draft / Completed PlacementはM4の各Gate前に確定する。
+
 ## Connection / offline / timeout
 
 STA-009 Network：
@@ -329,3 +376,5 @@ submitted → cancelled
 | 0.1.3 | 2026-07-21 | DEC-011〜013に基づきPublic OFF、30日削除、即時Completionを反映 |
 | 0.1.4 | 2026-07-21 | DEC-014 / 017に基づきEditor復旧と全Member Inviteを確定 |
 | 0.1.5 | 2026-07-21 | DEC-019に基づきGroup設定revisionとMember除外 / Group削除の承認状態を追加 |
+| 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker作成・配置Flowと再利用fail-closed stateを追加 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用Gateを反映 |

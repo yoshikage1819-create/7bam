@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-020  
+**Decision references:** DEC-001〜DEC-023
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -109,6 +109,10 @@ Scope：
 
 - Page-level lock。
 - non-destructive Placement。
+- Page上へ直接描く固定pen Doodle、Undo / Redo、layer全消去。
+- 固定同梱Stickerの非破壊Placement。
+- 自己所有Photoの被写体切り抜きSticker。TECH GATE通過時だけβへ追加。
+- 他作者Stickerの同一Private Group内reuse grant。REV-004とnegative test通過前はOFF。
 - revision / conflict。
 - Proposal作成時のeligible member snapshot全員によるApproval。
 - Proposal前のPrimary Theme必須選択と、最後の承認による即時Completion。
@@ -117,10 +121,24 @@ Scope：
 
 Done when：
 
-- TST-014〜021、TST-035、TST-043、TST-047〜051。
+- M4 baselineはTST-014〜021、TST-035、TST-043、TST-047〜051、TST-070〜074、TST-080。
+- Photo切り抜きStickerを有効化する場合はTST-075、TST-078〜080を追加で通過する。Gate不合格なら理由を記録し、固定同梱Stickerのままdeferする。
+- 他作者Sticker再利用を有効化する場合はREV-004とTST-076〜077、TST-079〜080を追加で通過する。それまではfeature OFFを検証する。
 - Timeout / disconnect / recovery / undoの仕様承認。
 - Review revision変更時のApproval invalidation。
 - Visual acceptance。
+
+### M-004 Doodle / Sticker work packages
+
+1. `M4-DS-01`：Page直接DoodleのUI / state mock。固定pen、Undo / Redo、Undo可能なlayer全消去だけを表示し、brush / palette / eraserを追加しない。
+2. `M4-DS-02`：Doodle layerをPage lock、expected revision、直近20操作、保存・conflict・復旧へ接続する。白紙Doodle Asset / Placementを作らない。
+3. `M4-DS-03`：人間がvisualとREV-007の権利・licenseを承認した固定同梱Sticker setで、tray、Move / Scale / Rotate、z-order、gesture代替、Page revision保存を実装する。購入・license費用が発生する場合は人間承認前に停止する。
+4. `M4-DS-04`：自己所有Photoの被写体切り抜きを端末内で行えるか技術検証する。対象iPhone、処理時間、edge品質、memory、offline、temporary cleanup、Expo互換性、Accessibilityを測定し、人間がcutout品質を判定する。新規Dependency・外部Service・課金は承認前に導入しない。
+5. `M4-DS-05`：`M4-DS-04`合格時だけ、Photo選択、processing / preview / unsupported / failed、Private Sticker保存、参照保持を実装する。不合格時は理由を記録してdeferし、固定同梱Stickerを維持する。
+6. `M4-DS-06`：他作者Stickerの同一Private Group reuse grant、username Credit、Group不一致を含むnegative test、取消し後の既存Placement方針を実装する。REV-004通過前はfeature OFF。
+7. `M4-DS-07`：小画面、Dynamic Type、VoiceOver、touch / stylus、gesture代替、Doodle全消去、Photo処理状態、復旧を実機acceptanceする。
+
+`M4-DS-01`〜`03`はM4 baselineとして進められる。`M4-DS-04`はDependencyを追加しないfeasibility task、`M4-DS-05`は技術・Privacy・人間visual Gate通過後だけ開始する。`M4-DS-06`はREV-004を越えるまで有効化せず、`M4-DS-07`の視覚判断は人間が行う。
 
 ## M-005 最大5秒Video
 
@@ -259,7 +277,7 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 
 - M1：Today、Navigation、Reader。
 - M3：Capture、Today投稿後、Group progress。
-- M4：Editor lock、Final Review、Reader。
+- M4：Editor lock、Doodle / Sticker、Final Review、Reader。
 - M6：Feed、Profile。
 - M7：Platform Admin。
 
@@ -269,7 +287,7 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 
 - M2：Auth / Invite / RLS。
 - M3：Privacy / retention / Photo rights。
-- M4：Completion / public consent。
+- M4：Completion、Sticker再利用・Credit、Bundled Sticker license、public consent。
 - M5：Video privacy / processor。
 - M7：Platform Admin / Researcher。
 - M8：Security / legal / recovery。
@@ -313,3 +331,5 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.3 | 2026-07-21 | DEC-011〜013をM3 / M4 / M6のGateへ反映 |
 | 0.1.4 | 2026-07-21 | DEC-014〜017のEditor lock、Video profile、Auth、Group内同権限をM2 / M4 / M5へ反映 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020のRecovery Gate、Group governance、Platform RoleをM2 / M7 / M8へ反映 |
+| 0.1.6 | 2026-07-22 | DEC-022のDoodle / StickerをM4 Scope、Work package、Acceptance Gateへ追加 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きfeasibility、同一Group再利用へM4を再分割 |

@@ -1,14 +1,14 @@
 # Open Items, Risks, and Expert Review
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 未確定事項、矛盾、Risk、外部専門家Review地点  
 **Related documents:** [Decisions](decisions-and-changes.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001〜SRC-005  
-**Decision references:** DEC-001〜DEC-020  
-**Requirement IDs:** RSK-001〜RSK-016、REV-001〜REV-006
+**Decision references:** DEC-001〜DEC-023
+**Requirement IDs:** RSK-001〜RSK-017、REV-001〜REV-007
 
 ## Severity定義
 
@@ -38,6 +38,7 @@ PHASE 5の最終3PASS監査時点で、未解決High issueは0件。外部設定
 | RSK-007 | Permission | RESOLVED FOR BETA | DEC-017 / 019 / 020：Group同権限、設定変更対象、破壊操作の承認、Platform Admin / Researcherを確定 | RLS negative test、Role test、Audit testをM2 / M7で実施 |
 | RSK-008 | Time | RESOLVED | DEC-009：Group作成時のIANA timezoneをβ中固定し、Serverがgroup_local_dateを算出・保存 | DST・日付境界・Client時計差をTST-009 / TST-042で検証 |
 | RSK-015 | Completion | RESOLVED FOR BETA | DEC-010 / 013：eligible member snapshot、Primary Theme必須、24時間待機なし、最後の承認で即時Completed | β結果を見て恒久ruleを再評価 |
+| RSK-017 | Editor expression | RESOLVED AS PLAN / TECH + REUSE GATE | DEC-022 / 023：Page直接Doodleと固定同梱StickerをM4へ追加。Photo切り抜きは技術Gate、他作者Sticker再利用は同一Private Group・明示許可・Credit・REV-004前はOFF | M4で端末処理feasibility、権限negative test、保持、実機gesture / accessibilityを検証 |
 
 ## Medium
 
@@ -48,8 +49,10 @@ PHASE 5の最終3PASS監査時点で、未解決High issueは0件。外部設定
 | RSK-011 | Navigation | TBD | 横Swipeと縦Scroll、OS back gesture |
 | RSK-012 | Solo | TBD | Free、公開、Primary Theme、Asset共有 |
 | RSK-013 | Reader | TBD | END、progress、Reaction / Comment、Inspire入口 |
-| RSK-014 | Scope | TBD | Friend、Reaction / Comment、Inspire、Stickerのβ採否 |
+| RSK-014 | Scope | TBD | Friend、Reaction / Comment、Inspire、他作者StickerのGroup外再利用範囲 |
 | RSK-016 | Group lifecycle | TBD | Member除外後の既存Post / Credit / 未参照Asset、Group action proposal期限、Group soft-delete復旧期間。確定までは除外・削除操作を有効化しない |
+
+Doodleのβ操作は固定pen、Undo / Redo、layer全消去で確定し、brush / palette / eraser / stroke単位選択、白紙Doodle asset、Doodle再利用は対象外。残るTBDはPhoto切り抜きStickerの端末実装可否・対象端末・品質・処理時間・保存形式と、他作者Sticker許可取消し後のDraft / Completed Placement。Photo切り抜きは技術Gate、他作者再利用はREV-004 Gateを越えるまで有効化しない。
 
 ## Missing evidence
 
@@ -67,7 +70,8 @@ PHASE 5の最終3PASS監査時点で、未解決High issueは0件。外部設定
 | REV-001 | Privacy Policy、利用目的、委託先、越境移転 | 外部β開始 |
 | REV-002 | 利用規約、公開同意、Takedown、Account削除 | Public ZINE有効化 |
 | REV-003 | 写真・動画の肖像権、著作権、第三者、未成年 | 投稿機能の外部β |
-| REV-004 | Sticker / Doodle再利用とCredit | 再利用機能有効化 |
+| REV-004 | 他作者Stickerの同一Private Group内再利用、Credit、許可取消し | 再利用機能有効化 |
+| REV-007 | 固定同梱Sticker artworkの権利・license・配布条件 | Bundled Stickerを外部βへ配布 |
 | REV-005 | RLS、Invite、Admin、Public snapshotのSecurity review | β配布前 |
 | REV-006 | Backup / Restore / Migration / Rollback実地Review | Production data投入前 |
 
@@ -97,3 +101,5 @@ PHASE 5の最終3PASS監査時点で、未解決High issueは0件。外部設定
 | 0.1.3 | 2026-07-21 | DEC-011〜013を反映し、RSK-001 / 002 / 015をHighから解消 |
 | 0.1.4 | 2026-07-21 | DEC-014〜017を反映し、RSK-003 / 004 / 005をHighから解消、RSK-007を縮小 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020を反映し、RSK-006 / 007を解消。Critical 0 / High 0へ更新 |
+| 0.1.6 | 2026-07-22 | DEC-022を反映し、Doodle / StickerをM4へ復帰。再利用権利と取消しをREV-004 Gateとして明示 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |

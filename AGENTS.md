@@ -1,13 +1,13 @@
 # 7bam Codex Working Agreement
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.3
-**Last updated:** 2026-07-21  
+**Version:** 0.1.5
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Codexの作業範囲、安全境界、検証・報告規則  
 **Related documents:** [文書索引](docs/INDEX.md)、[実装計画](docs/06-delivery/milestones-and-work-packages.md)  
 **Source references:** SRC-001、OpenAI Codex公式ガイダンス  
-**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-021
+**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-023
 **Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-013
 
 ## Codex requirements
@@ -79,6 +79,9 @@ PRINCIPLE CHANGE REVIEW REQUIRED
 - Group Adminを作らず、active Member全員がInvite可能。Group内role列を追加しない。
 - Member除外 / Group削除はRSK-016解決までfeature OFFにし、既存Post / Assetの扱いを推測しない。
 - 外部Service、Database、Secret、Production、deploy、TestFlightはこの実装開始判定に含まれない。
+- EditorのDoodleはPage上へ直接描画し、固定pen、Undo / Redo、Doodle layer全消去だけをβ範囲とする。Brush / palette、白紙Doodle asset、Doodleの再配置はβへ導入しない。
+- Stickerは固定同梱setの非破壊Placementをβ基準とする。自己所有Photoの被写体切り抜きStickerはM4技術Gateを通過した場合だけ追加し、新規Dependency、外部処理、課金が必要なら人間承認前に停止する。
+- 他作者Stickerの再利用は同一Private Group内に限定し、作者の明示許可、username Credit、REV-004通過前はfeature OFFとする。Page Doodleはβでは再利用素材にしない。
 
 ## 自動実行可能
 
@@ -190,3 +193,5 @@ Approval needed:
 | 0.1.1 | 2026-07-21 | PHASE 5でCodex運用要件IDを明文化 |
 | 0.1.2 | 2026-07-21 | PHASE 6の条件付き実装範囲、Public / Video / Group lifecycle Gateを追加 |
 | 0.1.3 | 2026-07-21 | DEC-021に基づき旧Mewri / 旧7bamとglobal skillの隔離境界を追加 |
+| 0.1.4 | 2026-07-22 | DEC-022に基づきEditorのDoodle / Sticker計画と再利用Gateを追加 |
+| 0.1.5 | 2026-07-22 | DEC-023に基づきPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用境界を確定 |

@@ -1,14 +1,14 @@
 # Product Principles, Beta Scope, and Terms
 
 **Status:** DRAFT  
-**Version:** 0.1.5
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Product原則、β目的・範囲、用語・命名  
 **Related documents:** [Flows](../01-experience/flows-and-states.md)、[Screens](../01-experience/screens.md)、[Decisions](decisions-and-changes.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-021
-**Requirement IDs:** PRN-001〜PRN-005、SCP-001〜SCP-010
+**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023
+**Requirement IDs:** PRN-001〜PRN-005、SCP-001〜SCP-011
 
 ## Product原則
 
@@ -42,6 +42,7 @@
 - Completed ZINEを再読したくなる。
 - 写真と最大5秒Videoが共存できる。
 - 変化するビジュアルと安定した操作を両立できる。
+- DoodleとStickerが、写真だけでは作れない共同ZINEの表現を広げる。
 
 ## β Scope
 
@@ -52,10 +53,11 @@
 | SCP-008 | Media | BETA TEST | 最大5秒Video。M5通過後に限定有効化 |
 | SCP-009 | Discovery / Ops | PROVISIONAL | 最小Feed、最小Profile、最小Platform Admin、Analytics、Audit |
 | SCP-010 | Public | BETA TEST / INITIAL OFF | 初期クローズドβではPublic Snapshotを無効化。途中導入は別DecisionとReview Gate通過後だけ |
+| SCP-011 | Editor expression | CONFIRMED / TECH + REUSE GATE | DoodleはPageへ直接描画し、βは固定pen、Undo / Redo、layer全消去に限定する。Stickerは固定同梱setを配置する。自己所有Photo切り抜きStickerは技術Gate通過時だけ追加。他作者Sticker再利用は同一Private Group内、明示許可、username Credit、REV-004通過前はOFF |
 
 Should / Scope再確認：
 
-- Friend、ZINE全体へのReaction / Comment、Inspire、Sticker再利用。
+- Friend、ZINE全体へのReaction / Comment、Inspire、他作者StickerのGroup外再利用。
 - Public Profile、Swipe Navigation、Full Editor。
 
 FUTURE：
@@ -89,6 +91,9 @@ Not in Beta：
 | Post | Today / Group / Soloへ現れるMedia投稿 | CONFIRMED |
 | Asset | Photo、処理済みVideo、Thumbnailの保存実体 | CONFIRMED |
 | Placement | ZINE Page上でのCrop、Rotate、Position。元Assetは変更しない | CONFIRMED |
+| Doodle | 有効なPage lock中に対象Pageへ直接描くPage-local drawing layer。白紙素材や再配置可能Assetではない | CONFIRMED for beta |
+| Bundled Sticker | 7bamが固定同梱する再配置可能なEditor素材。Member作者・再利用grantは持たない | CONFIRMED for beta |
+| Photo cutout Sticker | 本人が所有するPhotoの被写体を切り抜いたPrivate Sticker Asset。端末処理を第一候補とし、M4技術Gate通過時だけβへ追加 | TECH GATE |
 | ZINE | Post Assetを配置して作る共同作品 | CONFIRMED |
 | Completed ZINE | Primary Themeを選び、Proposal対象Member全員が承認した直後に編集LockされたZINE | CONFIRMED for beta |
 | Public Snapshot | Private制作データから分離して作る公開専用表現 | PROVISIONAL |
@@ -116,6 +121,7 @@ Not in Beta：
 - SoloのPublic、Theme / Free、Group移行、Asset共有。
 - β途中でPublic ZINEを導入する場合の同意、取消し、削除、Takedown。導入判断までは実装しない。
 - Friend / Reaction / Comment / Inspireの最終β Scope。
+- Photo切り抜きStickerの端末実装可否・対象端末・品質・処理時間・保存形式、他作者Sticker許可取消し後の既存Placement。
 
 ## Risks
 
@@ -132,3 +138,5 @@ Not in Beta：
 | 0.1.3 | 2026-07-21 | DEC-017に基づきGroup Admin不採用、全Member招待、設定modeを定義 |
 | 0.1.4 | 2026-07-21 | DEC-019〜020に基づきGroup設定対象とPlatform Role用語を確定 |
 | 0.1.5 | 2026-07-21 | DEC-021に基づきMewriを別の旧Projectとして現行7bamから除外 |
+| 0.1.6 | 2026-07-22 | DEC-022に基づきDoodle作成、Sticker配置、他作者再利用Gateをβ計画へ追加 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |

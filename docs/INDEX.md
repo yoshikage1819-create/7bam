@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.6
-**Last updated:** 2026-07-21  
+**Version:** 0.1.8
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-021
+**Decision references:** DEC-007〜DEC-023
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -73,6 +73,8 @@
 - CONFIRMED：MEMBER_EDITABLEでは全Memberが非破壊設定を変更し、除外・Group削除は合意を必要とする。
 - CONFIRMED：毎日DB Backup + 暗号化Storage日次copy、Asset copy 30日保持、月1回restore。
 - CONFIRMED：7bam全体の運営RoleはPlatform Admin / Researcherの2種類。
+- CONFIRMED：DoodleはPageへ直接描画し、βは固定pen、Undo / Redo、layer全消去に限定する。Stickerは固定同梱setを非破壊配置する。他作者Stickerの再利用は同一Private Group内に限定し、明示許可・Credit・REV-004通過前はOFF。
+- TECH GATE：自己所有Photoの被写体切り抜きStickerは、端末処理の品質・速度・Privacy・Accessibility・DependencyをM4で検証し、Gate通過時だけβへ追加する。
 - BETA TEST：Completed Group ZINEは、βでは全active memberの明示承認が必要。
 - BETA TEST：Videoは写真βを先行し、M5安全検証通過後に限定有効化。
 
@@ -108,3 +110,5 @@
 | 0.1.4 | 2026-07-21 | DEC-014〜017とHigh再集計を反映 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020、Critical 0 / High 0、PHASE 6判定を反映 |
 | 0.1.6 | 2026-07-21 | DEC-021に基づき現行7bamと旧Mewri / 旧7bamの文書ルートを分離 |
+| 0.1.7 | 2026-07-22 | DEC-022に基づきEditorのDoodle / Sticker実装計画と再利用Gateを追加 |
+| 0.1.8 | 2026-07-22 | DEC-023に基づきDoodle / Stickerのβ操作、Photo切り抜きGate、再利用scopeを確定 |

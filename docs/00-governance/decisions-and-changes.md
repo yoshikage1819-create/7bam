@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.6
-**Last updated:** 2026-07-21  
+**Version:** 0.1.8
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-021
+**Decision references:** DEC-001〜DEC-023
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -35,6 +35,8 @@
 | DEC-019 | 2026-07-21 | CONFIRMED | `MEMBER_EDITABLE`では全active Memberが名前・色・iconを直接変更でき、revision、Audit、全員通知を残す。timezoneとsettings modeは固定。本人退出は直接、他Member除外は対象外全員、Group削除は全員の承認を必要とする | Member間の同権限を維持しつつ、日常設定と破壊的操作の重さを分ける |
 | DEC-020 | 2026-07-21 | CONFIRMED | 7bam全体の運営Roleは`PLATFORM_ADMIN`と`RESEARCHER`の2種類。OperationsはPlatform Adminへ統合し、Researcherには仮名化Analytics / Observationだけを許可する。Private Mediaへの運営AccessはIncident時の理由・期限・Audit付きに限定する | 小規模βで管理可能なRole数のまま、調査と強い運営操作を分離する |
 | DEC-021 | 2026-07-21 | CONFIRMED | 現行`C:\7bam`と旧Mewri / 旧7bamを別Projectとして隔離する。Global skill `mewri-ship-beta`、`docs/mewri_*`系旧文書、旧handoff、旧code・Package構成・Schema・Promptを現行実装へ使用・統合しない。旧資料の参照は現在のユーザーがlegacy監査・比較・移行を明示依頼した場合に限定する | 同じGroup / ZINE用語によるskill誤適用と、旧仕様・旧実装の意図しない流入を防ぐ |
+| DEC-022 | 2026-07-22 | CONFIRMED / REFINED BY DEC-023 | EditorのDoodle / Sticker表現機能をM4へ組み込み、Member作成素材の他作者再利用は権利・Credit・権限・取消し・保持TestのGate前はOFFとする。Doodleの保存形態、Sticker種類、再利用scopeはDEC-023で具体化する | Productの共同編集体験に必要な表現手段が、Profile候補と再利用TBDだけに断片化し実装計画から漏れていたため |
+| DEC-023 | 2026-07-22 | CONFIRMED / TECH GATE | Doodleは有効なPage lock中にPage上へ直接描き、Page revision内のdrawing layerとして保存する。βは固定pen、Undo / Redo、layer全消去だけとし、brush / palette / eraser / stroke単位選択、白紙Doodle asset、Doodle再配置を導入しない。Stickerは固定同梱setを基準とする。自己所有Photoの被写体切り抜きStickerは端末処理を第一候補にM4で技術検証し、品質・速度・Privacy・Accessibility・Dependency Gate通過時だけ追加する。他作者Sticker再利用は同一Private Group内だけ、作者の明示許可・username Credit・改変禁止・REV-004通過を必須とする | Doodleを最初からPage装飾として扱い、βのtool複雑性を抑えるため。Photo由来Stickerの価値は残しつつ、未検証のnative処理や外部Serviceを前提化しないため |
 
 ## Decision対象
 
@@ -122,3 +124,5 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.4 | 2026-07-21 | DEC-014〜017としてEditor、Video、Auth、Group member同権限を記録 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020としてRecovery、Group設定・破壊操作、Platform Roleを確定 |
 | 0.1.6 | 2026-07-21 | DEC-021として現行7bamと旧Mewri / 旧7bamの隔離を確定 |
+| 0.1.7 | 2026-07-22 | DEC-022としてEditorのDoodle / Sticker機能と他作者再利用Gateを確定 |
+| 0.1.8 | 2026-07-22 | DEC-023としてPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を確定 |

@@ -1,14 +1,14 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.4  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.6
+**Last updated:** 2026-07-22
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-020  
-**Requirement IDs:** DAT-001〜DAT-031
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023
+**Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
 
@@ -20,6 +20,9 @@
 - PlacementはAssetを非破壊参照する。
 - Enum値は任意文字列にせずmigrationで管理する。
 - すべてのCritical mutationはrevisionまたはtransactionを持つ。
+- DoodleはPage revision内のPage-local drawing layerとし、AssetやPlacementへ変換しない。
+- Sticker sourceとPage Placementを分離し、固定同梱Stickerと技術Gate通過後のPhoto切り抜きStickerを識別する。
+- 他作者Stickerの同一Private Group内再利用許可はClient flagではなくServerで検証可能なrecordとして扱う。
 
 ## Logical model
 
@@ -56,6 +59,9 @@
 | DAT-029 | GroupSettingRevision | Group設定変更履歴 | Group、actor、revision |
 | DAT-030 | GroupActionProposal | Member除外 / Group削除の承認対象snapshot | Group、proposer、target Member候補 |
 | DAT-031 | GroupActionApproval | Group action対象Memberごとの承認 | GroupActionProposal、Membership |
+| DAT-032 | PageDoodleLayer | 固定penでPage上へ直接描くPage-local stroke layer | Page、PageRevision、editor Membership |
+| DAT-033 | EditorSticker | 固定同梱または自己所有Photo切り抜きの再配置可能Sticker | bundled catalogまたはprivate Asset、creator、Placement |
+| DAT-034 | StickerReuseGrant | 他作者Stickerを同一Private Group内で新規再利用する明示許可 | EditorSticker、grantor、Group、status |
 
 ## Core relations
 
@@ -65,6 +71,9 @@ Group ─ Zine ─ Page ─ Placement ─ Asset
 Page ─ PageLock
 Zine ─ CompletionProposal ─ CompletionApproval
 Completed Zine revision ─ PublicSnapshot
+Page ─ PageRevision ─ PageDoodleLayer
+Page ─ Placement ─ EditorSticker ─ optional Asset
+User ─ EditorSticker ─ StickerReuseGrant ─ Group
 Asset ─ AssetReference ─ Zine / PublicSnapshot
 ~~~
 
@@ -99,7 +108,7 @@ Asset ─ AssetReference ─ Zine / PublicSnapshot
 | processing_jobs | id、asset_id、kind、status、attempt_count、started_at、finished_at | active job uniqueness |
 
 Post type enum候補：THEME、OTHER、FREE。  
-Media type enum：PHOTO、VIDEO。  
+Media type enum：PHOTO、VIDEO、STICKER。Bundled StickerはApp catalogで管理し、Photo切り抜きStickerだけをprivate STICKER Asset候補とする。
 Asset status候補：PENDING、QUARANTINED、VALIDATING、READY、RETAINED、DELETION_QUEUED、DELETED、FAILED。
 
 ### ZINE / Editor
@@ -108,15 +117,20 @@ Asset status候補：PENDING、QUARANTINED、VALIDATING、READY、RETAINED、DEL
 |---|---|---|
 | zines | id、group_id nullable、solo_id nullable、status、revision、completed_revision、primary_theme_id | exactly one owner workspace |
 | pages | id、zine_id、position、revision、status | zine_id + position unique |
-| placements | id、page_id、asset_id、transform、crop、z_order、revision | immutable source asset |
+| placements | id、page_id、asset_id nullable、editor_sticker_id nullable、transform、crop、z_order、revision、source_author_id nullable | exactly one source。DoodleをPlacementへ保存しない |
 | page_locks | page_id、holder_membership_id、lease_token_hash、expires_at、heartbeat_at | one active lock per page |
-| page_revisions | id、page_id、revision、editor_membership_id、snapshot、created_at | page_id + revision unique、直近20件かつ最大30日 |
+| page_revisions | id、page_id、revision、editor_membership_id、snapshot、created_at | page_id + revision unique、snapshotはPlacementとvalidated Doodle layerを含む。直近20件かつ最大30日 |
+| page_doodle_layers | page_revision_id、fixed_pen_version、coordinate_space、strokes、cleared | page_revision_id unique、validated / bounded stroke schema、白紙background Assetなし |
 | completion_proposals | id、zine_id、target_revision、primary_theme_id、status、proposed_by、cancel_reason、created_at | one active proposal per zine、primary_theme_id required |
 | completion_eligible_members | proposal_id、membership_id、user_id、eligible_at | proposal + membership unique、作成後immutable |
 | completion_approvals | proposal_id、membership_id、decision、decided_at | eligible proposal memberだけ、proposal + membership unique |
 | asset_references | id、asset_id、ref_type、ref_id、state | reference uniqueness |
+| editor_stickers | id、creator_id nullable、kind、catalog_key nullable、source_asset_id nullable、status、reuse_policy、deleted_at | kind = BUNDLED / PHOTO_CUTOUT。exactly one source。Bundledはimmutable、Photo cutout creatorはsource Photo ownerと一致 |
+| sticker_reuse_grants | id、editor_sticker_id、granted_by、group_id、status、granted_at、revoked_at | creatorだけが同一Private Groupへgrant、active sticker + group uniqueness |
 
 Placementのtransform / crop schemaはDesign prototype後に確定する。Arbitrary codeやunvalidated JSONを保存しない。
+Doodle stroke encodingは固定penだけを表し、実行可能codeや任意brush dataを受け付けない。Photo切り抜きStickerのraster形式、size上限、reuse grant取消し後の既存PlacementはM4 schema reviewで確定する。Grant不明時に新規再利用を許可しない。
+
 
 ### Publication / Operations
 
@@ -167,6 +181,7 @@ Placementのtransform / crop schemaはDesign prototype後に確定する。Arbit
 
 - posts.deleted_atで通常表示から除外。
 - asset_referencesが存在するAssetはRETAINED。
+- Page DoodleはPage revision / Completed ZINEの一部として保持する。Photo切り抜きSticker AssetはPlacement / ZINEから参照中は物理削除しない。
 - 未参照Assetだけ30日復旧期間後にdeletion queueへ。
 - Account停止時はsessionを即時失効し、Profileを30日以内に削除または匿名化する。
 - 参照中AssetはAccount / Post削除だけでcascade deleteしない。最後の参照終了後に30日期間を開始する。
@@ -190,6 +205,7 @@ Placementのtransform / crop schemaはDesign prototype後に確定する。Arbit
 
 - field名、enum、username rule、provider backup / legal retention。
 - Group / Soloの統合方式。
+- Doodle stroke encoding、Photo切り抜きSticker形式・端末対応、reuse grant取消し後のDraft / Completed Placement。
 - Placement schema、public snapshot render schema。
 
 ## Risks
@@ -206,3 +222,5 @@ Placementのtransform / crop schemaはDesign prototype後に確定する。Arbit
 | 0.1.2 | 2026-07-21 | DEC-011〜013に基づきPublic OFF、30日Retention、即時Completionを定義 |
 | 0.1.3 | 2026-07-21 | DEC-014 / 017に基づきPage revision履歴とGroup settings modeを定義 |
 | 0.1.4 | 2026-07-21 | DEC-019〜020に基づきGroup設定履歴・破壊操作承認・Platform Roleを追加 |
+| 0.1.5 | 2026-07-22 | DEC-022に基づきEditorGraphic、再利用許可、非破壊Placementと保持境界を追加 |
+| 0.1.6 | 2026-07-22 | DEC-023に基づきPageDoodleLayerとSticker Assetを分離し、Photo切り抜き・同一Group grant候補を追加 |

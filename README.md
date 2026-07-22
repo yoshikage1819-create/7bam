@@ -1,13 +1,13 @@
 # 7bam Closed Beta Documentation
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 非エンジニア向け入口と現在地  
 **Related documents:** [文書索引](docs/INDEX.md)、[Codex作業規則](AGENTS.md)  
 **Source references:** SRC-001、SRC-003  
-**Decision references:** DEC-001〜DEC-020  
+**Decision references:** DEC-001〜DEC-023
 **Requirement IDs:** —（入口文書。PRN / SCPの正本は`product-scope-terms.md`）  
 
 ## 7bamとは
@@ -35,10 +35,12 @@
 - CONFIRMED：iOSアプリ、TestFlight配布、招待制Private Group。
 - CONFIRMED：Today Theme、Photo Post、Theme / Other。
 - PROVISIONAL：Solo Workspaceの最小体験。
-- PROVISIONAL：Page単位lockの順番制Editor、Final Review、Completed ZINE、Reader。
+- PROVISIONAL：Page単位lockの順番制Editor、Page直接Doodle、固定同梱Sticker配置、Final Review、Completed ZINE、Reader。
 - PROVISIONAL：最小Feed、Profile、Platform Admin、分析、監査。
 - BETA TEST：最大5秒Video。M5の安全検証通過後に限定有効化。
 - BETA TEST / INITIAL OFF：Public ZINE snapshot。β進行中の別DecisionとReview Gate通過後だけ導入可能。
+
+EditorのDoodleは白紙素材を後から重ねず、対象Page上へ直接描く。βは固定pen、Undo / Redo、Doodle layer全消去に絞り、brush / palette / eraser / stroke単位選択は導入しない。Stickerは固定同梱setを非破壊Placementとして使う。自己所有Photoの被写体を切り抜く自作StickerはM4で端末処理の実現性を検証し、品質・速度・Privacy・Accessibility・Dependency Gateを満たした場合だけ追加する。他作者Stickerの再利用は同一Private Group内に限定し、作者の明示許可、username Credit、REV-004、Server permission / negative testを満たすまで無効にする。
 
 ## βでは作らないもの
 
@@ -237,3 +239,5 @@ PRINCIPLE CHANGE REVIEW REQUIRED
 | 0.1.3 | 2026-07-21 | 初期Public OFF、30日Retention、Completion確定条件とHigh件数を反映 |
 | 0.1.4 | 2026-07-21 | Editor、Video、Resend Auth、Group同権限とHigh件数を反映 |
 | 0.1.5 | 2026-07-21 | Recovery、Group操作、Platform Roleを確定し、Critical 0 / High 0とPHASE 6判定を反映 |
+| 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker Editor計画と他作者再利用Gateを追加 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用境界を反映 |

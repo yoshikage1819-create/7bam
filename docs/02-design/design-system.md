@@ -1,14 +1,14 @@
 # Design System
 
 **Status:** DRAFT  
-**Version:** 0.1.0  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.2
+**Last updated:** 2026-07-22
 **Owner:** Product Owner / Visual Design  
 **Canonical responsibility:** Design原則、semantic token、component、motion、視覚一貫性  
 **Related documents:** [Screens](../01-experience/screens.md)、[Accessibility](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001〜SRC-003  
-**Decision references:** DEC-007  
-**Requirement IDs:** DSN-001〜DSN-008、CMP-001〜CMP-010
+**Decision references:** DEC-007、DEC-022〜DEC-023
+**Requirement IDs:** DSN-001〜DSN-008、CMP-001〜CMP-013
 
 ## Design命題
 
@@ -121,6 +121,9 @@ Group Color：
 | CMP-008 | Feed block | Hero、Pair、Shelf、Interlude、Friend Feature |
 | CMP-009 | Bottom Sheet | closed、open、keyboard、error |
 | CMP-010 | Destructive confirmation | warning、confirmation、pending、failed |
+| CMP-011 | Direct Doodle tool | idle、drawing、saving、failed、read-only。固定pen、Undo / Redo、layer全消去 |
+| CMP-012 | Sticker tray and Placement | bundled、own-photo-cutout、reuse-allowed、permission-checking、blocked、selected、placed |
+| CMP-013 | Photo cutout Sticker maker | source-selecting、processing、preview、unsupported、failed、saved。TECH GATE通過前は非表示 |
 
 全操作componentは、表示名、screen reader label、disabled理由、loading状態を持つ。
 
@@ -131,6 +134,9 @@ Group Color：
 - Swipe、pinch、dragだけで完結させず、必要なtap代替を用意する。
 - 横Swipeと縦Scrollの開始方向を判定し、FeedとNavigationを競合させない。
 - ReaderのPage tapよりVideo controlを優先する。
+- Doodle toolは固定pen、描画中、Undo / Redo、layer全消去、保存状態を色以外でも示す。Brush / palette / eraser / stroke単位選択をβ UIへ追加しない。
+- StickerのMove / Scale / Rotateには数値・button等のtap代替を用意し、gestureだけに依存しない。
+- Freehand drawing自体の支援方法はM4でAccessibility reviewerと実機検証し、Undo / Redo・全消去・保存はscreen readerから操作可能にする。
 
 ## Motion
 
@@ -147,6 +153,14 @@ Group Color：
 - Videoはloopさせず、終了後Thumbnailへ戻す。
 - Gridでは自動再生最大1本、初期mute。
 - Data Saverではpreload / autoplayを停止する。
+
+## Doodle / Sticker
+
+- DoodleとStickerはPhoto / Videoを置き換える装飾ではなく、Page上で素材同士をつなぐ表現として扱う。
+- DoodleはPageへ直接描く固定pen layerとし、白紙backgroundや独立Placementに見せない。
+- Sticker sourceとPlacementを分け、Move / Scale / Rotateでsourceを変更しない。
+- 他作者Stickerは作者名と同一Private Group内の再利用可否をtrayと選択状態で理解できるようにする。
+- 固定同梱Sticker setとPhoto切り抜きedge品質は、人間のvisual acceptanceと権利確認を通過したものだけ採用する。
 
 ## Today仮サンプルの扱い
 
@@ -179,6 +193,7 @@ Group Color：
 - Today paletteとNoise asset。
 - Icon library。
 
+- Photo切り抜きedgeの許容品質・対応端末、fixed pen Doodleのfreehand drawing Accessibility支援。
 ## Risks
 
 - Style参照の表層だけを模倣すること。
@@ -189,3 +204,5 @@ Group Color：
 | Version | Date | Change |
 |---|---|---|
 | 0.1.0 | 2026-07-21 | Design原則とsemantic token初稿 |
+| 0.1.1 | 2026-07-22 | DEC-022のDoodle tool、Sticker tray、非破壊PlacementとAccessibility Gateを追加 |
+| 0.1.2 | 2026-07-22 | DEC-023の固定pen直接描画、固定Sticker、Photo切り抜き技術Gateを反映 |

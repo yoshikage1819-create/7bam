@@ -1,14 +1,14 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-020  
-**Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-027、PRV-001〜PRV-012、SEC-001〜SEC-016
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023
+**Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-030、PRV-001〜PRV-014、SEC-001〜SEC-018
 
 ## Security objectives
 
@@ -82,6 +82,9 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | PER-025 | Platform emergency operation | Platform Admin、15分以内再認証、reason / incident ID、Audit。Production restore / deleteは別途人間承認 |
 | PER-026 | Research data read | Researcherはallowlist済み仮名化Event / Noteだけ。Email、Private Media、Secret、raw Auth recordを拒否 |
 | PER-027 | Private Media incident access | Platform Adminに理由、対象、期限を付与した一時Accessだけ。期限切れで自動失効し、readをAuditする |
+| PER-028 | Page Doodle write | 有効なPage lockを持つparticipant本人だけが、固定pen schemaのPage-local Doodle layerをexpected revision付きで作成・変更できる。Doodle Asset / Placement作成は拒否 |
+| PER-029 | Sticker place / reuse | 固定同梱Sticker、自作Photo切り抜きSticker、または同一Private Groupを対象とする作者の有効なreuse grantがあるStickerだけを新規配置できる。他作者のsource内容、author、Creditは変更不可 |
+| PER-030 | Photo cutout Sticker create | TECH GATE有効時もsource Photo owner本人だけ。端末処理を基準とし、他作者Photo、許可されていない外部送信、Gate未通過端末を拒否 |
 
 ## Public / Private boundary
 
@@ -114,6 +117,8 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | SEC-014 | Feature flagによる権限代替 | High | RLS / Server permissionを常時適用 |
 | SEC-015 | 一人によるMember除外・Group削除 | Critical / High | member snapshot承認、soft delete、revision、audit |
 | SEC-016 | BackupからのPrivate Media漏洩 | Critical | encryption、独立Access、secret分離、restore audit、30日retention |
+| SEC-017 | 他作者Stickerの無断再利用・改変・Group外利用 | High | same-group Server reuse grant、source author固定、Placementとsource分離、negative test、REV-004 Gate |
+| SEC-018 | Photo切り抜き時の他作者Photo利用・外部送信・一時File残存 | High | self-owned source検証、端末処理優先、外部fallback禁止、temporary cleanup、Dependency / Privacy Gate |
 
 OWASP object-level authorizationをGroup、Post、ZINE、Page、Asset、Admin操作の全API / functionで検証する。
 
@@ -128,6 +133,8 @@ OWASP object-level authorizationをGroup、Post、ZINE、Page、Asset、Admin操
 | Original long Video | 端末処理だけ | Serverへ送らない | 端末任せ |
 | Analytics event | β検証 | authorized Ops / Researcher | TBD |
 | Observation note | 定性調査 | authorized Researcher | TBD |
+| Page Doodle layer | Private ZINEの直接装飾 | ZINE participant | Page revision / Completed ZINEと同じ |
+| Photo cutout Sticker | Private ZINE編集と作者Credit | 作者、同一Groupの許可されたparticipant | Reference rule + reuse grant TBD |
 | Audit record | Security / Operation | authorized Platform Admin / reviewer | TBD |
 
 ## Data minimization
@@ -146,6 +153,8 @@ OWASP object-level authorizationをGroup、Post、ZINE、Page、Asset、Admin操
 | PRV-010 | 第三者Service追加前に送信Data、目的、保持、移転をReviewする。 |
 | PRV-011 | Storage Backupは暗号化し、App / Mobileと異なるAccess keyを使い、日次copyを30日後に削除する。 |
 | PRV-012 | Platform AdminのPrivate Media AccessはIncident対応に必要な対象・期間だけとし、reasonとreadをAuditする。 |
+| PRV-013 | Doodle / Sticker内容をAnalyticsへ送らず、他作者Sticker再利用は同一Private Groupへの明示許可とusername Creditに限定する。 |
+| PRV-014 | Photo切り抜きは自己所有Photoの端末内処理を第一候補とし、失敗時に外部Serviceへ自動送信しない。一時Fileは保存完了または取消し後にcleanupする。 |
 
 ## Account deletion
 
@@ -191,6 +200,9 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 - Private objectをPublic snapshot経由以外で取得できない。
 - service role keyがbundle / source / logsにない。
 - Permission testとtakedown / rollback testが通る。
+- lockを持たないMemberがPage DoodleまたはSticker Placementを保存できず、Doodle Asset / Placementを作れない。
+- 他作者Stickerをsame-group grantなしに再利用・改変できず、他作者Photoを切り抜き元に使えない。
+- Photo切り抜きSticker sourceを参照中ZINEからcascade deleteせず、処理失敗時に外部送信やtemporary残存がない。
 - Group設定、Member除外、Group削除の同権限・承認negative testが通る。
 - Platform Admin / Researcher分離と期限付きPrivate Media Access testが通る。
 
@@ -205,6 +217,7 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 
 - Researcherのusername表示範囲。初期値は非表示。
 - provider backupに残る削除Data、Public途中導入時のtakedown、signed URL期限。
+- Photo切り抜きStickerの対応端末・保存形式、reuse grant取消し後の既存Placement、Credit匿名化。Photo切り抜きはTECH GATE、他作者再利用はREV-004前はOFF。
 
 ## Risks
 
@@ -221,3 +234,5 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.3 | 2026-07-21 | DEC-011〜013に基づきPublic拒否、Account削除、Completion条件を更新 |
 | 0.1.4 | 2026-07-21 | DEC-016〜017に基づきResend AuthとGroup同権限を定義 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020に基づきBackup Privacy、Group破壊操作、Platform Role Matrixを確定 |
+| 0.1.6 | 2026-07-22 | DEC-022に基づきDoodle / Sticker作成・再利用Permission、Privacy、Threatを追加 |
+| 0.1.7 | 2026-07-22 | DEC-023に基づきPage Doodle、Photo切り抜き、同一Group Sticker再利用のPermission / Privacy境界を追加 |

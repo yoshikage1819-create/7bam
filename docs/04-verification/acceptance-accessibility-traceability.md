@@ -1,14 +1,14 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-020  
-**Requirement IDs:** TST-001〜TST-069、ACC-001〜ACC-012
+**Decision references:** DEC-001〜DEC-023
+**Requirement IDs:** TST-001〜TST-080、ACC-001〜ACC-013
 
 ## Test levels
 
@@ -99,6 +99,22 @@ PHASE 6またはβ開始には以下が必要。
 | TST-050 | lease確認不能時にEditorがread-onlyへ移り、再接続後はexpected revision一致時だけ未送信操作を保存する。不一致時は自動mergeしない。 |
 | TST-051 | Undo / Redoが直近20操作で機能し、Serverの直近20 Page revisionが最大30日の範囲で復旧に使える。 |
 
+### Doodle / Sticker Editor
+
+| ID | Given / When / Then |
+|---|---|
+| TST-070 | 有効なPage lockを持つMemberが現在Page上へDoodleを直接描き、expected revision付きPage-local drawing layerとして保存できる。白紙Doodle Asset / Placementは生成されない。 |
+| TST-071 | lockを持たないMember、期限切れlock、stale revisionではPage DoodleまたはSticker Placementを保存できない。 |
+| TST-072 | β Doodle UIは固定pen、Undo / Redo、layer全消去だけを提供し、brush / palette / eraser / stroke単位選択を表示しない。全消去はUndoできる。 |
+| TST-073 | 固定同梱Stickerを選び、Move / Scale / Rotate、z-orderをsource変更なしでPage revisionへ保存できる。 |
+| TST-074 | Completed ZINEではDoodle / Sticker編集が拒否され、Doodle layerはCompleted Page revisionの一部として保持される。 |
+| TST-075 | Photo切り抜きTECH GATE有効時も本人所有Photoだけを入力にでき、端末内処理のunsupported / failed時に外部Serviceへ自動送信せずtemporary fileをcleanupする。 |
+| TST-076 | 他作者Stickerは同一Private Groupを対象とする有効なreuse grantがある場合だけ新規配置でき、source内容・author・username Creditを変更できない。 |
+| TST-077 | reuse grantがGroup不一致 / denied / unknown / revoked / network errorの場合、新規PlacementをServerが拒否し、Client表示だけで許可しない。 |
+| TST-078 | Photo切り抜きStickerのMove / Scale / Rotate、z-order、Undo / Redoはsource Stickerを変えずPage revisionへ保存される。 |
+| TST-079 | Photo切り抜きSticker sourceはDraft / Completed ZINEから参照中に物理削除されず、固定同梱StickerにMember Creditを誤表示しない。 |
+| TST-080 | Doodle固定pen、Undo / Redo、全消去、Sticker選択、Placement変形、Photo処理状態を色やgestureだけに依存せず操作・理解できる。 |
+
 ### Reader / Public
 
 | ID | Given / When / Then |
@@ -164,6 +180,7 @@ PHASE 6またはβ開始には以下が必要。
 | ACC-010 | Data SaverでVideo preload / autoplayを停止する。 |
 | ACC-011 | Screen readerのfocus orderを視覚順と一致させる。 |
 | ACC-012 | 日本語 / 欧文、Theme、username、Pageを理解可能な順で読み上げる。 |
+| ACC-013 | Direct DoodleとSticker Placementは固定pen、Undo / Redo、layer全消去、保存、Move / Scale / Rotate、Photo処理状態をgestureだけに依存させず、screen readerで状態と該当する作者を理解できるようにする。 |
 
 ## Manual device matrix
 
@@ -192,6 +209,7 @@ PHASE 6またはβ開始には以下が必要。
 | Post削除 | PRN-004 | FLW-008 | STA-008 | DAT-009〜010、021 | PER-005、PER-017 | ANL-DEL-001 | TST-011〜013、TST-045〜046 |
 | ZINE参照 / Asset保持 | PRN-003 | FLW-008、SCR-RDR-001 | STA-008 | DAT-015、021 | PER-006、PER-017 | ANL-DEL-001 | TST-012〜013、TST-045〜046 |
 | Editor lock | SCP-007 | FLW-005、SCR-EDT-001 | STA-005 | DAT-014〜016、DAT-028 | PER-008〜009 | ANL-EDT-001 | TST-014〜016、TST-049〜051 |
+| Doodle / Sticker Editor | SCP-007、SCP-011 | FLW-005、FLW-010、SCR-EDT-001 | STA-005、STA-013 | DAT-014〜016、DAT-028、DAT-032〜034 | PER-008〜009、PER-028〜030、SEC-017〜018 | ANL-EDT-001 | TST-070〜080 |
 | Final Review | SCP-007 | FLW-006、SCR-REV-001 | STA-006 | DAT-017〜018、DAT-027 | PER-010〜012 | ANL-ZIN-001 | TST-017〜020、TST-043、TST-047〜048 |
 | Primary Theme | SCP-007 | SCR-REV-001 | STA-006 | DAT-019 | PER-020 | ANL-ZIN-001 | TST-035、TST-047 |
 | Theme correction | SCP-006 | SCR-ADM-001 | STA-010 | DAT-022 | PER-014 | ANL-ADM-001 | TST-036 |
@@ -205,6 +223,7 @@ PHASE 6またはβ開始には以下が必要。
 
 - Theme correctionの基本stateはSTA-010、Group governanceはSTA-011〜012で定義済み。Platform AdminのIncident UI詳細はM7のvisual acceptanceで補う。
 - PHASE 5 PASS 3の機械検査で、相対Link切れと正本側Requirement ID未定義は0件。
+- Page直接Doodleと固定同梱StickerはM4へ接続済み。Photo切り抜きはTECH GATE、他作者Sticker再利用はREV-004と取消し後の既存Placement決定までOFF。
 
 ## Visual acceptance
 
@@ -213,6 +232,7 @@ PHASE 6またはβ開始には以下が必要。
 - TodayのTheme hierarchy。
 - Groupの安心感。
 - Editorのlock理解。
+- EditorでPage直接Doodle / StickerがPhotoを意図せず隠さず、固定pen・全消去・選択Sticker・配置状態・該当する作者を理解できること。
 - Final Reviewの責任感。
 - Readerの静けさ。
 - Feedの密度と余白。
@@ -238,3 +258,5 @@ PHASE 6またはβ開始には以下が必要。
 | 0.1.3 | 2026-07-21 | DEC-011〜013のPublic拒否、Retention、Completion testsを追加 |
 | 0.1.4 | 2026-07-21 | DEC-014〜017のEditor、Video、Auth、Invite testsを追加 |
 | 0.1.5 | 2026-07-21 | DEC-018〜020のRecovery、Group governance、Platform Role testsと追跡を追加 |
+| 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker権限・保持・Accessibility testsと追跡を追加 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用GateのTST-070〜080を追加 |

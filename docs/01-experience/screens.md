@@ -1,13 +1,13 @@
 # Screen Specifications
 
 **Status:** DRAFT  
-**Version:** 0.1.5  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.7
+**Last updated:** 2026-07-22
 **Owner:** Product Owner / UX / Visual Design  
 **Canonical responsibility:** 画面の目的、情報優先順位、操作、表示状態  
 **Related documents:** [Flows](flows-and-states.md)、[Design system](../02-design/design-system.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001、SRC-003  
-**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-020  
+**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023
 **Requirement IDs:** SCR-TOD-001〜002、SCR-CAP-001、SCR-GRP-001、SCR-SOLO-001、SCR-EDT-001、SCR-REV-001、SCR-RDR-001、SCR-FED-001、SCR-PRF-001、SCR-NAV-001、SCR-ADM-001
 
 ## 共通画面状態
@@ -111,6 +111,9 @@ Rules：
 - 各Pageのlock状態と編集中member。
 - Asset tray。
 - Placement操作。
+- Page上へ直接描く固定penのDoodle tool、Undo / Redo、Doodle layer全消去、作成中 / 保存中 / failed状態。
+- 固定同梱Stickerのtrayと非破壊Placement。
+- 技術Gate通過後だけ、自己所有Photoの被写体切り抜きSticker作成と、同一Private Group内の再利用許可済みStickerの作者・Credit・再利用状態。
 - 保存状態。
 - Final Review入口。
 
@@ -123,6 +126,13 @@ Rules：
 - 自分がlockしていないPageはread-only。
 - Crop、Rotate、PositionはPlacementに保存し、元Assetを変更しない。
 - 他者の素材内容を改変しない。
+- DoodleはPage lockを保持する本人が現在Pageへ直接描き、Page revisionのdrawing layerへ保存する。白紙背景のDoodle assetやDoodle Placementを作らない。
+- βのDoodleは固定pen、Undo / Redo、layer全消去だけ。Brush / palette / eraser / stroke単位選択は表示しない。全消去はUndo可能な一操作とする。
+- StickerはPlacementとしてMove / Scale / Rotateし、素材本体とMember作者Creditを変更しない。固定同梱StickerにはMember Creditを付けない。
+- Photo切り抜きStickerは自己所有Photoだけを対象とし、端末内処理の技術Gate通過前は入口を表示しない。
+- 他作者Stickerは同一Private Group内に限り、明示的な再利用許可をServerで確認できる場合だけtrayと配置操作を有効にする。
+- 許可確認不能、取消し、接続断では新規再利用をfail closedにする。
+- Doodleの固定pen、Undo / Redo、全消去、Sticker選択、Move / Scale / Rotateに理解可能なlabelとgesture以外の操作経路を用意する。
 - 完了済みZINEはread-only。
 - Swipe、drag、pinchにはbutton等の代替操作を検討する。
 
@@ -245,6 +255,7 @@ Platform Admin最小機能：
 - Reader END / Reaction / Comment。
 - Platform Admin画面のvisual detail、Researcherのusername表示範囲（初期非表示）。
 
+- Photo切り抜きStickerの対応端末・品質・処理時間・保存形式、同一Private Group内の再利用許可取消し後の既存Placement。
 ## Risks
 
 - 見た目の変化に合わせてNavigationや基本操作位置まで変えること。
@@ -260,3 +271,5 @@ Platform Admin最小機能：
 | 0.1.3 | 2026-07-21 | DEC-011〜013の初期Public OFFとCompletion表示を反映 |
 | 0.1.4 | 2026-07-21 | DEC-014 / 017のEditor復旧表示とGroup同権限を反映 |
 | 0.1.5 | 2026-07-21 | DEC-019〜020のGroup設定・承認操作とPlatform Admin / Researcher表示境界を反映 |
+| 0.1.6 | 2026-07-22 | DEC-022のDoodle作成、Sticker / Doodle配置、再利用GateをEditorへ追加 |
+| 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きGate、同一Group再利用を反映 |

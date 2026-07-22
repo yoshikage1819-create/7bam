@@ -1,14 +1,14 @@
 # Media, Publication, Deletion, and Retention Lifecycle
 
 **Status:** DRAFT  
-**Version:** 0.1.4  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.6
+**Last updated:** 2026-07-22
 **Owner:** Product Owner / Technical / Privacy reviewer  
 **Canonical responsibility:** Photo / Video処理、Asset参照、公開snapshot、削除・保持  
 **Related documents:** [Flows](../01-experience/flows-and-states.md)、[Data model](data-model.md)、[Security](access-privacy-security.md)  
 **Source references:** SRC-001、Expo / Supabase公式資料  
-**Decision references:** DEC-003〜DEC-005、DEC-011〜DEC-012、DEC-015、DEC-018  
-**Requirement IDs:** MED-001〜MED-018、PRV-RET-001〜PRV-RET-007
+**Decision references:** DEC-003〜DEC-005、DEC-011〜DEC-012、DEC-015、DEC-018、DEC-022〜DEC-023
+**Requirement IDs:** MED-001〜MED-022、PRV-RET-001〜PRV-RET-009
 
 ## Media原則
 
@@ -32,6 +32,10 @@
 | MED-016 | Readerではsession最大1回、OS許可後の音声、Replay、Sound controlを提供する。 |
 | MED-017 | Public snapshotは全Page生成成功後だけatomicに公開する。 |
 | MED-018 | failed / discarded / orphan temporary mediaを承認済み期限でcleanupする。 |
+| MED-019 | DoodleはPage revision内のPage-local drawing layerとして保存し、白紙Doodle AssetやDoodle Placementを作らない。 |
+| MED-020 | Sticker sourceとPage Placementを分離し、Placement操作でsource内容を変更しない。固定同梱StickerとPhoto切り抜きStickerを識別する。 |
+| MED-021 | 他作者Stickerの新規再利用は同一Private Group内の明示許可とusername Creditを必要とし、REV-004前は無効にする。参照中Sticker sourceを物理削除しない。 |
+| MED-022 | Photo切り抜きStickerは自己所有Photoを入力とし、端末処理を第一候補とする。失敗時の外部Service自動fallbackを禁止し、TECH GATE通過時だけ有効化する。 |
 
 ## Photo lifecycle
 
@@ -186,14 +190,21 @@ Inspire：
 - Original ZINE名を表示。
 - βではrelation保存と表示だけ。
 
-Sticker / Doodle：
+Doodle / Sticker：
 
-- 作者許可時のみ再利用。
-- Creditはusername。
-- 作者以外の内容改変は禁止。
-- Move / Scale / Rotateのみ候補。
-- βでは非商用。
-- 詳細はShould / EXPERT REVIEWであり、M0時点では実装しない。
+- Doodleは現在Page上へ直接描き、Page revision内のdrawing layerとして扱う。白紙background、独立source Asset、Doodle Placementを作らない。
+- βのDoodleは固定pen、Undo / Redo、layer全消去だけ。全消去はUndo可能なPage操作とする。
+- Doodleの保存・復旧・Completed保持はPage revision lifecycleに従う。
+- 固定同梱StickerはApp catalogのimmutable sourceから配置する。
+- 自己所有Photoの被写体切り抜きStickerは、端末処理のTECH GATE通過時だけPrivate Sticker Assetとして作成できる。
+- Source Photoと生成StickerはPrivateのまま扱い、処理失敗・取消し時のtemporary fileをcleanupする。
+- StickerのMove / Scale / Rotate、z-orderはPlacementに保存する。
+- Member作成Stickerは、作者が許可した同一Private GroupのMemberだけ新規再利用できる。
+- Creditはusernameで保持し、固定同梱StickerにMember Creditを付けない。
+- 作者以外のSticker source内容改変は禁止する。
+- 他作者再利用は非商用とし、REV-004、Server permission、negative test通過前はOFFにする。
+- 許可確認不能または取消し時は新規Placementをfail closedにする。
+- 許可取消し後の既存Draft / Completed PlacementとCredit保持はM4再利用Gate前に確定する。
 
 ## Retention policy draft
 
@@ -206,6 +217,8 @@ Sticker / Doodle：
 | PRV-RET-005 | Completed reference Asset | Post delete | ZINE参照中保持。最後の参照終了後にPRV-RET-004の30日期間を開始 |
 | PRV-RET-006 | Public derivative | takedown | 初期βでは生成しない。途中導入前にhidden後の保持を別Decisionで確定 |
 | PRV-RET-007 | encrypted Storage backup copy | 日次copy / Primary削除 | 各copyを30日保持。Primaryから30日後に削除されたAssetは、最終backup copy失効まで最大で追加30日残る。Appからread不可 |
+| PRV-RET-008 | referenced Photo cutout Sticker source | Placement / Completed ZINE reference | 参照中保持。新規再利用許可の取消しと既存参照の保持を分離する |
+| PRV-RET-009 | Page Doodle layer | Page revision / Completed ZINE reference | 現在・Completed revisionの一部として保持。独立Asset retentionを作らない |
 
 Original long VideoはServerへ保存しないため、Server retention対象に含めない。
 
@@ -239,6 +252,7 @@ DEC-012 / 018により、Primary Storageの復旧期間30日と、独立Backup c
 - Codec、container、resolution、bytes、compression。
 - Worker、thumbnail failure、offline retry。
 - failed upload / quarantine cleanup期限、EXIF。
+- Doodle stroke encoding、Photo切り抜きStickerの端末対応・保存形式、許可取消し後の既存PlacementとCredit。
 - Publicを途中導入する場合のapproval / takedown / derivative retention。
 
 ## Risks
@@ -255,3 +269,5 @@ DEC-012 / 018により、Primary Storageの復旧期間30日と、独立Backup c
 | 0.1.2 | 2026-07-21 | DEC-011〜012に基づき初期Public OFFと30日Retentionを定義 |
 | 0.1.3 | 2026-07-21 | DEC-015に基づき端末処理・Server検査・再圧縮なしを確定 |
 | 0.1.4 | 2026-07-21 | DEC-018に基づき暗号化Storage Backupの30日保持とPrimary削除後の残存を明示 |
+| 0.1.5 | 2026-07-22 | DEC-022に基づきDoodle / Sticker source、非破壊Placement、再利用・保持Gateを追加 |
+| 0.1.6 | 2026-07-22 | DEC-023に基づきPage Doodle lifecycle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |
