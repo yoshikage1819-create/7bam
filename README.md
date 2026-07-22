@@ -102,6 +102,12 @@ completed以外のZINEはReader本文とPhoto placeholderを表示しないfail-
 
 Completed ZINEだけがlocal callbackでReaderを開ける。editing / reviewing ZINEはdisabled理由を読み上げるbuttonとして表示し、Readerへ到達できない。画面はSafe Area、Scroll、Dynamic Typeで縮小しないtext、意味のあるsource上の読み上げ順（Group name / color、Member、progress、Photo grid、Current ZINE）を備える。`ACC-002`、`ACC-005`、`ACC-006`、`ACC-011`と`CMP-004`の一部をlocal mock構造で確認するが、source構造testは実tapや実render behaviorを保証しない。実機renderが未利用のため、visual、Dynamic Type、Safe Area、VoiceOverは人間確認として残る。
 
+### M1 Editor lock read-only mock stateの範囲
+
+`SCR-EDT-001`、`FLW-005`、`STA-005`、`CMP-005`に対応するPage lock表示をread-only local mockとして追加した。現在PageとPage一覧に、free、mine、other、expired、completedの全状態を文字で表示する。otherでは編集中Member名を、mineでは静的な残り時間を表示する。expired、接続確認不能または状態不明、completed ZINEではread-only理由を明示し、completedはpermanently lockedと表示する。色だけでlock状態を伝えず、各lock badgeには理解可能なaccessibility labelを付ける。
+
+実編集、Asset tray、Placement、保存、revision、conflict、Undo / Redo、timer、lease、heartbeat、Server lock、connection recovery、Final Review、Approval、Completionは実装していない。`TST-014`〜`TST-016`、`TST-049`〜`TST-051`を完了扱いにしない。source構造testは実tap、実render、timer、Server behaviorを保証しない。実機renderが未利用のため、visual、Dynamic Type、Safe Area、VoiceOverは人間確認として残る。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。

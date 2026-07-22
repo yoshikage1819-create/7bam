@@ -420,9 +420,60 @@ test('Reader local mock is an explicit completed-only preview with Photo pages',
     (mockSource.match(/placeholderLabel: 'Photo placeholder'/g) ?? []).length,
     3,
   );
-  assert.match(appSource, /useState<LocalMockPreview>\(readerMock\.initialPreview\)/);
+  assert.match(appSource, /useState<LocalMockPreview>\(editorMock\.initialPreview\)/);
   assert.match(appSource, /localMockPreview === 'reader'/);
   assert.match(appSource, /<ReaderScreen[\s\S]*zine={readerMock\.completedZine}/);
+});
+
+test('Editor lock local mock displays every CMP-005 lock state without color-only meaning', async () => {
+  const appSource = await readFile('App.tsx', 'utf8');
+  const mockSource = await readFile('src/mocks/editor.ts', 'utf8');
+  const screenSource = await readFile('src/screens/EditorLockScreen.tsx', 'utf8');
+
+  assert.match(appSource, /localMockPreview === 'editor'/);
+  assert.match(appSource, /<EditorLockScreen \/>/);
+  assert.match(mockSource, /'free'[\s\S]*'mine'[\s\S]*'other'[\s\S]*'expired'[\s\S]*'completed'/);
+  assert.match(screenSource, /testID={`editor-lock-badge-\$\{page\.lockStatus\}`}/);
+  assert.match(screenSource, /lockBadgeLabel.*page\.lockLabel/s);
+  assert.match(screenSource, /lockBadgeStyles: Record<EditorLockStatus, object>/);
+  assert.match(screenSource, /free: \{ backgroundColor: color\.onActionPrimary \}/);
+  assert.match(screenSource, /completed: \{ backgroundColor: color\.onActionPrimary \}/);
+});
+
+test('Editor lock local mock fails closed and names the other member in source structure', async () => {
+  const mockSource = await readFile('src/mocks/editor.ts', 'utf8');
+  const screenSource = await readFile('src/screens/EditorLockScreen.tsx', 'utf8');
+
+  assert.match(mockSource, /memberName: 'みのり'/);
+  assert.match(screenSource, /編集中: \{page\.memberName\}/);
+  assert.match(mockSource, /残り 00:42（静的表示）/);
+  assert.match(mockSource, /他Memberのlockは利用できないため、read-onlyです。/);
+  assert.match(mockSource, /接続確認ができない、または状態不明のため、read-onlyです。/);
+  assert.match(mockSource, /permanently lockedのため、read-onlyです。/);
+  assert.doesNotMatch(screenSource, /Pressable|onPress|useState|setTimeout|save\(/);
+  assert.doesNotMatch(
+    `${mockSource}\n${screenSource}`,
+    /Supabase|Server|heartbeat|lease|revision|Undo|Redo|Public|Video/i,
+  );
+});
+
+test('Editor lock local mock keeps current page then page list in accessible source order', async () => {
+  const screenSource = await readFile('src/screens/EditorLockScreen.tsx', 'utf8');
+  const orderedMarkers = [
+    'editor-lock-heading',
+    'editor-current-page',
+    'editor-page-list',
+    'editor-lock-badge-${page.lockStatus}',
+  ];
+  const positions = orderedMarkers.map((marker) => screenSource.indexOf(marker));
+
+  assert.ok(positions.every((position) => position >= 0));
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+  assert.match(screenSource, /SafeAreaView/);
+  assert.match(screenSource, /ScrollView/);
+  assert.match(screenSource, /accessibilityRole="summary"/);
+  assert.match(screenSource, /accessibilityRole="text"/);
+  assert.match(screenSource, /accessibilityLabel={page\.lockAccessibilityLabel}/);
 });
 
 test('Group overview is a read-only local mock with an independent Group Color', async () => {

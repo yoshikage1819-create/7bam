@@ -1,0 +1,126 @@
+import { StatusBar } from 'expo-status-bar';
+import {
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+import {
+  editorMock,
+  type EditorLockPage,
+  type EditorLockStatus,
+} from '../mocks/editor';
+import { prototypeTokens } from '../theme/tokens';
+
+export function EditorLockScreen() {
+  const currentPage = editorMock.pages.find(
+    (page) => page.id === editorMock.currentPageId,
+  );
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="dark" />
+      <ScrollView
+        bounces={false}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.heading} testID="editor-lock-heading">
+          <Text accessibilityRole="header" style={styles.title}>
+            {editorMock.title}
+          </Text>
+          <Text style={styles.subhead}>read-only local mock</Text>
+        </View>
+
+        {currentPage ? (
+          <View
+            accessibilityLabel={editorMock.currentPageDescription}
+            accessibilityRole="summary"
+            accessible
+            style={styles.currentPage}
+            testID="editor-current-page"
+          >
+            <Text style={styles.sectionLabel}>現在Page</Text>
+            <Text style={styles.currentPageLabel}>{currentPage.pageLabel}</Text>
+            <LockBadge page={currentPage} />
+            {currentPage.remainingTimeLabel ? (
+              <Text style={styles.remainingTime}>
+                {currentPage.remainingTimeLabel}
+              </Text>
+            ) : null}
+            <ReadOnlyDescription page={currentPage} />
+          </View>
+        ) : null}
+
+        <View style={styles.pageList} testID="editor-page-list">
+          <Text accessibilityRole="header" style={styles.sectionTitle}>
+            Page一覧
+          </Text>
+          {editorMock.pages.map((page) => (
+            <View key={page.id} style={styles.pageRow} testID={`editor-page-${page.lockStatus}`}>
+              <Text style={styles.pageLabel}>{page.pageLabel}</Text>
+              <LockBadge page={page} />
+              {page.memberName ? (
+                <Text style={styles.memberName}>編集中: {page.memberName}</Text>
+              ) : null}
+              {page.remainingTimeLabel ? (
+                <Text style={styles.remainingTime}>{page.remainingTimeLabel}</Text>
+              ) : null}
+              <ReadOnlyDescription page={page} />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+function LockBadge({ page }: { page: EditorLockPage }) {
+  return (
+    <View
+      accessibilityLabel={page.lockAccessibilityLabel}
+      accessibilityRole="text"
+      accessible
+      style={[styles.lockBadge, lockBadgeStyles[page.lockStatus]]}
+      testID={`editor-lock-badge-${page.lockStatus}`}
+    >
+      <Text style={styles.lockBadgeLabel}>{page.lockLabel}</Text>
+    </View>
+  );
+}
+
+function ReadOnlyDescription({ page }: { page: EditorLockPage }) {
+  return <Text style={styles.readOnlyDescription}>{page.readOnlyDescription}</Text>;
+}
+
+const { color, radius, space, type } = prototypeTokens;
+
+const lockBadgeStyles: Record<EditorLockStatus, object> = {
+  free: { backgroundColor: color.onActionPrimary },
+  mine: { backgroundColor: color.onActionPrimary },
+  other: { backgroundColor: color.onActionPrimary },
+  expired: { backgroundColor: color.onActionPrimary },
+  completed: { backgroundColor: color.onActionPrimary },
+};
+
+const styles = StyleSheet.create({
+  safeArea: { backgroundColor: color.todayThemeSurface, flex: 1 },
+  content: { paddingBottom: space.xl, paddingHorizontal: space.lg },
+  heading: { paddingBottom: space.lg, paddingTop: space.lg },
+  title: { color: color.textPrimary, flexShrink: 1, ...type.theme },
+  subhead: { color: color.textSecondary, marginTop: space.xs, ...type.context },
+  currentPage: { backgroundColor: color.onActionPrimary, borderRadius: radius.action, marginBottom: space.xl, padding: space.md },
+  sectionLabel: { color: color.textSecondary, ...type.context },
+  currentPageLabel: { color: color.textPrimary, marginTop: space.xs, ...type.stateTitle },
+  sectionTitle: { color: color.textPrimary, marginBottom: space.sm, ...type.stateTitle },
+  pageList: { paddingBottom: space.lg },
+  pageRow: { borderTopColor: color.textSecondary, borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: space.md },
+  pageLabel: { color: color.textPrimary, ...type.body },
+  lockBadge: { alignSelf: 'flex-start', borderColor: color.textPrimary, borderRadius: radius.action, borderWidth: 1, marginTop: space.sm, paddingHorizontal: space.sm, paddingVertical: space.xs },
+  lockBadgeLabel: { color: color.textPrimary, ...type.context },
+  memberName: { color: color.textPrimary, marginTop: space.sm, ...type.body },
+  remainingTime: { color: color.textSecondary, marginTop: space.sm, ...type.context },
+  readOnlyDescription: { color: color.textSecondary, marginTop: space.sm, ...type.body },
+});

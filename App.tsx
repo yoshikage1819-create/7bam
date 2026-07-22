@@ -10,13 +10,15 @@ import {
   type TodayTimezoneStatus,
 } from './src/mocks/today';
 import { readerMock, type LocalMockPreview } from './src/mocks/reader';
+import { editorMock } from './src/mocks/editor';
+import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 
 export default function App() {
   const [localMockPreview, setLocalMockPreview] =
-    useState<LocalMockPreview>(readerMock.initialPreview);
+    useState<LocalMockPreview>(editorMock.initialPreview);
   const [themeStatus, setThemeStatus] = useState<TodayThemeStatus>(
     todayThemeMock.initialStatus,
   );
@@ -109,6 +111,10 @@ export default function App() {
 
   if (localMockPreview === 'group') {
     return <GroupScreen onOpenCompletedZine={handleOpenCompletedGroupZine} />;
+  }
+
+  if (localMockPreview === 'editor') {
+    return <EditorLockScreen />;
   }
 
   return (
