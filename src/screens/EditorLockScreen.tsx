@@ -15,14 +15,42 @@ import {
   type EditorLockStatus,
   type EditorScreenStatus,
 } from '../mocks/editor';
+import {
+  doodleMock,
+  type DoodleToolState,
+  type LocalDoodleLayer,
+} from '../mocks/doodle';
 import { prototypeTokens } from '../theme/tokens';
+import { DoodleTool } from './DoodleTool';
 
 type EditorLockScreenProps = {
+  doodleLayer?: LocalDoodleLayer;
+  doodleState?: DoodleToolState;
+  onDoodleAddProvisionalStroke?: () => void;
+  onDoodleClearLayer?: () => void;
+  onDoodleDiscardFailure?: () => void;
+  onDoodlePreviewFailure?: () => void;
+  onDoodleRedo?: () => void;
+  onDoodleRetry?: () => void;
+  onDoodleSave?: () => void;
+  onDoodleStartDrawing?: () => void;
+  onDoodleUndo?: () => void;
   onRetry?: () => void;
   screenStatus?: EditorScreenStatus;
 };
 
 export function EditorLockScreen({
+  doodleLayer = doodleMock.initialLayer,
+  doodleState = doodleMock.initialState,
+  onDoodleAddProvisionalStroke,
+  onDoodleClearLayer,
+  onDoodleDiscardFailure,
+  onDoodlePreviewFailure,
+  onDoodleRedo,
+  onDoodleRetry,
+  onDoodleSave,
+  onDoodleStartDrawing,
+  onDoodleUndo,
   onRetry,
   screenStatus = editorScreenStateMock.initialStatus,
 }: EditorLockScreenProps) {
@@ -55,17 +83,19 @@ export function EditorLockScreen({
           <Text accessibilityRole="header" style={styles.title}>
             {editorMock.title}
           </Text>
-          <Text style={styles.subhead}>read-only local mock</Text>
+          <Text style={styles.subhead}>local mock preview</Text>
         </View>
 
         {currentPage ? (
           <View
-            accessibilityLabel={editorMock.currentPageDescription}
-            accessibilityRole="summary"
-            accessible
             style={styles.currentPage}
             testID="editor-current-page"
           >
+            <View
+              accessibilityLabel={editorMock.currentPageDescription}
+              accessibilityRole="summary"
+              accessible
+            >
             <Text style={styles.sectionLabel}>現在Page</Text>
             <Text style={styles.currentPageLabel}>{currentPage.pageLabel}</Text>
             <LockBadge page={currentPage} />
@@ -75,6 +105,21 @@ export function EditorLockScreen({
               </Text>
             ) : null}
             <ReadOnlyDescription page={currentPage} />
+            </View>
+            <DoodleTool
+              layer={doodleLayer}
+              lockStatus={currentPage.lockStatus}
+              onAddProvisionalStroke={onDoodleAddProvisionalStroke}
+              onClearLayer={onDoodleClearLayer}
+              onDiscardFailure={onDoodleDiscardFailure}
+              onPreviewFailure={onDoodlePreviewFailure}
+              onRedo={onDoodleRedo}
+              onRetry={onDoodleRetry}
+              onSave={onDoodleSave}
+              onStartDrawing={onDoodleStartDrawing}
+              onUndo={onDoodleUndo}
+              presentationState={doodleState}
+            />
           </View>
         ) : null}
 

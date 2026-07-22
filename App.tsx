@@ -15,6 +15,13 @@ import {
   type EditorScreenStatus,
 } from './src/mocks/editor';
 import {
+  doodleMock,
+  type DoodleHistoryEntry,
+  type DoodleToolState,
+  type LocalDoodleLayer,
+  type LocalMockStroke,
+} from './src/mocks/doodle';
+import {
   groupMock,
   type GroupScreenStatus,
 } from './src/mocks/group';
@@ -37,6 +44,12 @@ export default function App() {
     useState<GroupScreenStatus>(groupMock.initialScreenStatus);
   const [editorScreenStatus, setEditorScreenStatus] =
     useState<EditorScreenStatus>(editorScreenStateMock.initialStatus);
+  const [doodleState, setDoodleState] = useState<DoodleToolState>(
+    doodleMock.initialState,
+  );
+  const [doodleLayer, setDoodleLayer] = useState<LocalDoodleLayer>(
+    doodleMock.initialLayer,
+  );
   const [themeStatus, setThemeStatus] = useState<TodayThemeStatus>(
     todayThemeMock.initialStatus,
   );
@@ -131,6 +144,102 @@ export default function App() {
     setEditorScreenStatus('retrying');
   }, []);
 
+  const handleDoodleStartDrawing = useCallback(() => {
+    setDoodleState('drawing');
+  }, []);
+
+  const handleDoodleAddProvisionalStroke = useCallback(() => {
+    setDoodleLayer((layer) => {
+      const stroke: LocalMockStroke = {
+        id: `local-provisional-stroke-${layer.strokes.length + layer.undoStack.length + layer.redoStack.length + 1}`,
+        label: 'Provisional local mock stroke',
+      };
+      const historyEntry: DoodleHistoryEntry = { kind: 'stroke', stroke };
+
+      return {
+        redoStack: [],
+        strokes: [...layer.strokes, stroke],
+        undoStack: [...layer.undoStack, historyEntry],
+      };
+    });
+    setDoodleState('idle');
+  }, []);
+
+  const handleDoodleUndo = useCallback(() => {
+    setDoodleLayer((layer) => {
+      const historyEntry = layer.undoStack.at(-1);
+      if (!historyEntry) {
+        return layer;
+      }
+
+      const strokes =
+        historyEntry.kind === 'stroke'
+          ? layer.strokes.filter((stroke) => stroke.id !== historyEntry.stroke.id)
+          : historyEntry.strokes;
+
+      return {
+        redoStack: [...layer.redoStack, historyEntry],
+        strokes,
+        undoStack: layer.undoStack.slice(0, -1),
+      };
+    });
+  }, []);
+
+  const handleDoodleRedo = useCallback(() => {
+    setDoodleLayer((layer) => {
+      const historyEntry = layer.redoStack.at(-1);
+      if (!historyEntry) {
+        return layer;
+      }
+
+      const strokes =
+        historyEntry.kind === 'stroke'
+          ? [...layer.strokes, historyEntry.stroke]
+          : [];
+
+      return {
+        redoStack: layer.redoStack.slice(0, -1),
+        strokes,
+        undoStack: [...layer.undoStack, historyEntry],
+      };
+    });
+  }, []);
+
+  const handleDoodleClearLayer = useCallback(() => {
+    setDoodleLayer((layer) => {
+      if (layer.strokes.length === 0) {
+        return layer;
+      }
+
+      const historyEntry: DoodleHistoryEntry = {
+        kind: 'clear',
+        strokes: layer.strokes,
+      };
+
+      return {
+        redoStack: [],
+        strokes: [],
+        undoStack: [...layer.undoStack, historyEntry],
+      };
+    });
+  }, []);
+
+  const handleDoodleSave = useCallback(() => {
+    setDoodleState('saving');
+  }, []);
+
+  const handleDoodlePreviewFailure = useCallback(() => {
+    setDoodleState('failed');
+  }, []);
+
+  const handleDoodleRetry = useCallback(() => {
+    setDoodleState('saving');
+  }, []);
+
+  const handleDoodleDiscardFailure = useCallback(() => {
+    setDoodleState('idle');
+  }, []);
+
   if (localMockPreview === 'reader') {
     return (
       <ReaderScreen
@@ -155,6 +264,17 @@ export default function App() {
   if (localMockPreview === 'editor') {
     return (
       <EditorLockScreen
+        doodleLayer={doodleLayer}
+        doodleState={doodleState}
+        onDoodleAddProvisionalStroke={handleDoodleAddProvisionalStroke}
+        onDoodleClearLayer={handleDoodleClearLayer}
+        onDoodleDiscardFailure={handleDoodleDiscardFailure}
+        onDoodlePreviewFailure={handleDoodlePreviewFailure}
+        onDoodleRedo={handleDoodleRedo}
+        onDoodleRetry={handleDoodleRetry}
+        onDoodleSave={handleDoodleSave}
+        onDoodleStartDrawing={handleDoodleStartDrawing}
+        onDoodleUndo={handleDoodleUndo}
         onRetry={handleEditorRetry}
         screenStatus={editorScreenStatus}
       />

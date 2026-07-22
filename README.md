@@ -110,6 +110,12 @@ Completed ZINEだけがlocal callbackでReaderを開ける。editing / reviewing
 
 実編集、Asset tray、Placement、保存、revision、conflict、Undo / Redo、timer、lease、heartbeat、Server lock、connection recovery、Final Review、Approval、Completionは実装していない。`TST-014`〜`TST-016`、`TST-049`〜`TST-051`を完了扱いにしない。source構造testは実tap、実render、timer、Server behaviorを保証しない。実機renderが未利用のため、visual、Dynamic Type、Safe Area、VoiceOverは人間確認として残る。
 
+### M4-DS-01 Direct Doodle tool local mockの範囲
+
+現在Page内のPage-local Doodle layerに、固定pen、Undo / Redo、Undo可能なlayer全消去、idle / drawing / saving / failed / read-onlyをlocal mockとして追加した。provisionalなlocal mock stroke overlayはPage content内だけに置き、白紙Doodle Asset、Doodle Placement、brush、palette、eraser、stroke個別選択は追加していない。mine lockかつEditor readyのときだけ操作を有効にし、free / other / expired / completed / unknown、outer loading / error / retryingではfail closedにする。failedはデータ未変更を示し、Retry / Discardはlocal state遷移のみで実Server成功を示さない。
+
+実freehand touch / stylus drawing、Canvas / SVG等の描画engine、Page revision永続化、Server保存、lease / heartbeat、実機visual / accessibility確認は未実装・未確認である。`SCR-EDT-001`、M4全体、`TST-070`〜`TST-072` / `TST-080`全体を完了扱いにしない。source構造testは実render、tap、freehand drawing、Undo履歴、timer、Screen Reader behaviorを保証しない。
+
 ### M1 resilient local screen statesの範囲
 
 Reader、Group、Editorはそれぞれloading / ready / error / retryingをlocal presentation stateとして表示できる。non-ready stateはready contentを表示せず、errorは失敗内容とデータ変更がないこと、Retryで次にできることを示す。retryingはRetryをdisabledにして重複操作を防ぐ。ReaderのCompleted-only gate、GroupのCompleted ZINEだけのReader入口、Editorのfree / mine / other / expired / completed lock表示は維持する。

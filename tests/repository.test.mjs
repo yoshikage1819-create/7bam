@@ -471,7 +471,7 @@ test('Editor lock local mock fails closed and names the other member in source s
   assert.doesNotMatch(readySource, /Pressable|onPress|useState|setTimeout|save\(/);
   assert.doesNotMatch(
     `${mockSource}\n${screenSource}`,
-    /Supabase|Server|heartbeat|lease|revision|Undo|Redo|Public|Video/i,
+    /Supabase|Server|heartbeat|lease|revision|Public|Video/i,
   );
 });
 
