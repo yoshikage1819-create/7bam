@@ -10,7 +10,7 @@ PHASE 6 implementation is active. Work has advanced from M0/M1 local mocks into 
 
 ## Current Objective
 
-Resolve the `SOURCE FIX REQUIRED` result from read-only preflight `M4-DS-04p-02a` without starting an external build. First delegate a bounded native measurement-metadata slice to the separate code task. Keep EAS configuration blocked until an explicit bundle identifier and account/device/cost approvals exist.
+Hold the source-ready checkpoint for the M4-DS-04 Photo cutout measurement prototype at `7a33dab` and prepare the approval boundary for its first native iOS build and device measurement run. Keep EAS configuration and all Apple/account/device/cost operations blocked until the Product Owner supplies an explicit bundle identifier and approves the external actions.
 
 ## Definition of Done
 
@@ -30,11 +30,16 @@ Resolve the `SOURCE FIX REQUIRED` result from read-only preflight `M4-DS-04p-02a
 - `a94239e`: compile-ready Apple Vision cutout prototype scaffold with synthetic fixtures, cancel/late-result suppression, private temporary PNG, cleanup, optional-module fail-closed behavior, and isolated harness.
 - `5644bd7`: repository-local `project-handoff` Skill, routing files, current-state snapshot, and verified checkpoints committed as an isolated 13-file governance change.
 - `M4-DS-04p-02a`: read-only build preflight completed with result `SOURCE FIX REQUIRED`. Static Expo SDK 57 autolinking and module DSL checks passed; no definite Swift source compile blocker was found, but native compilation remains unverified.
+- `18d7b33`: dependency-free one-build measurement harness added process-footprint sampling, true-alpha inspection, cancellation latency, cleanup/residue diagnostics, invalid/high-workload/orientation/P3-HDR synthetic fixtures, 10-run history, and device/lifecycle metadata.
+- `7a33dab`: cancellation terminal results now derive cleanup absence and temp evidence from one diagnostics snapshot; fail-closed validation and negative tests reject contradictory cleanup metadata.
+- `M4-DS-04p-02b` / `M4-DS-04p-02c`: local source-readiness implementation and commander audit completed. No Critical or High source finding remains from the current static audit.
+- `DEC-025`: future code implementation is run through Codex CLI in a visible local terminal and re-audited by the commander Chat instead of being delegated to the separate code Chat.
 
 ## In Progress
 
-- No implementation mutation is active at this snapshot. The next bounded implementation is native measurement metadata for the existing M4-DS-04 prototype, delegated to the separate code task.
+- No implementation mutation is active at this snapshot. The next Gate requires an approved native build and iOS 17+ device measurement; source readiness does not itself pass M4-DS-04.
 - EAS build configuration is not ready: `eas.json` and an approved explicit iOS bundle identifier are absent, and the current prebuild config resolves only a placeholder identifier.
+- Before any EAS upload, `.easignore` must preserve the `.gitignore` boundary and explicitly exclude the five protected concurrent-work files.
 
 ## Blocked
 
@@ -44,17 +49,18 @@ Resolve the `SOURCE FIX REQUIRED` result from read-only preflight `M4-DS-04p-02a
 
 ## Next Actions
 
-1. Delegate `M4-DS-04p-02a-fix-01`: add the minimum native/TypeScript measurement metadata needed for device, OS, memory, cancellation, and cleanup evidence without new dependencies or external actions.
-2. Review that isolated code result and local commit; keep real Photo Picker, formal Sticker Asset, Page Placement, EAS setup, and M4-DS-05 out of scope.
-3. Obtain a Product Owner decision for the explicit iOS bundle identifier, then prepare a separate internal-device EAS profile only after that decision.
-4. Confirm Expo account/quota, Apple Developer access, signing permission, iOS 17+ device, Developer Mode, registration, and possible cost before external action.
-5. Run `M4-DS-04p-02b` on an iOS 17+ device only after source readiness, then obtain the human visual-quality decision before considering M4-DS-04 passed.
+1. Obtain a Product Owner decision for the explicit iOS bundle identifier and approval for the first external native-build boundary.
+2. Confirm Expo account/quota, Apple Developer access, signing permission, iOS 17+ device, Developer Mode, registration, and possible cost without exposing credentials.
+3. After approval, prepare a separate internal-device EAS profile and `.easignore` exact exclusions as an isolated configuration task; do not include the five protected files in an upload.
+4. Run one native compile/build, then execute the dependency-free harness on the approved iOS 17+ device and collect the 10-run, cancellation, memory, cleanup, orientation, and P3/HDR evidence.
+5. Obtain the human visual-quality decision with real person, pet, hair, and general-object fixtures before considering M4-DS-04 passed. Keep real Photo Picker, formal Sticker Asset, Page Placement, and M4-DS-05 out of scope until the Gate passes.
 
 ## Active Decisions
 
 - `DEC-021` — current 7bam is isolated from old Mewri / old 7bam and their skills, handoffs, code, schemas, and prompts.
 - `DEC-023` — Page-direct fixed-pen Doodle, bundled Sticker baseline, and gated on-device Photo cutout scope.
 - `DEC-024` — long-running chat handoffs use repository-verified checkpoints and a concise current-state snapshot without duplicating existing canonical decisions or operating rules.
+- `DEC-025` — new code implementation runs through Codex CLI in a visible local terminal and is re-audited by the commander Chat.
 
 ## Open Questions
 
@@ -71,7 +77,9 @@ Freshly executed during commander takeover and governance audit on 2026-07-23:
 
 - `npm.cmd run lint` — passed.
 - `npm.cmd run typecheck` — passed.
-- `npm.cmd test` — passed, 98/98.
+- `npm.cmd test` — passed, 100/100 at `7a33dab`.
+- `node --test tests/vision-cutout-prototype.test.mjs` — passed, 14/14 at `7a33dab`.
+- Expo Modules Autolinking `resolve` and `verify` for Apple/iOS — passed and found `vision-cutout` at `7a33dab`.
 - `git diff --check` and `git diff --cached --check` — passed.
 
 Read-only `M4-DS-04p-02a` preflight on 2026-07-23:
@@ -81,7 +89,7 @@ Read-only `M4-DS-04p-02a` preflight on 2026-07-23:
 - Expo prebuild config — found the local module but exposed missing explicit app identity as `com.placeholder.appid`.
 - Expo Modules Core SDK 57 source — confirmed `AsyncFunction.runOnQueue` and `OnDestroy` availability.
 - Swift/Xcode/CocoaPods/EAS CLI — unavailable in the current Windows environment; native compile was not run.
-- Current harness records duration, dimensions, output bytes, MIME, and alpha, but not sufficient device/OS, memory, cancellation-latency, cleanup-verification, real-fixture, orientation, HDR/color, or repeated-run evidence for the first external build.
+- The source now includes device/OS, sampled memory, cancellation-latency, cleanup-verification, synthetic orientation/P3-HDR, lifecycle, and repeated-run evidence. Real-fixture quality and native runtime behavior remain unverified.
 
 Previously executed during the 09:15 initial handoff on 2026-07-23:
 

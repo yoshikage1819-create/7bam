@@ -1,14 +1,14 @@
 # 7bam Codex Working Agreement
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.6
+**Version:** 0.1.7
 **Last updated:** 2026-07-23
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Codexの作業範囲、安全境界、検証・報告規則  
 **Related documents:** [文書索引](docs/INDEX.md)、[実装計画](docs/06-delivery/milestones-and-work-packages.md)  
 **Source references:** SRC-001、OpenAI Codex公式ガイダンス  
-**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-024
-**Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-013
+**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-025
+**Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-014
 
 ## Codex requirements
 
@@ -27,6 +27,7 @@
 | OPS-CODEX-011 | 実行できない検証を成功扱いせず報告する。 |
 | OPS-CODEX-012 | Outcome、Changed files、Requirements、Validation、Risk、Approvalを報告する。 |
 | OPS-CODEX-013 | 現行`C:\7bam`と旧Mewri / 旧7bamを分離し、旧skill・旧handoff・旧codeを現行実装へ流入させない。 |
+| OPS-CODEX-014 | 新規コード実装は指揮官Chatから可視Local terminalのCodex CLIへ指示し、完了後に指揮官ChatがRepository、Git、Test結果を再監査する。 |
 
 ## 最初に行うこと
 
@@ -130,6 +131,13 @@ Node.js `v24.15.0` / npm `11.12.1`で実測。詳細結果と既知Riskは`READM
 - 既存のユーザー変更を上書きしない。
 - 大きな作業はPlanを提示し、承認済みWork packageへ分割する。
 
+## コード実装の実行経路
+
+- 新規コード実装は、指揮官Chatが`C:\7bam`を作業RootとするCodex CLIへ指示する。
+- Codex CLIは、ユーザーが処理をリアルタイム確認できる可視Local terminalで実行し、終了後も出力を確認可能にする。
+- 別Chat「コード」へ新しい実装指示を送らない。既に開始済みの作業は、その開始時の指示に従って完了させる。
+- Codex CLIの自己報告だけで完了扱いにせず、指揮官Chatが変更範囲、Git状態、利用可能なTest、未確認事項をRepositoryから再監査する。
+
 ## 検証
 
 変更後に、利用可能な範囲で次を実行する。
@@ -205,3 +213,4 @@ Approval needed:
 | 0.1.4 | 2026-07-22 | DEC-022に基づきEditorのDoodle / Sticker計画と再利用Gateを追加 |
 | 0.1.5 | 2026-07-22 | DEC-023に基づきPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用境界を確定 |
 | 0.1.6 | 2026-07-23 | DEC-024に基づき長期ProjectのRepository検証型handoff運用を追加 |
+| 0.1.7 | 2026-07-23 | DEC-025に基づき可視Local terminalのCodex CLI実装と指揮官再監査を追加 |
