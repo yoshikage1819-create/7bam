@@ -277,10 +277,15 @@ test('cancel terminal result records monotonic requested-to-terminal latency', (
     cancellationFinishedAt: '2026-07-22T01:00:00.120Z',
     cancellationLatencyMs: 20,
     cancellationRequestedAt: '2026-07-22T01:00:00.100Z',
+    cleanupOutputAbsent: true,
     durationMs: 120,
     finishedAt: '2026-07-22T01:00:00.120Z',
     fixtureId: 'high-workload',
     jobId: 'prototype-cutout-job-1',
+    jobOutputExists: false,
+    prototypeTempBytes: 0,
+    prototypeTempEntryCount: 0,
+    prototypeTempResidueCount: 0,
     startedAt: '2026-07-22T01:00:00.000Z',
     status: 'cancelled',
     supported: true,
@@ -301,6 +306,45 @@ test('cancel terminal result records monotonic requested-to-terminal latency', (
     ),
     false,
   );
+});
+
+test('cancel terminal result rejects contradictory or invalid cleanup evidence', () => {
+  const cancelled = {
+    cancellationFinishedAt: '2026-07-22T01:00:00.120Z',
+    cancellationLatencyMs: 20,
+    cancellationRequestedAt: '2026-07-22T01:00:00.100Z',
+    cleanupOutputAbsent: true,
+    durationMs: 120,
+    finishedAt: '2026-07-22T01:00:00.120Z',
+    fixtureId: 'high-workload',
+    jobId: 'prototype-cutout-job-1',
+    jobOutputExists: false,
+    prototypeTempBytes: 0,
+    prototypeTempEntryCount: 0,
+    prototypeTempResidueCount: 0,
+    startedAt: '2026-07-22T01:00:00.000Z',
+    status: 'cancelled',
+    supported: true,
+  };
+
+  for (const invalid of [
+    { ...cancelled, cleanupOutputAbsent: true, jobOutputExists: true },
+    { ...cancelled, cleanupOutputAbsent: false, jobOutputExists: false },
+    { ...cancelled, cleanupOutputAbsent: undefined },
+    { ...cancelled, jobOutputExists: undefined },
+    { ...cancelled, prototypeTempEntryCount: -1 },
+    { ...cancelled, prototypeTempBytes: -1 },
+    { ...cancelled, prototypeTempResidueCount: -1 },
+  ]) {
+    assert.equal(
+      validateVisionCutoutCancelledResult(
+        invalid,
+        'prototype-cutout-job-1',
+        'high-workload',
+      ),
+      false,
+    );
+  }
 });
 
 test('cleanup failure retains the job URI so cleanup can be retried', () => {

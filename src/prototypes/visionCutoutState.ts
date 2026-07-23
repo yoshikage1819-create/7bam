@@ -175,6 +175,12 @@ export function validateVisionCutoutCancelledResult(
     areOrderedTimestamps(value.cancellationRequestedAt, value.cancellationFinishedAt) &&
     value.cancellationFinishedAt === value.finishedAt &&
     isFiniteNonNegative(value.cancellationLatencyMs ?? Number.NaN) &&
+    typeof value.cleanupOutputAbsent === 'boolean' &&
+    typeof value.jobOutputExists === 'boolean' &&
+    value.cleanupOutputAbsent === !value.jobOutputExists &&
+    isNonNegativeInteger(value.prototypeTempEntryCount) &&
+    isNonNegativeInteger(value.prototypeTempBytes) &&
+    isNonNegativeInteger(value.prototypeTempResidueCount) &&
     value.outputLocalUri === undefined;
 }
 

@@ -723,6 +723,7 @@ public final class VisionCutoutModule: Module {
     let mark = cancellationMark(for: job)
     let finishedAt = Date()
     finishWithoutOutput(job: job)
+    let diagnostics = tempDiagnostics(jobId: job.jobId)
     return result(
       jobId: job.jobId,
       fixtureId: job.fixtureId,
@@ -738,8 +739,8 @@ public final class VisionCutoutModule: Module {
       phaseDurations: phaseDurations,
       cancellationMark: mark,
       cancellationFinishedAt: finishedAt,
-      cleanupOutputAbsent: true,
-      tempDiagnostics: tempDiagnostics(jobId: job.jobId),
+      cleanupOutputAbsent: !diagnostics.jobOutputExists,
+      tempDiagnostics: diagnostics,
       finishedAt: finishedAt
     )
   }
