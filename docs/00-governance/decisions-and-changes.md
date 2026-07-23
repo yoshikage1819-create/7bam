@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.10
+**Version:** 0.1.11
 **Last updated:** 2026-07-23
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-025
+**Decision references:** DEC-001〜DEC-026
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -39,6 +39,7 @@
 | DEC-023 | 2026-07-22 | CONFIRMED / TECH GATE | Doodleは有効なPage lock中にPage上へ直接描き、Page revision内のdrawing layerとして保存する。βは固定pen、Undo / Redo、layer全消去だけとし、brush / palette / eraser / stroke単位選択、白紙Doodle asset、Doodle再配置を導入しない。Stickerは固定同梱setを基準とする。自己所有Photoの被写体切り抜きStickerは端末処理を第一候補にM4で技術検証し、品質・速度・Privacy・Accessibility・Dependency Gate通過時だけ追加する。他作者Sticker再利用は同一Private Group内だけ、作者の明示許可・username Credit・改変禁止・REV-004通過を必須とする | Doodleを最初からPage装飾として扱い、βのtool複雑性を抑えるため。Photo由来Stickerの価値は残しつつ、未検証のnative処理や外部Serviceを前提化しないため |
 | DEC-024 | 2026-07-23 | CONFIRMED | 長期ProjectのChat交代では、Repository専用`project-handoff` Skillを使用し、Git・files・test結果で検証した日時付きhandoffと簡潔な`PROJECT_STATE.md`を作る。既存のDecision logと`AGENTS.md`を重複正本化せず、routing fileから参照する | Chat履歴や自動要約だけへの依存を避け、非エンジニア中心のTeamでも現在地、決定、未完了作業、安全境界を再現可能にするため |
 | DEC-025 | 2026-07-23 | CONFIRMED | 新規コード実装は指揮官Chatから`C:\7bam`のCodex CLIへ指示し、ユーザーが処理をリアルタイム確認できる可視Local terminalで実行する。別Chat「コード」へ新しい実装指示を送らず、CLI完了後は指揮官ChatがRepository、Git、Test結果を再監査する | 実装過程の可視性を確保し、作業分割・実行・監査を同じ指揮系統で追跡可能にするため |
+| DEC-026 | 2026-07-23 | CONFIRMED / EXTERNAL SETUP DEFERRED | iOS bundle identifierを`com.kodaisaito.zine`とする。Apple Developer accountは費用のため現時点では作成せず、EAS / Apple login、credential、device登録、署名、native build、uploadは将来の明示承認まで実行しない | App identityを先に固定してlocal設定を再現可能にしつつ、未承認の費用と外部Account操作を発生させないため |
 
 ## Decision対象
 
@@ -130,3 +131,4 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.8 | 2026-07-22 | DEC-023としてPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を確定 |
 | 0.1.9 | 2026-07-23 | DEC-024としてRepository検証型の長期Project handoff運用を確定 |
 | 0.1.10 | 2026-07-23 | DEC-025として可視Local terminalのCodex CLI実装と指揮官再監査を確定 |
+| 0.1.11 | 2026-07-23 | DEC-026としてiOS bundle identifierとApple / EAS外部設定deferを確定 |
