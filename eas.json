@@ -1,0 +1,10 @@
+{
+  "build": {
+    "m4-device-measurement": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": false
+      }
+    }
+  }
+}

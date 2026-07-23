@@ -3,6 +3,9 @@
     "name": "7bam",
     "slug": "7bam",
     "version": "0.1.0",
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.kodaisaito.zine"
+    }
   }
 }
