@@ -6,7 +6,7 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work has moved to the independent M-005 Video Gate, beginning with the read-only `M5-VP-01` feasibility preflight.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate; `M5-VP-01` and `M5-VP-02a` are complete, and the next task is the read-only `M5-VP-02b` decision preflight.
 
 ## Current Objective
 
