@@ -10,14 +10,14 @@ PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD w
 
 ## Current Objective
 
-Audit the current Repository and M5 canonical requirements to identify the smallest safe local Video spike boundary. Classify each prerequisite as locally ready, source-decision required, or externally blocked without implementing Video, enabling its feature flag, uploading media, adding a dependency, or starting a paid/external service.
+Prepare `M5-VP-02b`, a read-only decision preflight for the processed Video output contract. Compare viable iOS/Expo boundaries and identify the decisions required for codec/container, resolution, byte policy, metadata, thumbnail, cancellation, and cleanup before any native/media dependency or implementation is authorized.
 
 ## Definition of Done
 
-- Produce a read-only M5 readiness matrix covering iOS trimming/compression, thumbnail generation, quarantine/inspection/promotion, cleanup, playback, accessibility, account/device needs, cost, secrets, and external operations.
-- Identify canonical TBDs that materially block implementation and do not infer codec, container, resolution, byte, retention, worker, or service choices.
+- Produce a concise decision packet that separates confirmed M5 invariants from unresolved output-policy choices.
+- Compare official iOS and Expo SDK 57 capabilities without treating picker, playback, thumbnail, or export APIs as proof of the complete product pipeline.
 - Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
-- Recommend exactly one small local follow-up task only if it can be completed without external operations, new dependency, cost, Secret, or Product decision.
+- Do not start native/media implementation until the smallest output contract and measurement acceptance criteria are explicit.
 - Continue to treat M4-DS-04 as HOLD/unpassed and M4-DS-05 as not started.
 
 ## Completed
@@ -39,12 +39,15 @@ Audit the current Repository and M5 canonical requirements to identify the small
 - `DEC-026`: the iOS bundle identifier is confirmed, while paid Apple Developer enrollment and all Apple / EAS external setup remain deferred.
 - `60caf2c`: the verified iOS identity, future measurement profile boundary, validation state, and deferred external setup were recorded in governance.
 - `DEC-027`: M4-DS-04 is held without changing its Gate result; active work moves to the independent M-005 Video read-only preflight while Video remains OFF.
+- `7bfaa0a`: phase checkpoint records M4 HOLD and the independent M5 preflight boundary.
+- `M5-VP-01`: read-only Repository and official-source feasibility preflight completed. The Repository had no Video implementation or media dependencies; local contract work was ready, while native output policy and server/external boundaries remained blocked by TBDs.
+- `3803c01` / `M5-VP-02a`: dependency-free fail-closed Video Gate contract and tests now reject original-source provenance, invalid 1–5 second boundaries, missing local evidence/idempotency, and incomplete server-policy evidence. Video remains OFF and no runtime operation is implemented.
 
 ## In Progress
 
-- `M5-VP-01` read-only Video Gate feasibility preflight. No Video implementation mutation or Codex CLI implementation task is active at this snapshot.
-- The preflight is comparing current code and configuration with M5 requirements `TST-025`–`TST-029` and `TST-052`–`TST-054`.
-- M4 source/configuration work remains preserved at `f26c698`; the associated state record is `60caf2c`.
+- No implementation mutation is active at this snapshot.
+- The next task is `M5-VP-02b`, a read-only output-profile and native-boundary decision preflight.
+- The contract at `3803c01` is a local safety boundary only. It does not pass M5 or validate picking, trimming, compression, thumbnail, upload, inspection, promotion, cleanup, playback, accessibility, or device behavior.
 
 ## Blocked
 
@@ -56,9 +59,9 @@ Audit the current Repository and M5 canonical requirements to identify the small
 
 ## Next Actions
 
-1. Complete `M5-VP-01` as a read-only audit against current code, configuration, Git state, and the M5 canonical requirements.
-2. Report locally ready boundaries, material source decisions, external blockers, unverified assumptions, and one smallest safe next task.
-3. If a local implementation task is ready, launch it through Codex CLI in a visible terminal and re-audit its Repository diff and validation after completion.
+1. Complete `M5-VP-02b` as a read-only comparison of processed output-profile options and native/Expo boundaries using current primary documentation.
+2. Ask the Product Owner only for choices that materially change compatibility, quality, Privacy, cost, or implementation scope.
+3. After an output contract is approved, select one dependency/native feasibility slice and run it through Codex CLI in a visible terminal.
 4. Keep Video feature OFF and do not upload original or processed media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
 5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
 
@@ -77,12 +80,20 @@ Audit the current Repository and M5 canonical requirements to identify the small
 - Which server/worker boundary will inspect duration, signature, bytes, codec, and malformed media, and what are its cost and Secret requirements?
 - What cleanup deadlines and retry/offline behavior are approved for failed, discarded, and abandoned quarantine media?
 - Which current local-only Video contract or state test can be implemented without prematurely deciding those TBDs?
+- Should the first processed-output candidate target H.264/AAC in an MPEG-4 container at a fixed resolution, or another explicitly approved compatibility/quality profile?
+- What thumbnail format/size and metadata-stripping evidence are required before local output can be considered ready for quarantine?
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
 
 Freshly executed during commander takeover and governance audit on 2026-07-23:
 
+- `node --test tests/video-gate.test.mjs` — passed, 9/9 at `3803c01`.
+- `npm.cmd test` — passed, 111/111 at `3803c01`.
+- `npm.cmd run typecheck` — passed at `3803c01`.
+- `npm.cmd run lint` — passed at `3803c01`.
+- `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` — passed with a 715-module iOS Metro export at `3803c01`; this did not compile or run native Video code.
+- `git show --check 3803c01`, `git diff --check`, and `git diff --cached --check` — passed.
 - `npm.cmd run lint` — passed.
 - `npm.cmd run typecheck` — passed.
 - `npm.cmd test` — passed, 102/102 at `f26c698`.
