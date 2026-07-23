@@ -1,0 +1,57 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# Dependencies
+node_modules/
+
+# Expo and generated bundles
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native credentials and secrets
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
+
+# Metro
+.metro-health-check*
+
+# Logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+
+# Local operating system files
+.DS_Store
+
+# TypeScript and tests
+*.tsbuildinfo
+coverage/
+
+# generated native folders
+/ios/
+/android/
+
+# Temporary scaffold and local scratch files
+.expo-scaffold/
+.tmp/
+
+# EAS upload boundary: protected concurrent-work files
+/artifacts/7bam-project-guide.html
+/data/gpt-5.6-benchmarks.csv
+/data/gpt-5.6-source-index.csv
+/docs/gpt-5.6-benchmark-report.md
+/docs/gpt-5.6-routing-policy.md
