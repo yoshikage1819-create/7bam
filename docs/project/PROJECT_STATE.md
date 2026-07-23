@@ -6,19 +6,19 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. Work has advanced from M0/M1 local mocks into the M4 Editor-expression technical slices. The current subphase is the M4-DS-04 Photo cutout feasibility Gate; product implementation M4-DS-05 has not started.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work has moved to the independent M-005 Video Gate, beginning with the read-only `M5-VP-01` feasibility preflight.
 
 ## Current Objective
 
-Hold the locally configured M4-DS-04 Photo cutout measurement prototype at `f26c698` without starting external setup. The iOS identity is fixed as `com.kodaisaito.zine`, but Apple Developer enrollment, EAS / Apple account operations, credentials, device registration, signing, native build, upload, and cost remain deferred until a later explicit approval.
+Audit the current Repository and M5 canonical requirements to identify the smallest safe local Video spike boundary. Classify each prerequisite as locally ready, source-decision required, or externally blocked without implementing Video, enabling its feature flag, uploading media, adding a dependency, or starting a paid/external service.
 
 ## Definition of Done
 
-- Add only the measurement evidence needed to avoid wasting the first external iOS build; do not add product Photo selection or M4-DS-05 behavior.
-- Preserve local-module isolation, optional-module fail-closed behavior, cancellation/late-result suppression, and temporary cleanup.
-- Keep EAS, Apple credential, device registration, cost, and visual-quality decisions behind explicit approval.
-- Re-run local validation and static autolinking checks before any build request.
-- Continue to treat M4-DS-04 as unpassed and M4-DS-05 as not started.
+- Produce a read-only M5 readiness matrix covering iOS trimming/compression, thumbnail generation, quarantine/inspection/promotion, cleanup, playback, accessibility, account/device needs, cost, secrets, and external operations.
+- Identify canonical TBDs that materially block implementation and do not infer codec, container, resolution, byte, retention, worker, or service choices.
+- Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
+- Recommend exactly one small local follow-up task only if it can be completed without external operations, new dependency, cost, Secret, or Product decision.
+- Continue to treat M4-DS-04 as HOLD/unpassed and M4-DS-05 as not started.
 
 ## Completed
 
@@ -37,26 +37,30 @@ Hold the locally configured M4-DS-04 Photo cutout measurement prototype at `f26c
 - `f26c698` / `M4-DS-04p-03b`: `app.json` now resolves the approved iOS bundle identifier `com.kodaisaito.zine`; `eas.json` contains only the future `m4-device-measurement` internal physical-device profile, with a fail-closed static configuration test.
 - `DEC-025`: future code implementation is run through Codex CLI in a visible local terminal and re-audited by the commander Chat instead of being delegated to the separate code Chat.
 - `DEC-026`: the iOS bundle identifier is confirmed, while paid Apple Developer enrollment and all Apple / EAS external setup remain deferred.
+- `60caf2c`: the verified iOS identity, future measurement profile boundary, validation state, and deferred external setup were recorded in governance.
+- `DEC-027`: M4-DS-04 is held without changing its Gate result; active work moves to the independent M-005 Video read-only preflight while Video remains OFF.
 
 ## In Progress
 
-- No implementation mutation is active at this snapshot. The next Gate requires an approved native build and iOS 17+ device measurement; source readiness does not itself pass M4-DS-04.
-- Local iOS identity and the minimal future internal-device EAS profile are present and statically tested. EAS CLI is unavailable locally, and no Expo / Apple account, credential, signing, or profile behavior has been validated.
-- The local `.easignore` upload boundary is present and statically tested, but no EAS upload or runtime exclusion behavior has been validated.
+- `M5-VP-01` read-only Video Gate feasibility preflight. No Video implementation mutation or Codex CLI implementation task is active at this snapshot.
+- The preflight is comparing current code and configuration with M5 requirements `TST-025`–`TST-029` and `TST-052`–`TST-054`.
+- M4 source/configuration work remains preserved at `f26c698`; the associated state record is `60caf2c`.
 
 ## Blocked
 
 - Native Swift compile, Apple Vision execution, iOS device measurements, and visual quality cannot be validated in the current Windows-only environment.
 - The Product Owner has not created a paid Apple Developer account because of cost. EAS Build, Apple enrollment/account/credential operations, device registration, signing, and any associated cost require a later explicit approval before external action.
 - Human review remains required for cutout edge quality and final visual acceptance.
+- M5 codec/container allowlist, resolution/byte limits, processing target, cleanup timing, and several failure/retry details remain TBD in canonical documents.
+- M5 worker, cost, Privacy, processor, Secret, quarantine, and external-service choices are not approved. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 
 ## Next Actions
 
-1. Keep M4-DS-04 blocked without creating an Apple Developer account or invoking EAS until the Product Owner later approves enrollment and possible cost.
-2. After that approval, confirm Expo account/quota, Apple Developer access, signing permission, iOS 17+ device, Developer Mode, and registration without exposing credentials.
-3. Install or use EAS CLI only after explicit approval, validate the committed internal-device profile and `.easignore`, then stop again before any billable build or upload if cost is possible.
-4. Run one approved native compile/build, then execute the dependency-free harness on the approved iOS 17+ device and collect the 10-run, cancellation, memory, cleanup, orientation, and P3/HDR evidence.
-5. Obtain the human visual-quality decision with real person, pet, hair, and general-object fixtures before considering M4-DS-04 passed. Keep real Photo Picker, formal Sticker Asset, Page Placement, and M4-DS-05 out of scope until the Gate passes.
+1. Complete `M5-VP-01` as a read-only audit against current code, configuration, Git state, and the M5 canonical requirements.
+2. Report locally ready boundaries, material source decisions, external blockers, unverified assumptions, and one smallest safe next task.
+3. If a local implementation task is ready, launch it through Codex CLI in a visible terminal and re-audit its Repository diff and validation after completion.
+4. Keep Video feature OFF and do not upload original or processed media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
+5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
 
 ## Active Decisions
 
@@ -65,15 +69,15 @@ Hold the locally configured M4-DS-04 Photo cutout measurement prototype at `f26c
 - `DEC-024` — long-running chat handoffs use repository-verified checkpoints and a concise current-state snapshot without duplicating existing canonical decisions or operating rules.
 - `DEC-025` — new code implementation runs through Codex CLI in a visible local terminal and is re-audited by the commander Chat.
 - `DEC-026` — iOS identity is `com.kodaisaito.zine`; paid Apple Developer enrollment and Apple / EAS external setup are deferred.
+- `DEC-027` — M4-DS-04 remains HOLD/unpassed and M4-DS-05 remains not started while active work moves to the independent M-005 read-only preflight; Video remains feature OFF.
 
 ## Open Questions
 
-- Does the current Swift module compile under Expo SDK 57 / RN 0.86 New Architecture in a real development build?
-- Which available iPhone is the oldest supported iOS 17+ test device?
-- When budget permits, will the Product Owner approve paid Apple Developer enrollment and the first EAS/native build cost?
-- What processing-time, memory, output-size, orientation, HDR/color, and cancellation results occur on device?
-- Does cutout quality for people, pets, hair, and general objects pass human visual review?
-- What production pixel/byte limits and retention details should be accepted if the Gate passes?
+- Which M5 device-side codec/container, resolution, byte, and compression profile should become the accepted output contract?
+- Which server/worker boundary will inspect duration, signature, bytes, codec, and malformed media, and what are its cost and Secret requirements?
+- What cleanup deadlines and retry/offline behavior are approved for failed, discarded, and abandoned quarantine media?
+- Which current local-only Video contract or state test can be implemented without prematurely deciding those TBDs?
+- M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
 
@@ -113,4 +117,4 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Latest Handoff
 
-[2026-07-23-0946-project-handoff.md](../handoffs/2026-07-23-0946-project-handoff.md)
+[2026-07-23-1638-project-handoff.md](../handoffs/2026-07-23-1638-project-handoff.md)
