@@ -1,0 +1,4 @@
+interface:
+  display_name: "Project Handoff"
+  short_description: "Verify and transfer long-running project state"
+  default_prompt: "Use $project-handoff to verify this repository and create a safe handoff for a new commander chat."

@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.8
-**Last updated:** 2026-07-22
+**Version:** 0.1.9
+**Last updated:** 2026-07-23
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-023
+**Decision references:** DEC-007〜DEC-024
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -28,6 +28,8 @@
 | β運用、Admin、Analytics、配布 | [Beta operations](05-operations/beta-operations-admin-analytics.md) | DRAFT |
 | Backup、Restore、Migration、Rollback | [Recovery](05-operations/recovery-migrations-rollbacks.md) | DRAFT |
 | Milestone、Codex Work package | [Delivery](06-delivery/milestones-and-work-packages.md) | DRAFT |
+| 現在の実装状態 | [Project state](project/PROJECT_STATE.md) | CURRENT SNAPSHOT |
+| 長期Chatの引き継ぎ | [Project handoffs](handoffs/README.md) | OPERATIONAL |
 
 ## 作業別に読む順番
 
@@ -112,3 +114,4 @@
 | 0.1.6 | 2026-07-21 | DEC-021に基づき現行7bamと旧Mewri / 旧7bamの文書ルートを分離 |
 | 0.1.7 | 2026-07-22 | DEC-022に基づきEditorのDoodle / Sticker実装計画と再利用Gateを追加 |
 | 0.1.8 | 2026-07-22 | DEC-023に基づきDoodle / Stickerのβ操作、Photo切り抜きGate、再利用scopeを確定 |
+| 0.1.9 | 2026-07-23 | DEC-024に基づき現在状態と長期Chat handoffのRepository内ルートを追加 |

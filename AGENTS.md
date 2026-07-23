@@ -1,13 +1,13 @@
 # 7bam Codex Working Agreement
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.5
-**Last updated:** 2026-07-22
+**Version:** 0.1.6
+**Last updated:** 2026-07-23
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Codexの作業範囲、安全境界、検証・報告規則  
 **Related documents:** [文書索引](docs/INDEX.md)、[実装計画](docs/06-delivery/milestones-and-work-packages.md)  
 **Source references:** SRC-001、OpenAI Codex公式ガイダンス  
-**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-023
+**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-024
 **Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-013
 
 ## Codex requirements
@@ -176,6 +176,15 @@ Approval needed:
 次に人間承認が必要な操作
 ~~~
 
+## Long-running project handoffs
+
+- `docs/project/PROJECT_STATE.md`を実Repositoryの現在状態と一致させる。
+- 永続的な設計・Product・運用判断は`docs/project/DECISIONS.md`が示す正本へ記録する。
+- 新Chatへの引き継ぎ、主要Phase完了、大きなcontext reset前、複数工程が蓄積した時は`project-handoff` Skillを使用する。
+- Chat履歴だけを正本にせず、files、Git、test結果で状態を再確認する。
+- 引き継ぎ終了前に、後継Chatがそのまま使える開始Promptを作成する。
+- 引き継ぎfileを作成し、後継Chatへ読むよう指示するまでは、contextが継承されたと主張しない。
+
 ## TBD
 
 - Repository確認後の実コマンド。
@@ -195,3 +204,4 @@ Approval needed:
 | 0.1.3 | 2026-07-21 | DEC-021に基づき旧Mewri / 旧7bamとglobal skillの隔離境界を追加 |
 | 0.1.4 | 2026-07-22 | DEC-022に基づきEditorのDoodle / Sticker計画と再利用Gateを追加 |
 | 0.1.5 | 2026-07-22 | DEC-023に基づきPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用境界を確定 |
+| 0.1.6 | 2026-07-23 | DEC-024に基づき長期ProjectのRepository検証型handoff運用を追加 |
