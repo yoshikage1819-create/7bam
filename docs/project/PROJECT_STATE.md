@@ -33,13 +33,14 @@ Hold the source-ready checkpoint for the M4-DS-04 Photo cutout measurement proto
 - `18d7b33`: dependency-free one-build measurement harness added process-footprint sampling, true-alpha inspection, cancellation latency, cleanup/residue diagnostics, invalid/high-workload/orientation/P3-HDR synthetic fixtures, 10-run history, and device/lifecycle metadata.
 - `7a33dab`: cancellation terminal results now derive cleanup absence and temp evidence from one diagnostics snapshot; fail-closed validation and negative tests reject contradictory cleanup metadata.
 - `M4-DS-04p-02b` / `M4-DS-04p-02c`: local source-readiness implementation and commander audit completed. No Critical or High source finding remains from the current static audit.
+- `0500ce9` / `M4-DS-04p-03a`: root `.easignore` now preserves the complete `.gitignore` boundary and adds exact root-anchored exclusions for the five protected concurrent-work files. A dependency-free static test guards the boundary.
 - `DEC-025`: future code implementation is run through Codex CLI in a visible local terminal and re-audited by the commander Chat instead of being delegated to the separate code Chat.
 
 ## In Progress
 
 - No implementation mutation is active at this snapshot. The next Gate requires an approved native build and iOS 17+ device measurement; source readiness does not itself pass M4-DS-04.
 - EAS build configuration is not ready: `eas.json` and an approved explicit iOS bundle identifier are absent, and the current prebuild config resolves only a placeholder identifier.
-- Before any EAS upload, `.easignore` must preserve the `.gitignore` boundary and explicitly exclude the five protected concurrent-work files.
+- The local `.easignore` upload boundary is present and statically tested, but no EAS upload or runtime exclusion behavior has been validated.
 
 ## Blocked
 
@@ -51,7 +52,7 @@ Hold the source-ready checkpoint for the M4-DS-04 Photo cutout measurement proto
 
 1. Obtain a Product Owner decision for the explicit iOS bundle identifier and approval for the first external native-build boundary.
 2. Confirm Expo account/quota, Apple Developer access, signing permission, iOS 17+ device, Developer Mode, registration, and possible cost without exposing credentials.
-3. After approval, prepare a separate internal-device EAS profile and `.easignore` exact exclusions as an isolated configuration task; do not include the five protected files in an upload.
+3. After approval, prepare a separate internal-device EAS profile as an isolated configuration task and re-check the committed `.easignore` boundary before any upload.
 4. Run one native compile/build, then execute the dependency-free harness on the approved iOS 17+ device and collect the 10-run, cancellation, memory, cleanup, orientation, and P3/HDR evidence.
 5. Obtain the human visual-quality decision with real person, pet, hair, and general-object fixtures before considering M4-DS-04 passed. Keep real Photo Picker, formal Sticker Asset, Page Placement, and M4-DS-05 out of scope until the Gate passes.
 
@@ -77,8 +78,9 @@ Freshly executed during commander takeover and governance audit on 2026-07-23:
 
 - `npm.cmd run lint` — passed.
 - `npm.cmd run typecheck` — passed.
-- `npm.cmd test` — passed, 100/100 at `7a33dab`.
+- `npm.cmd test` — passed, 101/101 at `0500ce9`.
 - `node --test tests/vision-cutout-prototype.test.mjs` — passed, 14/14 at `7a33dab`.
+- `node --test tests/eas-upload-boundary.test.mjs` — passed, 1/1 at `0500ce9`.
 - Expo Modules Autolinking `resolve` and `verify` for Apple/iOS — passed and found `vision-cutout` at `7a33dab`.
 - `git diff --check` and `git diff --cached --check` — passed.
 
