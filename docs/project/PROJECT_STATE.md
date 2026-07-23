@@ -10,14 +10,14 @@ PHASE 6 implementation is active. Work has advanced from M0/M1 local mocks into 
 
 ## Current Objective
 
-Perform `M4-DS-04p-02a`, a read-only native-build preflight for commit `a94239e`. Audit Swift compile readiness, Expo CNG/EAS requirements, measurement readiness, account/device prerequisites, external actions, and possible cost before any iOS development build is started.
+Resolve the `SOURCE FIX REQUIRED` result from read-only preflight `M4-DS-04p-02a` without starting an external build. First delegate a bounded native measurement-metadata slice to the separate code task. Keep EAS configuration blocked until an explicit bundle identifier and account/device/cost approvals exist.
 
 ## Definition of Done
 
-- Classify the preflight as `READY FOR APPROVAL`, `SOURCE FIX REQUIRED`, `ACCOUNT / DEVICE BLOCKED`, or `HOLD`.
-- Identify any source correction required before consuming an external iOS build.
-- Separate locally decidable technical work from EAS, Apple credential, device, cost, and visual-quality gates.
-- Produce a one-build device checklist without changing files or starting external actions.
+- Add only the measurement evidence needed to avoid wasting the first external iOS build; do not add product Photo selection or M4-DS-05 behavior.
+- Preserve local-module isolation, optional-module fail-closed behavior, cancellation/late-result suppression, and temporary cleanup.
+- Keep EAS, Apple credential, device registration, cost, and visual-quality decisions behind explicit approval.
+- Re-run local validation and static autolinking checks before any build request.
 - Continue to treat M4-DS-04 as unpassed and M4-DS-05 as not started.
 
 ## Completed
@@ -28,12 +28,13 @@ Perform `M4-DS-04p-02a`, a read-only native-build preflight for commit `a94239e`
 - Page-local fixed-pen Doodle, shared 20-operation history, local revision/conflict mock, and SVG freehand slice.
 - Provisional code-native bundled Sticker Placement sharing the Doodle history.
 - `a94239e`: compile-ready Apple Vision cutout prototype scaffold with synthetic fixtures, cancel/late-result suppression, private temporary PNG, cleanup, optional-module fail-closed behavior, and isolated harness.
-- Repository-local `project-handoff` Skill, routing files, current-state snapshot, and verified checkpoints are prepared in the current uncommitted change set.
+- `5644bd7`: repository-local `project-handoff` Skill, routing files, current-state snapshot, and verified checkpoints committed as an isolated 13-file governance change.
+- `M4-DS-04p-02a`: read-only build preflight completed with result `SOURCE FIX REQUIRED`. Static Expo SDK 57 autolinking and module DSL checks passed; no definite Swift source compile blocker was found, but native compilation remains unverified.
 
 ## In Progress
 
-- No implementation mutation is active. The next planned task is the read-only `M4-DS-04p-02a` preflight.
-- The project-handoff infrastructure and checkpoints are uncommitted and require an isolated local review/commit before they are durable in Git history.
+- No implementation mutation is active at this snapshot. The next bounded implementation is native measurement metadata for the existing M4-DS-04 prototype, delegated to the separate code task.
+- EAS build configuration is not ready: `eas.json` and an approved explicit iOS bundle identifier are absent, and the current prebuild config resolves only a placeholder identifier.
 
 ## Blocked
 
@@ -43,11 +44,11 @@ Perform `M4-DS-04p-02a`, a read-only native-build preflight for commit `a94239e`
 
 ## Next Actions
 
-1. Review and create an isolated local commit for the project-handoff Skill and documentation changes; do not include the five protected parallel-work files.
-2. Run the read-only `M4-DS-04p-02a` build preflight against `a94239e` and the committed handoff baseline.
-3. If `SOURCE FIX REQUIRED`, implement only the minimum local technical correction and rerun local validation.
-4. If `READY FOR APPROVAL`, request approval only for required external account/credential actions and possible build cost.
-5. Run `M4-DS-04p-02b` on an iOS 17+ device, then obtain the human visual-quality decision before considering M4-DS-04 passed.
+1. Delegate `M4-DS-04p-02a-fix-01`: add the minimum native/TypeScript measurement metadata needed for device, OS, memory, cancellation, and cleanup evidence without new dependencies or external actions.
+2. Review that isolated code result and local commit; keep real Photo Picker, formal Sticker Asset, Page Placement, EAS setup, and M4-DS-05 out of scope.
+3. Obtain a Product Owner decision for the explicit iOS bundle identifier, then prepare a separate internal-device EAS profile only after that decision.
+4. Confirm Expo account/quota, Apple Developer access, signing permission, iOS 17+ device, Developer Mode, registration, and possible cost before external action.
+5. Run `M4-DS-04p-02b` on an iOS 17+ device only after source readiness, then obtain the human visual-quality decision before considering M4-DS-04 passed.
 
 ## Active Decisions
 
@@ -66,12 +67,21 @@ Perform `M4-DS-04p-02a`, a read-only native-build preflight for commit `a94239e`
 
 ## Verification Status
 
-Freshly executed for the 09:46 handoff on 2026-07-23:
+Freshly executed during commander takeover and governance audit on 2026-07-23:
 
 - `npm.cmd run lint` — passed.
 - `npm.cmd run typecheck` — passed.
 - `npm.cmd test` — passed, 98/98.
 - `git diff --check` and `git diff --cached --check` — passed.
+
+Read-only `M4-DS-04p-02a` preflight on 2026-07-23:
+
+- No application/config change exists between `a94239e` and the governance-only successor commit.
+- Expo Modules Autolinking `resolve` and `verify` for Apple/iOS — passed and found `vision-cutout`.
+- Expo prebuild config — found the local module but exposed missing explicit app identity as `com.placeholder.appid`.
+- Expo Modules Core SDK 57 source — confirmed `AsyncFunction.runOnQueue` and `OnDestroy` availability.
+- Swift/Xcode/CocoaPods/EAS CLI — unavailable in the current Windows environment; native compile was not run.
+- Current harness records duration, dimensions, output bytes, MIME, and alpha, but not sufficient device/OS, memory, cancellation-latency, cleanup-verification, real-fixture, orientation, HDR/color, or repeated-run evidence for the first external build.
 
 Previously executed during the 09:15 initial handoff on 2026-07-23:
 
@@ -79,7 +89,7 @@ Previously executed during the 09:15 initial handoff on 2026-07-23:
 - `quick_validate.py` for `project-handoff` with UTF-8 mode — passed.
 - Handoff template — 19 required numbered headings found.
 
-The Metro export does not compile Swift or prove native iOS behavior. The existing `MODULE_TYPELESS_PACKAGE_JSON` warning remains non-blocking and is not a reason to add `type: module` without a separate compatibility review.
+The Metro export does not compile Swift or prove native iOS behavior. The existing `MODULE_TYPELESS_PACKAGE_JSON` warning remains non-blocking and is not a reason to add `type: module` without a separate compatibility review. M4-DS-04 remains unpassed and M4-DS-05 remains not started.
 
 ## Last Updated
 
