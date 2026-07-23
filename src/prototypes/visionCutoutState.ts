@@ -33,8 +33,13 @@ export type VisionCutoutPrototypeAction =
   | { jobId: string; type: 'start' }
   | { type: 'cancel-requested' }
   | { jobId: string; result: unknown; type: 'native-result' }
-  | { jobId: string; type: 'cleanup-completed' }
-  | { errorCode: string; jobId?: string; type: 'operation-failed' };
+  | { cleanupOutputAbsent: true; jobId: string; type: 'cleanup-completed' }
+  | {
+      cleanupOutputAbsent?: boolean;
+      errorCode: string;
+      jobId?: string;
+      type: 'operation-failed';
+    };
 
 export const initialVisionCutoutPrototypeState = Object.freeze({
   selectedFixtureId: visionCutoutFixtureIds[0],
@@ -86,7 +91,13 @@ export function reduceVisionCutoutPrototype(
         ...state,
         activeJobId: undefined,
         errorCode: undefined,
-        result: undefined,
+        result: state.result
+          ? {
+              ...state.result,
+              cleanupOutputAbsent: action.cleanupOutputAbsent,
+              outputLocalUri: undefined,
+            }
+          : undefined,
         status: 'cleaned',
       };
     case 'operation-failed':
@@ -97,7 +108,9 @@ export function reduceVisionCutoutPrototype(
         ...state,
         activeJobId: undefined,
         errorCode: action.errorCode,
-        result: action.errorCode === 'cleanup-failed' ? state.result : undefined,
+        result: action.errorCode === 'cleanup-failed' && state.result
+          ? { ...state.result, cleanupOutputAbsent: action.cleanupOutputAbsent }
+          : undefined,
         status: 'failed',
       };
   }
@@ -133,8 +146,36 @@ export function validateVisionCutoutSucceededResult(
     isFiniteNonNegative(value.durationMs) &&
     isPositiveInteger(value.inputWidth) && isPositiveInteger(value.inputHeight) &&
     isPositiveInteger(value.outputWidth) && isPositiveInteger(value.outputHeight) &&
-    isPositiveInteger(value.outputBytes) && value.mime === 'image/png' && value.alpha === true &&
+    isPositiveInteger(value.outputBytes) && value.mime === 'image/png' &&
+    validateTrueAlpha(value) && validateProcessFootprint(value) &&
+    validatePhaseDurations(value.phaseDurations) &&
+    value.fixtureSource === 'synthetic' && value.realFixtureAvailability === 'not-provided' &&
+    typeof value.fixtureColorSpace === 'string' && value.fixtureColorSpace.length > 0 &&
+    ['standard', 'extended'].includes(value.fixtureDynamicRange ?? '') &&
+    ['up', 'right'].includes(value.fixtureOrientation ?? '') &&
+    value.jobOutputExists === true &&
+    isNonNegativeInteger(value.prototypeTempEntryCount) &&
+    isNonNegativeInteger(value.prototypeTempBytes) &&
+    isNonNegativeInteger(value.prototypeTempResidueCount) &&
     typeof value.outputLocalUri === 'string' && isPrototypeFileUri(value.outputLocalUri);
+}
+
+export function validateVisionCutoutCancelledResult(
+  value: unknown,
+  expectedJobId: string,
+  expectedFixtureId: VisionCutoutFixtureId,
+): value is VisionCutoutNativeResult {
+  if (!isResultRecord(value) || value.status !== 'cancelled' || value.supported !== true) {
+    return false;
+  }
+  return value.jobId === expectedJobId && value.fixtureId === expectedFixtureId &&
+    areOrderedTimestamps(value.startedAt, value.finishedAt) &&
+    typeof value.cancellationRequestedAt === 'string' &&
+    typeof value.cancellationFinishedAt === 'string' &&
+    areOrderedTimestamps(value.cancellationRequestedAt, value.cancellationFinishedAt) &&
+    value.cancellationFinishedAt === value.finishedAt &&
+    isFiniteNonNegative(value.cancellationLatencyMs ?? Number.NaN) &&
+    value.outputLocalUri === undefined;
 }
 
 export function validateVisionCutoutCapability(
@@ -150,7 +191,14 @@ export function validateVisionCutoutCapability(
   if (candidate.supported) {
     return candidate.nativeModuleAvailable && candidate.platform === 'ios' &&
       candidate.ios17OrLater && candidate.visionApiAvailable &&
-      candidate.unsupportedReason === undefined;
+      candidate.unsupportedReason === undefined &&
+      typeof candidate.iosSystemVersion === 'string' && candidate.iosSystemVersion.length > 0 &&
+      typeof candidate.hardwareModelIdentifier === 'string' &&
+      candidate.hardwareModelIdentifier.length > 0 &&
+      ['nominal', 'fair', 'serious', 'critical', 'unknown'].includes(candidate.thermalState ?? '') &&
+      candidate.realFixtureAvailability === 'not-provided' &&
+      candidate.batteryMetadataOnly === true &&
+      ['unknown', 'unplugged', 'charging', 'full'].includes(candidate.batteryState ?? '');
   }
   return ['module-unavailable', 'not-ios', 'ios-version-below-17', 'vision-api-unavailable']
     .includes(candidate.unsupportedReason ?? '');
@@ -166,6 +214,18 @@ function reduceNativeResult(
   if (state.status === 'cancelling') {
     if (result.status === 'cancelling') {
       return state;
+    }
+    if (
+      result.status === 'cancelled' &&
+      validateVisionCutoutCancelledResult(result, jobId, state.selectedFixtureId)
+    ) {
+      return {
+        ...state,
+        activeJobId: undefined,
+        errorCode: result.errorCode ?? 'cancelled',
+        result,
+        status: 'cancelled',
+      };
     }
     return {
       ...state,
@@ -253,6 +313,45 @@ function isFiniteNonNegative(value: number) {
 
 function isPositiveInteger(value: unknown) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function isNonNegativeInteger(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function validateTrueAlpha(value: VisionCutoutNativeResult) {
+  return value.alpha === true && value.alphaChannelPresent === true &&
+    isPositiveInteger(value.alphaPixelCount) &&
+    isPositiveInteger(value.transparentPixelCount) &&
+    isPositiveInteger(value.nonTransparentPixelCount) &&
+    isNonNegativeInteger(value.alphaMin) && (value.alphaMin ?? 255) < 255 &&
+    isNonNegativeInteger(value.alphaMax) && (value.alphaMax ?? 0) <= 255 &&
+    (value.alphaMax ?? 0) > 0 &&
+    (value.transparentPixelCount ?? 0) <= (value.alphaPixelCount ?? 0) &&
+    (value.nonTransparentPixelCount ?? 0) <= (value.alphaPixelCount ?? 0);
+}
+
+function validateProcessFootprint(value: VisionCutoutNativeResult) {
+  return isPositiveInteger(value.processFootprintBeforeBytes) &&
+    isPositiveInteger(value.processFootprintAfterBytes) &&
+    isPositiveInteger(value.processFootprintMaxSampledBytes) &&
+    (value.processFootprintMaxSampledBytes ?? 0) >= (value.processFootprintBeforeBytes ?? 0) &&
+    (value.processFootprintMaxSampledBytes ?? 0) >= (value.processFootprintAfterBytes ?? 0) &&
+    isPositiveInteger(value.memorySamplingIntervalMs) &&
+    isPositiveInteger(value.memorySampleCount) && (value.memorySampleCount ?? 0) >= 2;
+}
+
+function validatePhaseDurations(value: VisionCutoutNativeResult['phaseDurations']) {
+  if (!value) return false;
+  return [
+    value.fixtureRenderMs,
+    value.visionRequestMs,
+    value.maskedImageGenerationMs,
+    value.outputRenderMs,
+    value.alphaInspectionMs,
+    value.pngEncodingMs,
+    value.tempFileWriteMs,
+  ].every((duration) => typeof duration === 'number' && isFiniteNonNegative(duration));
 }
 
 function isPrototypeFileUri(value: string) {

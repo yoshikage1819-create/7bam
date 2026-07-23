@@ -8,15 +8,22 @@ import {
   createVisionCutoutUnmountPlan,
   initialVisionCutoutPrototypeState,
   reduceVisionCutoutPrototype,
+  validateVisionCutoutCancelledResult,
   validateVisionCutoutCapability,
   validateVisionCutoutSucceededResult,
 } from '../src/prototypes/visionCutoutState.ts';
 
 const supportedCapability = Object.freeze({
+  batteryMetadataOnly: true,
+  batteryState: 'unplugged',
+  hardwareModelIdentifier: 'iPhone16,1',
   ios17OrLater: true,
+  iosSystemVersion: '17.5.1',
   nativeModuleAvailable: true,
   platform: 'ios',
+  realFixtureAvailability: 'not-provided',
   supported: true,
+  thermalState: 'nominal',
   visionApiAvailable: true,
 });
 
@@ -32,21 +39,55 @@ function readyState() {
 function successfulResult(jobId = 'prototype-cutout-job-1', overrides = {}) {
   return {
     alpha: true,
+    alphaChannelPresent: true,
+    alphaMax: 255,
+    alphaMin: 0,
+    alphaPixelCount: 95200,
+    batteryMetadataOnly: true,
+    batteryState: 'unplugged',
     durationMs: 125,
     finishedAt: '2026-07-22T01:00:00.125Z',
+    fixtureColorSpace: 'device-rgb',
+    fixtureDynamicRange: 'standard',
     fixtureId: 'foreground-shape',
+    fixtureOrientation: 'up',
+    fixtureSource: 'synthetic',
+    hardwareModelIdentifier: 'iPhone16,1',
     inputHeight: 512,
     inputWidth: 512,
+    iosSystemVersion: '17.5.1',
     jobId,
+    jobOutputExists: true,
+    memorySampleCount: 5,
+    memorySamplingIntervalMs: 50,
     mime: 'image/png',
+    nonTransparentPixelCount: 48000,
     outputBytes: 2048,
     outputHeight: 340,
     outputLocalUri:
       `file:///private/cache/vision-cutout-prototype/${jobId}-token.png`,
     outputWidth: 280,
+    phaseDurations: {
+      alphaInspectionMs: 2,
+      fixtureRenderMs: 1,
+      maskedImageGenerationMs: 18,
+      outputRenderMs: 3,
+      pngEncodingMs: 4,
+      tempFileWriteMs: 1,
+      visionRequestMs: 90,
+    },
+    processFootprintAfterBytes: 120000000,
+    processFootprintBeforeBytes: 100000000,
+    processFootprintMaxSampledBytes: 130000000,
+    prototypeTempBytes: 2048,
+    prototypeTempEntryCount: 1,
+    prototypeTempResidueCount: 0,
+    realFixtureAvailability: 'not-provided',
     startedAt: '2026-07-22T01:00:00.000Z',
     status: 'succeeded',
     supported: true,
+    thermalState: 'nominal',
+    transparentPixelCount: 47200,
     ...overrides,
   };
 }
@@ -171,7 +212,7 @@ test('a stale job result cannot replace a newer active job', () => {
   assert.strictEqual(stale, processing);
 });
 
-test('success metadata rejects non-finite, non-PNG, non-alpha, and unsafe output values', () => {
+test('success metadata rejects invalid memory, non-PNG, channel-only alpha, and unsafe output values', () => {
   const jobId = 'prototype-cutout-job-1';
   assert.equal(
     validateVisionCutoutSucceededResult(successfulResult(jobId), jobId, 'foreground-shape'),
@@ -183,6 +224,11 @@ test('success metadata rejects non-finite, non-PNG, non-alpha, and unsafe output
     successfulResult(jobId, { outputBytes: Number.POSITIVE_INFINITY }),
     successfulResult(jobId, { mime: 'image/jpeg' }),
     successfulResult(jobId, { alpha: false }),
+    successfulResult(jobId, { transparentPixelCount: 0 }),
+    successfulResult(jobId, { alphaMin: 255 }),
+    successfulResult(jobId, { processFootprintMaxSampledBytes: 1 }),
+    successfulResult(jobId, { memorySampleCount: 1 }),
+    successfulResult(jobId, { jobOutputExists: false }),
     successfulResult(jobId, { outputLocalUri: 'https://example.invalid/cutout.png' }),
     successfulResult(jobId, { outputLocalUri: 'file:///private/cache/vision-cutout-prototype/../escape.png' }),
   ]) {
@@ -216,12 +262,45 @@ test('cleanup clears the temporary output URI from state', () => {
     type: 'native-result',
   });
   const cleaned = reduceVisionCutoutPrototype(succeeded, {
+    cleanupOutputAbsent: true,
     jobId: 'prototype-cutout-job-1',
     type: 'cleanup-completed',
   });
 
   assert.equal(cleaned.status, 'cleaned');
-  assert.equal(cleaned.result, undefined);
+  assert.equal(cleaned.result?.cleanupOutputAbsent, true);
+  assert.equal(cleaned.result?.outputLocalUri, undefined);
+});
+
+test('cancel terminal result records monotonic requested-to-terminal latency', () => {
+  const cancelled = {
+    cancellationFinishedAt: '2026-07-22T01:00:00.120Z',
+    cancellationLatencyMs: 20,
+    cancellationRequestedAt: '2026-07-22T01:00:00.100Z',
+    durationMs: 120,
+    finishedAt: '2026-07-22T01:00:00.120Z',
+    fixtureId: 'high-workload',
+    jobId: 'prototype-cutout-job-1',
+    startedAt: '2026-07-22T01:00:00.000Z',
+    status: 'cancelled',
+    supported: true,
+  };
+  assert.equal(
+    validateVisionCutoutCancelledResult(
+      cancelled,
+      'prototype-cutout-job-1',
+      'high-workload',
+    ),
+    true,
+  );
+  assert.equal(
+    validateVisionCutoutCancelledResult(
+      { ...cancelled, cancellationLatencyMs: Number.NaN },
+      'prototype-cutout-job-1',
+      'high-workload',
+    ),
+    false,
+  );
 });
 
 test('cleanup failure retains the job URI so cleanup can be retried', () => {
@@ -296,12 +375,34 @@ test('static source inspection documents scaffold boundaries but does not prove 
   assert.match(swiftSource, /#available\(iOS 17\.0/);
   assert.match(swiftSource, /request\?\.cancel\(\)/);
   assert.match(swiftSource, /vision-cutout-prototype/);
+  assert.match(swiftSource, /TASK_VM_INFO/);
+  assert.match(swiftSource, /ProcessFootprintProbe/);
+  assert.match(swiftSource, /memorySamplingIntervalMs/);
+  assert.match(swiftSource, /transparentPixelCount/);
+  assert.match(swiftSource, /minAlpha < 255/);
+  assert.match(swiftSource, /cancellationLatencyMs/);
+  assert.match(swiftSource, /prototypeTempResidueCount/);
+  assert.match(swiftSource, /visionErrorDomain/);
+  assert.match(swiftSource, /"high-workload"/);
+  assert.match(swiftSource, /orientation = \.right/);
+  assert.match(swiftSource, /extendedLinearDisplayP3/);
   assert.doesNotMatch(swiftSource, /fatalError|URLSession|https?:\/\//);
   assert.match(moduleSource, /requireOptionalNativeModule/);
   assert.match(screenSource, /Synthetic fixture only/);
   assert.match(screenSource, /accessibilityRole="button"/);
   assert.match(screenSource, /accessibilityState=/);
   assert.match(screenSource, /accessible=\{false\}/);
+  assert.match(screenSource, /Run 10 serial/);
+  assert.match(screenSource, /index < 10/);
+  assert.match(screenSource, /cold-first-run/);
+  assert.match(screenSource, /AppState\.addEventListener\('change'/);
+  assert.match(screenSource, /AppState\.addEventListener\('memoryWarning'/);
+  assert.match(screenSource, /bestEffortCleanup/);
+  assert.match(screenSource, /catch \{\s+cleanupResult = await bestEffortCleanup\(jobId\)/);
+  assert.match(screenSource, /fixtureId === 'invalid-fixture'/);
+  assert.match(screenSource, /Alpha checkerboard preview/);
+  assert.match(screenSource, /Real person, pet, and hair fixtures: not provided/);
+  assert.match(screenSource, /not a strict energy measurement/);
   assert.match(appSource, /EXPO_PUBLIC_7BAM_LOCAL_PREVIEW === 'vision-cutout'/);
   assert.match(appSource, /useState<LocalMockPreview>\(editorMock\.initialPreview\)/);
   assert.doesNotMatch(packageSource, /expo-image-picker|segmentation|vision-camera/);
