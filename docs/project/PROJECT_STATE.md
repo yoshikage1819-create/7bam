@@ -54,6 +54,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - `29ed6f1`: commander audit correction restricts object keys to an opaque quarantine format and rejects cleanup completion one millisecond beyond the approved one-hour or 24-hour deadline.
 - `DEC-028`: Product Owner confirmed Edge Function orchestration with isolated media inspection, same immutable object logical promotion, and the failed/discarded/orphan cleanup deadlines without approving external worker setup.
 - `DEC-029`: Product Owner confirmed a token-efficient CLI handoff: the commander writes one bounded instruction, the Product Owner submits it in a visible local terminal, only a compact result returns to Chat, and the commander performs a thin independent Repository audit without ingesting full logs.
+- [`OBSIDIAN-PILOT-00`](OBSIDIAN_LOCAL_PILOT.md): a local-only, core-plugin-only viewing pilot is specified without installing Obsidian, creating a second source of truth, enabling Sync or Community plugins, or indexing protected concurrent-work files.
 
 ## In Progress
 
@@ -76,6 +77,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
 4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
 5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
+6. If the Obsidian pilot proceeds, first implement the `.gitignore` / `.easignore` boundary as a separate DEC-029 CLI Work package; do not open the Repository as a vault before that guard passes.
 
 ## Active Decisions
 
