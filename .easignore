@@ -49,6 +49,9 @@ coverage/
 .expo-scaffold/
 .tmp/
 
+# Local workspace state
+/.obsidian/
+
 # EAS upload boundary: protected concurrent-work files
 /artifacts/7bam-project-guide.html
 /data/gpt-5.6-benchmarks.csv

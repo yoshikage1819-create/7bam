@@ -48,3 +48,6 @@ coverage/
 # Temporary scaffold and local scratch files
 .expo-scaffold/
 .tmp/
+
+# Local workspace state
+/.obsidian/
