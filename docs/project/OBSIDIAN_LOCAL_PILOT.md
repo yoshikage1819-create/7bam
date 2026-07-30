@@ -1,5 +1,5 @@
 ---
-status: proposed-pilot
+status: boundary-ready-installation-deferred
 owner: Founder / Product Owner
 last_verified: 2026-07-30
 decision: DEC-029
@@ -67,15 +67,16 @@ Obsidian Search supports excluded-file settings and path, filename, content, tag
 
 The pilot must not create tracked workspace-state churn.
 
-Before opening `C:\7bam` as a vault:
+`OBSIDIAN-PILOT-01a` completed the pre-launch Repository boundary at commit `2ee5b356405837b0e6d3e1a317c9c1920916d6c9`:
 
-1. Add root `/.obsidian/` to `.gitignore`.
-2. Keep `.easignore` synchronized with the complete `.gitignore` prefix.
-3. Preserve the existing exact protected-file upload exclusions.
-4. Run `tests/eas-upload-boundary.test.mjs`.
-5. Confirm that only the approved boundary files changed.
+- root `/.obsidian/` is present in `.gitignore`;
+- `.easignore` retains the complete `.gitignore` prefix and exact protected-file section;
+- `tests/eas-upload-boundary.test.mjs` passed 1/1 during CLI validation and commander re-audit;
+- `git check-ignore -v --no-index .obsidian/workspace.json` resolves to the root exclusion;
+- the commit contains only `.gitignore` and `.easignore`;
+- `.obsidian` does not exist.
 
-This is a separate code/configuration Work package and must follow the DEC-029 Product Owner-submitted visible CLI route.
+The Repository boundary is ready, but installing, launching, or opening an Obsidian vault remains deferred until explicit Product Owner approval.
 
 ## Human navigation workflow
 
@@ -140,7 +141,7 @@ Stop and revert the pilot setup when any occurs:
 ## Not approved by this pilot
 
 - Installing or downloading Obsidian.
-- Opening the Repository as a vault before the ignore boundary is implemented.
+- Launching Obsidian or opening `C:\7bam` as a vault without explicit Product Owner approval.
 - Community plugins, Sync, Publish, AI plugins, external storage, or automation.
 - Moving or restructuring canonical documents.
 - Reading, editing, staging, committing, uploading, or indexing the five protected concurrent-work files.

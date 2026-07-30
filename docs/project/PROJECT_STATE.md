@@ -55,6 +55,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - `DEC-028`: Product Owner confirmed Edge Function orchestration with isolated media inspection, same immutable object logical promotion, and the failed/discarded/orphan cleanup deadlines without approving external worker setup.
 - `DEC-029`: Product Owner confirmed a token-efficient CLI handoff: the commander writes one bounded instruction, the Product Owner submits it in a visible local terminal, only a compact result returns to Chat, and the commander performs a thin independent Repository audit without ingesting full logs.
 - [`OBSIDIAN-PILOT-00`](OBSIDIAN_LOCAL_PILOT.md): a local-only, core-plugin-only viewing pilot is specified without installing Obsidian, creating a second source of truth, enabling Sync or Community plugins, or indexing protected concurrent-work files.
+- `2ee5b35` / `OBSIDIAN-PILOT-01a`: root `/.obsidian/` is excluded from Git and the EAS upload prefix; the focused boundary test and commander re-audit passed, while Obsidian installation, launch, vault creation, Sync, and plugins remain unapproved.
 
 ## In Progress
 
@@ -77,7 +78,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
 4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
 5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
-6. If the Obsidian pilot proceeds, first implement the `.gitignore` / `.easignore` boundary as a separate DEC-029 CLI Work package; do not open the Repository as a vault before that guard passes.
+6. Obtain explicit Product Owner approval before installing or launching Obsidian or opening `C:\7bam` as a vault. If approved, configure exclusions and Restricted Mode before routine navigation; keep Sync, Publish, Community plugins, and AI integrations OFF.
 
 ## Active Decisions
 
@@ -98,6 +99,13 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+Freshly executed for `OBSIDIAN-PILOT-01a` at `2ee5b35` on 2026-07-30:
+
+- `node --test tests/eas-upload-boundary.test.mjs` — passed, 1/1 during CLI validation and commander re-audit.
+- `git check-ignore -v --no-index .obsidian/workspace.json` — resolved to root `/.obsidian/`.
+- `git show --check 2ee5b35` — passed; commit scope is only `.gitignore` and `.easignore`.
+- `.obsidian` does not exist. Obsidian installation, launch, indexing, Search exclusions, Restricted Mode UI, Sync, plugins, and external behavior remain unvalidated and unapproved.
 
 Freshly executed for `M5-VP-04b` at `29ed6f1` on 2026-07-30:
 
