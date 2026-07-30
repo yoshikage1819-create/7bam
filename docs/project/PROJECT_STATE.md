@@ -6,11 +6,11 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, and the `M5-VP-02b` output-profile decision preflight are complete. `M5-VP-03a` now has a source-ready, fixture-only local measurement harness pending independent commander audit and later native/device validation.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, and the `M5-VP-02b` output-profile decision preflight are complete. `M5-VP-03a` now has a commander-audited, source-ready, fixture-only local measurement harness pending later native/device validation.
 
 ## Current Objective
 
-Independently audit `M5-VP-03a` from the Repository and preserve its measurement-only boundary. The local module may process only an app-private fixture, records actual Clip/Thumbnail inspection evidence, suppresses late results after cancellation, and immediately removes all job output. Video UI, upload, promotion, Server work, and M5 passage remain prohibited.
+Preserve the audited `M5-VP-03a` measurement-only boundary until native/device validation is explicitly approved and available. The local module may process only an app-private fixture, records actual Clip/Thumbnail inspection evidence, suppresses late results after cancellation, and immediately removes all job output. Video UI, upload, promotion, Server work, and M5 passage remain prohibited.
 
 ## Definition of Done
 
@@ -50,7 +50,7 @@ Independently audit `M5-VP-03a` from the Repository and preserve its measurement
 ## In Progress
 
 - No implementation mutation is active at this snapshot.
-- `M5-VP-03a` is pending the commander Chat's required independent Repository, Git, and validation audit.
+- `M5-VP-03a` passed the commander Chat's independent local Repository, Git, and validation audit at `8347f23`.
 - The current code is source-ready evidence only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, promotion, or accessibility behavior.
 
 ## Blocked
@@ -63,11 +63,10 @@ Independently audit `M5-VP-03a` from the Repository and preserve its measurement
 
 ## Next Actions
 
-1. Have the commander Chat independently audit the `M5-VP-03a` files, exact Git scope, and recorded validation.
-2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
-3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
-4. Keep Video feature OFF and do not upload original or processed media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
-5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
+1. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
+2. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
+3. Keep Video feature OFF and do not upload original or processed media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
+4. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
 
 ## Active Decisions
 
@@ -96,6 +95,7 @@ Freshly executed for `M5-VP-03a` on 2026-07-30:
 - `npm.cmd run lint` — passed after the final contract adjustment.
 - Expo Modules Autolinking `resolve` and `verify` for Apple — passed and found `video-measurement` and `vision-cutout`.
 - `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` — passed with a 715-module iOS Metro export; it did not compile Swift or run AVFoundation.
+- Commander re-audit after `8347f23` repeated the focused 11/11 test, full 122/122 test, typecheck, lint, Apple autolinking resolve/verify, 715-module iOS Metro export, committed scope review, and Git checks successfully.
 
 Previously executed during commander takeover and governance audit on 2026-07-23:
 
