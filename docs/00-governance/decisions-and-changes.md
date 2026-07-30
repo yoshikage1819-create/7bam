@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.12
-**Last updated:** 2026-07-23
+**Version:** 0.1.13
+**Last updated:** 2026-07-30
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-027
+**Decision references:** DEC-001〜DEC-028
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -41,6 +41,7 @@
 | DEC-025 | 2026-07-23 | CONFIRMED | 新規コード実装は指揮官Chatから`C:\7bam`のCodex CLIへ指示し、ユーザーが処理をリアルタイム確認できる可視Local terminalで実行する。別Chat「コード」へ新しい実装指示を送らず、CLI完了後は指揮官ChatがRepository、Git、Test結果を再監査する | 実装過程の可視性を確保し、作業分割・実行・監査を同じ指揮系統で追跡可能にするため |
 | DEC-026 | 2026-07-23 | CONFIRMED / EXTERNAL SETUP DEFERRED | iOS bundle identifierを`com.kodaisaito.zine`とする。Apple Developer accountは費用のため現時点では作成せず、EAS / Apple login、credential、device登録、署名、native build、uploadは将来の明示承認まで実行しない | App identityを先に固定してlocal設定を再現可能にしつつ、未承認の費用と外部Account操作を発生させないため |
 | DEC-027 | 2026-07-23 | CONFIRMED / GATE HOLD | M4-DS-04は合格・不合格を変更せずHOLDとし、M4-DS-05は未開始のまま維持する。Active workは写真βの前提ではない独立Gate M-005へ移し、最初はread-only Video feasibility preflightだけを行う。Video feature、upload、worker、外部Service、Secret、課金は必要なDecisionと明示承認までOFFとする | Apple Developer費用でM4実機Gateを進められない間も、未承認の技術・Privacy・費用判断を推測せず、独立した次工程の安全なlocal準備を進めるため |
+| DEC-028 | 2026-07-30 | CONFIRMED / M5 GATE / EXTERNAL SETUP DEFERRED | Video quarantineはEdge Functionをorchestrationだけに使い、media inspectionをisolated workerへ分離する。合格時は同一private object key・SHA-256・bytesを維持して論理的にprivate Assetへ昇格し、move / copy / 再圧縮しない。failed / discardedは即時Access拒否・削除queue投入後1時間以内、30分進捗なしはorphanとして24時間以内に冪等削除し、Post / READY Assetを作らない。worker provider、account、Secret、費用、実行環境はTBDのまま外部操作を開始しない | Edge Functionsのmedia処理制約を避け、検査済みobjectのidentityを保ち、失敗・放置mediaのPrivacy保持期間を有限化しながら、未承認のService・Secret・費用を実装前Gateに残すため |
 
 ## Decision対象
 
@@ -134,3 +135,4 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.10 | 2026-07-23 | DEC-025として可視Local terminalのCodex CLI実装と指揮官再監査を確定 |
 | 0.1.11 | 2026-07-23 | DEC-026としてiOS bundle identifierとApple / EAS外部設定deferを確定 |
 | 0.1.12 | 2026-07-23 | DEC-027としてM4 HOLDと独立M5 read-only preflightへの切替を確定 |
+| 0.1.13 | 2026-07-30 | DEC-028としてVideo inspection分離、同一object論理昇格、quarantine cleanup期限を確定 |

@@ -6,20 +6,23 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, and the `M5-VP-02b` output-profile decision preflight are complete. `M5-VP-03a` now has a commander-audited, source-ready, fixture-only local measurement harness pending later native/device validation.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, `M5-VP-02b`, `M5-VP-03a`, `M5-VP-04a`, and `M5-VP-04b` are locally complete. `M5-VP-03a` remains a source-ready, fixture-only measurement harness pending native/device validation; `M5-VP-04b` adds only a dependency-free quarantine lifecycle contract and does not implement Server or Storage runtime behavior.
 
 ## Current Objective
 
-Preserve the audited `M5-VP-03a` measurement-only boundary until native/device validation is explicitly approved and available. The local module may process only an app-private fixture, records actual Clip/Thumbnail inspection evidence, suppresses late results after cancellation, and immediately removes all job output. Video UI, upload, promotion, Server work, and M5 passage remain prohibited.
+Preserve the audited measurement-only and quarantine-contract boundaries while preparing the next read-only M5 integration preflight. The Repository now models strict opaque quarantine identity, isolated-worker evidence, logical same-object promotion, idempotent cleanup, and approved deadlines, but performs no upload, Server inspection, Storage mutation, deletion, or Asset/Post creation. Video UI and M5 passage remain prohibited.
 
 ## Definition of Done
 
 - Keep the first Spike profile at H.264, source-audio-only AAC, MP4, display-oriented caps of 960 × 540 without upscaling, SDR BT.709, and an orientation-applied metadata-free JPEG Thumbnail capped at 512.
 - Accept only a file URL strictly under an explicit app-private fixture root; do not add Photo Picker or user-library access.
 - Return actual file inspection, timing, process-footprint, device-reference, cancellation, and coherent zero-residue cleanup evidence without returning the source path or filename.
-- Treat output as measurement only. Keep upload, promotion, Post creation, M5 passage, and Video entry points OFF.
+- Accept only `video-quarantine/<64 lowercase hex>` opaque object keys with matching lowercase SHA-256 and positive measured bytes.
+- Require complete isolated-worker evidence before logical promotion of the same object; never move, copy, or recompress it.
+- Deny access and queue idempotent deletion immediately on failure/discard, completing within one hour; treat 30 minutes without progress as orphan and complete deletion within 24 hours.
+- Treat output as measurement only. Keep runtime upload/promotion, Post creation, M5 passage, and Video entry points OFF.
 - Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
-- Do not infer a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, Server cleanup deadline, or Server implementation.
+- Do not infer a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, worker provider/account/Secret/cost, or Server runtime implementation.
 - Continue to treat M4-DS-04 as HOLD/unpassed and M4-DS-05 as not started.
 
 ## Completed
@@ -46,27 +49,32 @@ Preserve the audited `M5-VP-03a` measurement-only boundary until native/device v
 - `3803c01` / `M5-VP-02a`: dependency-free fail-closed Video Gate contract and tests now reject original-source provenance, invalid 1–5 second boundaries, missing local evidence/idempotency, and incomplete server-policy evidence. Video remains OFF and no runtime operation is implemented.
 - `M5-VP-02b`: Product Owner approved the first local Spike output profile and measurement-only cancellation, metadata-inspection, and cleanup boundary while leaving byte and Server policy unapproved.
 - `M5-VP-03a`: source-ready Expo iOS local module and dependency-free TypeScript contract/tests now trim an app-private fixture with AVFoundation, generate and inspect a saved JPEG Thumbnail, return actual output evidence, suppress late cancellation results, and immediately clean Clip/Thumbnail/partial files. No UI, picker, upload, Server, dependency, or external operation was added.
+- `M5-VP-04a`: read-only build preflight confirmed that Edge Functions should orchestrate only and media parsing requires a separate isolated worker; provider, account, Secret, and cost remain TBD.
+- `8f348d0` / `M5-VP-04b`: dependency-free pure TypeScript quarantine lifecycle and tests model exact identity/evidence schemas, inspection, same-object logical promotion, idempotency, failure/discard cleanup, orphan detection, and zero-residue deletion evidence while keeping M5 and Video OFF.
+- `29ed6f1`: commander audit correction restricts object keys to an opaque quarantine format and rejects cleanup completion one millisecond beyond the approved one-hour or 24-hour deadline.
+- `DEC-028`: Product Owner confirmed Edge Function orchestration with isolated media inspection, same immutable object logical promotion, and the failed/discarded/orphan cleanup deadlines without approving external worker setup.
 
 ## In Progress
 
 - No implementation mutation is active at this snapshot.
-- `M5-VP-03a` passed the commander Chat's independent local Repository, Git, and validation audit at `8347f23`.
-- The current code is source-ready evidence only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, promotion, or accessibility behavior.
+- `M5-VP-04b` passed the commander Chat's independent local Repository, Git, scope, and validation audit at `29ed6f1`.
+- The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
 ## Blocked
 
 - Native Swift compile, Apple Vision / AVFoundation execution, iOS device measurements, and visual quality cannot be validated in the current Windows-only environment.
 - The Product Owner has not created a paid Apple Developer account because of cost. EAS Build, Apple enrollment/account/credential operations, device registration, signing, and any associated cost require a later explicit approval before external action.
 - Human review remains required for cutout edge quality and final visual acceptance.
-- The first local Spike codec/container/resolution/color/Thumbnail target is approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, Server cleanup deadline, and several failure/retry details remain TBD.
-- M5 worker, cost, Privacy, processor, Secret, quarantine, and external-service choices are not approved. Server-side implementation and upload/runtime proof cannot start from local assumptions.
+- The first local Spike codec/container/resolution/color/Thumbnail target and quarantine cleanup deadlines are approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, deadline-breach handling, and several failure/retry details remain TBD.
+- The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 
 ## Next Actions
 
-1. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
-2. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
-3. Keep Video feature OFF and do not upload original or processed media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
-4. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
+1. Perform one read-only M5 integration preflight for the seam between `M5-VP-03a` measurement evidence and `M5-VP-04b` quarantine input; do not add upload or runtime wiring.
+2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
+3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
+4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
+5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
 
 ## Active Decisions
 
@@ -76,18 +84,29 @@ Preserve the audited `M5-VP-03a` measurement-only boundary until native/device v
 - `DEC-025` — new code implementation runs through Codex CLI in a visible local terminal and is re-audited by the commander Chat.
 - `DEC-026` — iOS identity is `com.kodaisaito.zine`; paid Apple Developer enrollment and Apple / EAS external setup are deferred.
 - `DEC-027` — M4-DS-04 remains HOLD/unpassed and M4-DS-05 remains not started while active work moves to the independent M-005 read-only preflight; Video remains feature OFF.
+- `DEC-028` — Edge Function orchestration and isolated media inspection are separated; promotion preserves one immutable object; failed/discarded/orphan quarantine media has approved cleanup deadlines, while external worker setup remains deferred.
 
 ## Open Questions
 
 - What hard byte ceiling, if any, should be approved after device measurements?
 - Are any frame-rate, audio channel, or audio sample-rate allowlists required after actual fixture evidence is available?
-- Which server/worker boundary will inspect duration, signature, bytes, codec, and malformed media, and what are its cost and Secret requirements?
-- What cleanup deadlines and retry/offline behavior are approved for failed, discarded, and abandoned quarantine media?
+- Which isolated worker provider and runtime will inspect duration, signature, bytes, codec, and malformed media, and what are its account, cost, Privacy, processor, and Secret requirements?
+- How should retry/offline behavior and a cleanup deadline breach be surfaced and recovered without creating a Post or READY Asset?
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
 
-Freshly executed for `M5-VP-03a` on 2026-07-30:
+Freshly executed for `M5-VP-04b` at `29ed6f1` on 2026-07-30:
+
+- `node --test tests/video-quarantine-lifecycle.test.mjs` — passed, 13/13.
+- `npm.cmd test` — passed, 135/135.
+- `npm.cmd run typecheck` — passed.
+- `npm.cmd run lint` — passed.
+- `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` — passed with a 715-module iOS Metro export; this did not compile Swift or exercise a media/Server runtime.
+- `git show --check` for `8f348d0` and `29ed6f1` — passed; each commit contains only `src/video/videoQuarantineLifecycle.ts` and `tests/video-quarantine-lifecycle.test.mjs`.
+- Commander re-audit confirmed strict opaque object keys, same-key/SHA-256/bytes promotion, injected `maxBytes`, one-hour failure/discard cleanup, 30-minute orphan threshold, 24-hour orphan cleanup, deadline boundary enforcement, zero-residue evidence, no Post, no runtime dependency, and no external action.
+
+Previously executed for `M5-VP-03a` on 2026-07-30:
 
 - `node --test tests/video-measurement-harness.test.mjs` — passed, 11/11 for `M5-VP-03a` on Windows.
 - `npm.cmd test` — passed, 122/122 after the final `M5-VP-03a` contract adjustment.
