@@ -40,7 +40,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - `M4-DS-04p-02b` / `M4-DS-04p-02c`: local source-readiness implementation and commander audit completed. No Critical or High source finding remains from the current static audit.
 - `0500ce9` / `M4-DS-04p-03a`: root `.easignore` now preserves the complete `.gitignore` boundary and adds exact root-anchored exclusions for the five protected concurrent-work files. A dependency-free static test guards the boundary.
 - `f26c698` / `M4-DS-04p-03b`: `app.json` now resolves the approved iOS bundle identifier `com.kodaisaito.zine`; `eas.json` contains only the future `m4-device-measurement` internal physical-device profile, with a fail-closed static configuration test.
-- `DEC-025`: future code implementation is run through Codex CLI in a visible local terminal and re-audited by the commander Chat instead of being delegated to the separate code Chat.
+- `DEC-025`: established visible Codex CLI implementation and commander re-audit instead of delegation to the separate code Chat; its commander-launched execution path is superseded by `DEC-029`.
 - `DEC-026`: the iOS bundle identifier is confirmed, while paid Apple Developer enrollment and all Apple / EAS external setup remain deferred.
 - `60caf2c`: the verified iOS identity, future measurement profile boundary, validation state, and deferred external setup were recorded in governance.
 - `DEC-027`: M4-DS-04 is held without changing its Gate result; active work moves to the independent M-005 Video read-only preflight while Video remains OFF.
@@ -53,6 +53,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - `8f348d0` / `M5-VP-04b`: dependency-free pure TypeScript quarantine lifecycle and tests model exact identity/evidence schemas, inspection, same-object logical promotion, idempotency, failure/discard cleanup, orphan detection, and zero-residue deletion evidence while keeping M5 and Video OFF.
 - `29ed6f1`: commander audit correction restricts object keys to an opaque quarantine format and rejects cleanup completion one millisecond beyond the approved one-hour or 24-hour deadline.
 - `DEC-028`: Product Owner confirmed Edge Function orchestration with isolated media inspection, same immutable object logical promotion, and the failed/discarded/orphan cleanup deadlines without approving external worker setup.
+- `DEC-029`: Product Owner confirmed a token-efficient CLI handoff: the commander writes one bounded instruction, the Product Owner submits it in a visible local terminal, only a compact result returns to Chat, and the commander performs a thin independent Repository audit without ingesting full logs.
 
 ## In Progress
 
@@ -81,10 +82,10 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - `DEC-021` — current 7bam is isolated from old Mewri / old 7bam and their skills, handoffs, code, schemas, and prompts.
 - `DEC-023` — Page-direct fixed-pen Doodle, bundled Sticker baseline, and gated on-device Photo cutout scope.
 - `DEC-024` — long-running chat handoffs use repository-verified checkpoints and a concise current-state snapshot without duplicating existing canonical decisions or operating rules.
-- `DEC-025` — new code implementation runs through Codex CLI in a visible local terminal and is re-audited by the commander Chat.
 - `DEC-026` — iOS identity is `com.kodaisaito.zine`; paid Apple Developer enrollment and Apple / EAS external setup are deferred.
 - `DEC-027` — M4-DS-04 remains HOLD/unpassed and M4-DS-05 remains not started while active work moves to the independent M-005 read-only preflight; Video remains feature OFF.
 - `DEC-028` — Edge Function orchestration and isolated media inspection are separated; promotion preserves one immutable object; failed/discarded/orphan quarantine media has approved cleanup deadlines, while external worker setup remains deferred.
+- `DEC-029` — the commander writes a bounded implementation instruction, the Product Owner submits it to Codex CLI in a visible local terminal, and a compact result is followed by a thin independent Repository audit. `DEC-025` is superseded.
 
 ## Open Questions
 

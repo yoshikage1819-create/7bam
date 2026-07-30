@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.13
+**Version:** 0.1.14
 **Last updated:** 2026-07-30
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-028
+**Decision references:** DEC-001〜DEC-029
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -38,10 +38,11 @@
 | DEC-022 | 2026-07-22 | CONFIRMED / REFINED BY DEC-023 | EditorのDoodle / Sticker表現機能をM4へ組み込み、Member作成素材の他作者再利用は権利・Credit・権限・取消し・保持TestのGate前はOFFとする。Doodleの保存形態、Sticker種類、再利用scopeはDEC-023で具体化する | Productの共同編集体験に必要な表現手段が、Profile候補と再利用TBDだけに断片化し実装計画から漏れていたため |
 | DEC-023 | 2026-07-22 | CONFIRMED / TECH GATE | Doodleは有効なPage lock中にPage上へ直接描き、Page revision内のdrawing layerとして保存する。βは固定pen、Undo / Redo、layer全消去だけとし、brush / palette / eraser / stroke単位選択、白紙Doodle asset、Doodle再配置を導入しない。Stickerは固定同梱setを基準とする。自己所有Photoの被写体切り抜きStickerは端末処理を第一候補にM4で技術検証し、品質・速度・Privacy・Accessibility・Dependency Gate通過時だけ追加する。他作者Sticker再利用は同一Private Group内だけ、作者の明示許可・username Credit・改変禁止・REV-004通過を必須とする | Doodleを最初からPage装飾として扱い、βのtool複雑性を抑えるため。Photo由来Stickerの価値は残しつつ、未検証のnative処理や外部Serviceを前提化しないため |
 | DEC-024 | 2026-07-23 | CONFIRMED | 長期ProjectのChat交代では、Repository専用`project-handoff` Skillを使用し、Git・files・test結果で検証した日時付きhandoffと簡潔な`PROJECT_STATE.md`を作る。既存のDecision logと`AGENTS.md`を重複正本化せず、routing fileから参照する | Chat履歴や自動要約だけへの依存を避け、非エンジニア中心のTeamでも現在地、決定、未完了作業、安全境界を再現可能にするため |
-| DEC-025 | 2026-07-23 | CONFIRMED | 新規コード実装は指揮官Chatから`C:\7bam`のCodex CLIへ指示し、ユーザーが処理をリアルタイム確認できる可視Local terminalで実行する。別Chat「コード」へ新しい実装指示を送らず、CLI完了後は指揮官ChatがRepository、Git、Test結果を再監査する | 実装過程の可視性を確保し、作業分割・実行・監査を同じ指揮系統で追跡可能にするため |
+| DEC-025 | 2026-07-23 | SUPERSEDED BY DEC-029 | 新規コード実装は指揮官Chatから`C:\7bam`のCodex CLIへ指示し、ユーザーが処理をリアルタイム確認できる可視Local terminalで実行する。別Chat「コード」へ新しい実装指示を送らず、CLI完了後は指揮官ChatがRepository、Git、Test結果を再監査する | 実装過程の可視性を確保し、作業分割・実行・監査を同じ指揮系統で追跡可能にするため |
 | DEC-026 | 2026-07-23 | CONFIRMED / EXTERNAL SETUP DEFERRED | iOS bundle identifierを`com.kodaisaito.zine`とする。Apple Developer accountは費用のため現時点では作成せず、EAS / Apple login、credential、device登録、署名、native build、uploadは将来の明示承認まで実行しない | App identityを先に固定してlocal設定を再現可能にしつつ、未承認の費用と外部Account操作を発生させないため |
 | DEC-027 | 2026-07-23 | CONFIRMED / GATE HOLD | M4-DS-04は合格・不合格を変更せずHOLDとし、M4-DS-05は未開始のまま維持する。Active workは写真βの前提ではない独立Gate M-005へ移し、最初はread-only Video feasibility preflightだけを行う。Video feature、upload、worker、外部Service、Secret、課金は必要なDecisionと明示承認までOFFとする | Apple Developer費用でM4実機Gateを進められない間も、未承認の技術・Privacy・費用判断を推測せず、独立した次工程の安全なlocal準備を進めるため |
 | DEC-028 | 2026-07-30 | CONFIRMED / M5 GATE / EXTERNAL SETUP DEFERRED | Video quarantineはEdge Functionをorchestrationだけに使い、media inspectionをisolated workerへ分離する。合格時は同一private object key・SHA-256・bytesを維持して論理的にprivate Assetへ昇格し、move / copy / 再圧縮しない。failed / discardedは即時Access拒否・削除queue投入後1時間以内、30分進捗なしはorphanとして24時間以内に冪等削除し、Post / READY Assetを作らない。worker provider、account、Secret、費用、実行環境はTBDのまま外部操作を開始しない | Edge Functionsのmedia処理制約を避け、検査済みobjectのidentityを保ち、失敗・放置mediaのPrivacy保持期間を有限化しながら、未承認のService・Secret・費用を実装前Gateに残すため |
+| DEC-029 | 2026-07-30 | CONFIRMED | 新規コード実装では、指揮官Chatが一つの小さな指示文を作成し、Product Ownerが`C:\7bam`をRootとする可視Local terminalのCodex CLIへ投入する。CLIの全log・全Test出力・全diffはChatへ転送せず、結果、commit、変更file、検証、未確認事項、Risk、承認事項、Git状態だけを簡潔に返す。指揮官ChatはCLIを直接操作せず、CLI報告だけを信用せずにRepository、Git、変更hunk、対象Testを薄く独立再監査する。別Chat「コード」は使用しない | Ownerによる実行可視性とRepository検証型の安全性を維持しながら、CLI logの反復転送、正本文書の重複読取、全Test・巨大diffの重複処理による異常なtoken消費を抑えるため |
 
 ## Decision対象
 
@@ -136,3 +137,4 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.11 | 2026-07-23 | DEC-026としてiOS bundle identifierとApple / EAS外部設定deferを確定 |
 | 0.1.12 | 2026-07-23 | DEC-027としてM4 HOLDと独立M5 read-only preflightへの切替を確定 |
 | 0.1.13 | 2026-07-30 | DEC-028としてVideo inspection分離、同一object論理昇格、quarantine cleanup期限を確定 |
+| 0.1.14 | 2026-07-30 | DEC-029としてOwner投入型CLI handoff、簡潔な結果報告、薄い独立再監査を確定 |
