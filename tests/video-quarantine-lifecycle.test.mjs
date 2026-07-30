@@ -16,7 +16,7 @@ const startedAtMs = 1_000_000;
 function identity(overrides = {}) {
   return {
     byteCount: 2_400_000,
-    objectKey: 'video-quarantine/group7/clip-01',
+    objectKey: `video-quarantine/${'1'.repeat(64)}`,
     sha256: 'a'.repeat(64),
     ...overrides,
   };
@@ -154,6 +154,10 @@ test('TST-025 / TST-026 / TST-052: quarantine accepts only exact processed-objec
   assert.equal(validateVideoQuarantineLifecycleState(result.state), true);
 
   for (const invalidIdentity of [
+    identity({ objectKey: 'video-quarantine/group7/clip-01' }),
+    identity({ objectKey: 'video-quarantine/source.mov' }),
+    identity({ objectKey: 'video-quarantine/username' }),
+    identity({ objectKey: 'video-quarantine/group-identifier' }),
     identity({ objectKey: '/absolute/key' }),
     identity({ objectKey: 'video-quarantine/../clip' }),
     identity({ objectKey: 'https://provider.invalid/clip' }),
@@ -358,7 +362,7 @@ test('TST-027 / TST-054: maxBytes is injected, positive, safe, exact, and fail-c
 
 test('TST-053 / TST-054: any object key, SHA-256, or byte-count mismatch denies promotion and queues cleanup', () => {
   for (const mismatchedIdentity of [
-    identity({ objectKey: 'video-quarantine/group7/clip-02' }),
+    identity({ objectKey: `video-quarantine/${'2'.repeat(64)}` }),
     identity({ sha256: 'b'.repeat(64) }),
     identity({ byteCount: 2_400_001 }),
   ]) {
@@ -559,6 +563,64 @@ test('TST-054: deletion completes only for the same identity with coherent zero-
   assert.equal(replay.accepted, true);
   assert.equal(replay.replayed, true);
   assert.strictEqual(replay.state, completed.state);
+});
+
+test('TST-054: cleanup completion accepts the exact deadline and rejects one millisecond late', () => {
+  const validationFailed = acceptedState(
+    validatingState(),
+    inspectionEvent({ policy: { maxBytes: 2_399_999 } }),
+  );
+  const discarded = acceptedState(
+    acceptedState(null, quarantineEvent()),
+    identityEvent(
+      'discard',
+      'discard-deadline-boundary',
+      startedAtMs + 100,
+    ),
+  );
+  const validating = validatingState();
+  const orphaned = acceptedState(
+    validating,
+    identityEvent(
+      'orphan-check',
+      'orphan-deadline-boundary',
+      validating.lastProgressAtMs + VIDEO_ORPHAN_AFTER_MS,
+    ),
+  );
+
+  for (const cleanupPending of [validationFailed, discarded, orphaned]) {
+    const dueAtMs = cleanupPending.cleanup.deleteDueAtMs;
+    const trigger = cleanupPending.cleanup.trigger;
+    const completed = acceptedState(cleanupPending, {
+      evidence: deletionEvidence(),
+      idempotencyKey: `delete-at-deadline-${trigger}`,
+      occurredAtMs: dueAtMs,
+      type: 'deletion-complete',
+    });
+
+    assert.equal(completed.cleanup.deletionCompletedAtMs, dueAtMs);
+    assert.equal(validateVideoQuarantineLifecycleState(completed), true);
+
+    const late = transitionVideoQuarantineLifecycle(cleanupPending, {
+      evidence: deletionEvidence(),
+      idempotencyKey: `delete-after-deadline-${trigger}`,
+      occurredAtMs: dueAtMs + 1,
+      type: 'deletion-complete',
+    });
+    assert.equal(late.accepted, false);
+    assert.equal(late.reason, 'cleanup-deadline-exceeded');
+    assert.strictEqual(late.state, cleanupPending);
+    assert.equal(late.readyAssetCreated, false);
+    assert.equal(late.postCreated, false);
+
+    const invalidLateDeletedState = structuredClone(completed);
+    invalidLateDeletedState.cleanup.deletionCompletedAtMs = dueAtMs + 1;
+    invalidLateDeletedState.lastProgressAtMs = dueAtMs + 1;
+    assert.equal(
+      validateVideoQuarantineLifecycleState(invalidLateDeletedState),
+      false,
+    );
+  }
 });
 
 test('M5-VP-04b: exact state schema rejects missing, extra, contradictory, unsafe, and duplicated values', () => {

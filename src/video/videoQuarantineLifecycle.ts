@@ -150,6 +150,7 @@ export type VideoQuarantineTransitionResult =
       readyAssetCreated: false;
       reason:
         | 'idempotency-key-conflict'
+        | 'cleanup-deadline-exceeded'
         | 'invalid-cleanup-evidence'
         | 'invalid-event'
         | 'invalid-state'
@@ -363,6 +364,7 @@ export function validateVideoQuarantineLifecycleState(
   const isDeleted = value.status === 'deleted';
   return isDeleted
     ? value.cleanup.deletionCompletedAtMs !== null &&
+        value.cleanup.deletionCompletedAtMs <= value.cleanup.deleteDueAtMs &&
         value.cleanup.zeroResidue === true &&
         value.lastProgressAtMs === value.cleanup.deletionCompletedAtMs
     : value.cleanup.deletionCompletedAtMs === null &&
@@ -617,6 +619,9 @@ function applyDeletionCompletion(
   }
   if (value.occurredAtMs < state.lastProgressAtMs) {
     return rejected(state, 'timestamp-regression');
+  }
+  if (value.occurredAtMs > state.cleanup.deleteDueAtMs) {
+    return rejected(state, 'cleanup-deadline-exceeded');
   }
   if (
     !validateDeletionEvidence(value.evidence) ||
@@ -1085,22 +1090,9 @@ function sameIdentity(
 }
 
 function isSafeObjectKey(value: unknown): value is string {
-  if (
-    typeof value !== 'string' ||
-    value.length === 0 ||
-    value.length > 256 ||
-    value.startsWith('/') ||
-    value.endsWith('/') ||
-    value.includes('//')
-  ) {
-    return false;
-  }
-  const segments = value.split('/');
-  return segments.every(
-    (segment) =>
-      segment !== '.' &&
-      segment !== '..' &&
-      /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(segment),
+  return (
+    typeof value === 'string' &&
+    /^video-quarantine\/[a-f0-9]{64}$/.test(value)
   );
 }
 
