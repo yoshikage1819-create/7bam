@@ -6,18 +6,20 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate; `M5-VP-01` and `M5-VP-02a` are complete, and the next task is the read-only `M5-VP-02b` decision preflight.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, and the `M5-VP-02b` output-profile decision preflight are complete. `M5-VP-03a` now has a source-ready, fixture-only local measurement harness pending independent commander audit and later native/device validation.
 
 ## Current Objective
 
-Prepare `M5-VP-02b`, a read-only decision preflight for the processed Video output contract. Compare viable iOS/Expo boundaries and identify the decisions required for codec/container, resolution, byte policy, metadata, thumbnail, cancellation, and cleanup before any native/media dependency or implementation is authorized.
+Independently audit `M5-VP-03a` from the Repository and preserve its measurement-only boundary. The local module may process only an app-private fixture, records actual Clip/Thumbnail inspection evidence, suppresses late results after cancellation, and immediately removes all job output. Video UI, upload, promotion, Server work, and M5 passage remain prohibited.
 
 ## Definition of Done
 
-- Produce a concise decision packet that separates confirmed M5 invariants from unresolved output-policy choices.
-- Compare official iOS and Expo SDK 57 capabilities without treating picker, playback, thumbnail, or export APIs as proof of the complete product pipeline.
+- Keep the first Spike profile at H.264, source-audio-only AAC, MP4, display-oriented caps of 960 × 540 without upscaling, SDR BT.709, and an orientation-applied metadata-free JPEG Thumbnail capped at 512.
+- Accept only a file URL strictly under an explicit app-private fixture root; do not add Photo Picker or user-library access.
+- Return actual file inspection, timing, process-footprint, device-reference, cancellation, and coherent zero-residue cleanup evidence without returning the source path or filename.
+- Treat output as measurement only. Keep upload, promotion, Post creation, M5 passage, and Video entry points OFF.
 - Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
-- Do not start native/media implementation until the smallest output contract and measurement acceptance criteria are explicit.
+- Do not infer a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, Server cleanup deadline, or Server implementation.
 - Continue to treat M4-DS-04 as HOLD/unpassed and M4-DS-05 as not started.
 
 ## Completed
@@ -42,26 +44,28 @@ Prepare `M5-VP-02b`, a read-only decision preflight for the processed Video outp
 - `7bfaa0a`: phase checkpoint records M4 HOLD and the independent M5 preflight boundary.
 - `M5-VP-01`: read-only Repository and official-source feasibility preflight completed. The Repository had no Video implementation or media dependencies; local contract work was ready, while native output policy and server/external boundaries remained blocked by TBDs.
 - `3803c01` / `M5-VP-02a`: dependency-free fail-closed Video Gate contract and tests now reject original-source provenance, invalid 1–5 second boundaries, missing local evidence/idempotency, and incomplete server-policy evidence. Video remains OFF and no runtime operation is implemented.
+- `M5-VP-02b`: Product Owner approved the first local Spike output profile and measurement-only cancellation, metadata-inspection, and cleanup boundary while leaving byte and Server policy unapproved.
+- `M5-VP-03a`: source-ready Expo iOS local module and dependency-free TypeScript contract/tests now trim an app-private fixture with AVFoundation, generate and inspect a saved JPEG Thumbnail, return actual output evidence, suppress late cancellation results, and immediately clean Clip/Thumbnail/partial files. No UI, picker, upload, Server, dependency, or external operation was added.
 
 ## In Progress
 
 - No implementation mutation is active at this snapshot.
-- The next task is `M5-VP-02b`, a read-only output-profile and native-boundary decision preflight.
-- The contract at `3803c01` is a local safety boundary only. It does not pass M5 or validate picking, trimming, compression, thumbnail, upload, inspection, promotion, cleanup, playback, accessibility, or device behavior.
+- `M5-VP-03a` is pending the commander Chat's required independent Repository, Git, and validation audit.
+- The current code is source-ready evidence only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, promotion, or accessibility behavior.
 
 ## Blocked
 
-- Native Swift compile, Apple Vision execution, iOS device measurements, and visual quality cannot be validated in the current Windows-only environment.
+- Native Swift compile, Apple Vision / AVFoundation execution, iOS device measurements, and visual quality cannot be validated in the current Windows-only environment.
 - The Product Owner has not created a paid Apple Developer account because of cost. EAS Build, Apple enrollment/account/credential operations, device registration, signing, and any associated cost require a later explicit approval before external action.
 - Human review remains required for cutout edge quality and final visual acceptance.
-- M5 codec/container allowlist, resolution/byte limits, processing target, cleanup timing, and several failure/retry details remain TBD in canonical documents.
+- The first local Spike codec/container/resolution/color/Thumbnail target is approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, Server cleanup deadline, and several failure/retry details remain TBD.
 - M5 worker, cost, Privacy, processor, Secret, quarantine, and external-service choices are not approved. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 
 ## Next Actions
 
-1. Complete `M5-VP-02b` as a read-only comparison of processed output-profile options and native/Expo boundaries using current primary documentation.
-2. Ask the Product Owner only for choices that materially change compatibility, quality, Privacy, cost, or implementation scope.
-3. After an output contract is approved, select one dependency/native feasibility slice and run it through Codex CLI in a visible terminal.
+1. Have the commander Chat independently audit the `M5-VP-03a` files, exact Git scope, and recorded validation.
+2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
+3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
 4. Keep Video feature OFF and do not upload original or processed media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
 5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
 
@@ -76,17 +80,24 @@ Prepare `M5-VP-02b`, a read-only decision preflight for the processed Video outp
 
 ## Open Questions
 
-- Which M5 device-side codec/container, resolution, byte, and compression profile should become the accepted output contract?
+- What hard byte ceiling, if any, should be approved after device measurements?
+- Are any frame-rate, audio channel, or audio sample-rate allowlists required after actual fixture evidence is available?
 - Which server/worker boundary will inspect duration, signature, bytes, codec, and malformed media, and what are its cost and Secret requirements?
 - What cleanup deadlines and retry/offline behavior are approved for failed, discarded, and abandoned quarantine media?
-- Which current local-only Video contract or state test can be implemented without prematurely deciding those TBDs?
-- Should the first processed-output candidate target H.264/AAC in an MPEG-4 container at a fixed resolution, or another explicitly approved compatibility/quality profile?
-- What thumbnail format/size and metadata-stripping evidence are required before local output can be considered ready for quarantine?
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
 
-Freshly executed during commander takeover and governance audit on 2026-07-23:
+Freshly executed for `M5-VP-03a` on 2026-07-30:
+
+- `node --test tests/video-measurement-harness.test.mjs` — passed, 11/11 for `M5-VP-03a` on Windows.
+- `npm.cmd test` — passed, 122/122 after the final `M5-VP-03a` contract adjustment.
+- `npm.cmd run typecheck` — passed after the final contract adjustment.
+- `npm.cmd run lint` — passed after the final contract adjustment.
+- Expo Modules Autolinking `resolve` and `verify` for Apple — passed and found `video-measurement` and `vision-cutout`.
+- `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` — passed with a 715-module iOS Metro export; it did not compile Swift or run AVFoundation.
+
+Previously executed during commander takeover and governance audit on 2026-07-23:
 
 - `node --test tests/video-gate.test.mjs` — passed, 9/9 at `3803c01`.
 - `npm.cmd test` — passed, 111/111 at `3803c01`.
@@ -124,7 +135,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-07-23 JST
+2026-07-30 JST
 
 ## Latest Handoff
 
