@@ -742,7 +742,10 @@ public final class VideoMeasurementModule: Module {
 
     let color = inspectColor(formatDescription: videoFormat)
     let metadataKeys = clipMetadataKeys(asset: asset)
-    let privacy = inspectPrivacy(metadataKeys: metadataKeys)
+    let privacy = inspectPrivacy(
+      metadataKeys: metadataKeys,
+      allowedMetadataKeys: Set<String>()
+    )
     let durationMs = CMTimeGetSeconds(asset.duration) * 1_000
     let frameRate = Double(videoTrack.nominalFrameRate)
     let videoCodec = fourCC(CMFormatDescriptionGetMediaSubType(videoFormat))
@@ -844,7 +847,6 @@ public final class VideoMeasurementModule: Module {
     }
     let properties: [CFString: Any] = [
       kCGImageDestinationLossyCompressionQuality: 0.84,
-      kCGImagePropertyOrientation: 1,
     ]
     CGImageDestinationAddImage(destination, image, properties as CFDictionary)
     return CGImageDestinationFinalize(destination)
@@ -865,27 +867,27 @@ public final class VideoMeasurementModule: Module {
           let height = numberValue(properties[kCGImagePropertyPixelHeight]) else {
       return nil
     }
-    let metadataKeys = properties.keys
-      .map { String(describing: $0) }
-      .sorted()
-    let embeddedMetadataGroups: Set<String> = [
-      String(describing: kCGImagePropertyExifDictionary),
-      String(describing: kCGImagePropertyExifAuxDictionary),
-      String(describing: kCGImagePropertyGPSDictionary),
-      String(describing: kCGImagePropertyIPTCDictionary),
-      String(describing: kCGImagePropertyTIFFDictionary),
-    ]
-    let embeddedMetadataKeys = metadataKeys.filter {
-      embeddedMetadataGroups.contains($0)
+    let metadataEntries = flattenedMetadataEntries(properties as NSDictionary)
+    let metadataKeys = metadataEntries.map(\.key)
+    let allowedMetadataKeys = Set(metadataEntries.compactMap { entry in
+      isAllowedThumbnailMetadataEntry(entry) ? entry.key : nil
+    })
+    let embeddedMetadataKeys = metadataEntries.compactMap { entry in
+      entry.key.hasPrefix("{") && !allowedMetadataKeys.contains(entry.key)
+        ? entry.key
+        : nil
     }
-    let privacy = inspectPrivacy(metadataKeys: metadataKeys)
-    let orientation = numberValue(properties[kCGImagePropertyOrientation]) ?? 1
+    let privacy = inspectPrivacy(
+      metadataKeys: metadataKeys,
+      allowedMetadataKeys: allowedMetadataKeys
+    )
+    let orientationApplied = properties[kCGImagePropertyOrientation] == nil
     let profileConforms =
       max(width, height) <= 512 &&
       min(width, height) > 0 &&
       embeddedMetadataKeys.isEmpty &&
       privacy.passed &&
-      orientation == 1
+      orientationApplied
     return ThumbnailInspection(
       evidence: [
         "bytes": bytes,
@@ -893,7 +895,7 @@ public final class VideoMeasurementModule: Module {
         "format": "jpeg",
         "height": height,
         "metadataKeys": metadataKeys,
-        "orientationApplied": orientation == 1,
+        "orientationApplied": orientationApplied,
         "privacy": privacy.evidence,
         "profileConforms": profileConforms,
         "signatureMatches": true,
@@ -953,7 +955,8 @@ public final class VideoMeasurementModule: Module {
   }
 
   private func inspectPrivacy(
-    metadataKeys: [String]
+    metadataKeys: [String],
+    allowedMetadataKeys: Set<String>
   ) -> (
     evidence: [String: Any],
     passed: Bool
@@ -973,15 +976,109 @@ public final class VideoMeasurementModule: Module {
       let normalized = key.lowercased()
       return userTerms.contains { normalized.contains($0) }
     }
-    let passed = locationKeys.isEmpty && userKeys.isEmpty
+    let classifiedKeys = Set(locationKeys + userKeys)
+    let unclassifiedKeys = metadataKeys.filter { key in
+      !classifiedKeys.contains(key) && !allowedMetadataKeys.contains(key)
+    }
+    let passed =
+      locationKeys.isEmpty &&
+      userKeys.isEmpty &&
+      unclassifiedKeys.isEmpty
     return (
       [
         "locationMetadataKeys": locationKeys,
         "passed": passed,
+        "unclassifiedMetadataKeys": unclassifiedKeys,
         "userIdentifyingMetadataKeys": userKeys,
       ],
       passed
     )
+  }
+
+  private struct MetadataEntry {
+    let isDictionary: Bool
+    let key: String
+    let value: Any
+  }
+
+  private func flattenedMetadataEntries(
+    _ dictionary: NSDictionary,
+    prefix: String? = nil
+  ) -> [MetadataEntry] {
+    var entries: [MetadataEntry] = []
+    for rawKey in dictionary.allKeys {
+      guard let value = dictionary[rawKey] else { continue }
+      let key = String(describing: rawKey)
+      let path = prefix.map { "\($0).\(key)" } ?? key
+      if let nested = value as? NSDictionary {
+        entries.append(
+          MetadataEntry(isDictionary: true, key: path, value: value)
+        )
+        entries.append(
+          contentsOf: flattenedMetadataEntries(nested, prefix: path)
+        )
+      } else {
+        entries.append(
+          MetadataEntry(isDictionary: false, key: path, value: value)
+        )
+      }
+    }
+    return entries.sorted { $0.key < $1.key }
+  }
+
+  private func isAllowedThumbnailMetadataEntry(
+    _ entry: MetadataEntry
+  ) -> Bool {
+    let pixelWidth = String(describing: kCGImagePropertyPixelWidth)
+    let pixelHeight = String(describing: kCGImagePropertyPixelHeight)
+    let colorModel = String(describing: kCGImagePropertyColorModel)
+    let depth = String(describing: kCGImagePropertyDepth)
+    let hasAlpha = String(describing: kCGImagePropertyHasAlpha)
+    let profileName = String(describing: kCGImagePropertyProfileName)
+    let jfif = String(describing: kCGImagePropertyJFIFDictionary)
+    let jfifVersion =
+      "\(jfif).\(String(describing: kCGImagePropertyJFIFVersion))"
+    let jfifXDensity =
+      "\(jfif).\(String(describing: kCGImagePropertyJFIFXDensity))"
+    let jfifYDensity =
+      "\(jfif).\(String(describing: kCGImagePropertyJFIFYDensity))"
+    let jfifDensityUnit =
+      "\(jfif).\(String(describing: kCGImagePropertyJFIFDensityUnit))"
+    let jfifIsProgressive =
+      "\(jfif).\(String(describing: kCGImagePropertyJFIFIsProgressive))"
+
+    switch entry.key {
+    case pixelWidth, pixelHeight:
+      guard let value = numberValue(entry.value) else { return false }
+      return !entry.isDictionary && value > 0 && value <= 512
+    case colorModel:
+      return !entry.isDictionary && String(describing: entry.value) == "RGB"
+    case depth:
+      return !entry.isDictionary && numberValue(entry.value) == 8
+    case hasAlpha:
+      return !entry.isDictionary && numberValue(entry.value) == 0
+    case profileName:
+      let normalized = String(describing: entry.value).lowercased()
+      return !entry.isDictionary &&
+        (normalized == "srgb" || normalized == "srgb iec61966-2.1")
+    case jfif:
+      return entry.isDictionary
+    case jfifVersion:
+      guard let version = entry.value as? [NSNumber] else { return false }
+      return !entry.isDictionary &&
+        version.count == 2 &&
+        version.allSatisfy { $0.intValue >= 0 }
+    case jfifXDensity, jfifYDensity:
+      guard let density = numberValue(entry.value) else { return false }
+      return !entry.isDictionary && density > 0
+    case jfifDensityUnit:
+      guard let unit = numberValue(entry.value) else { return false }
+      return !entry.isDictionary && (0...2).contains(unit)
+    case jfifIsProgressive:
+      return !entry.isDictionary && entry.value is NSNumber
+    default:
+      return false
+    }
   }
 
   private func inspectMp4Signature(

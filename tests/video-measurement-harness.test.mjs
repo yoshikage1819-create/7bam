@@ -42,6 +42,7 @@ function privacy(overrides = {}) {
   return {
     locationMetadataKeys: [],
     passed: true,
+    unclassifiedMetadataKeys: [],
     userIdentifyingMetadataKeys: [],
     ...overrides,
   };
@@ -68,7 +69,7 @@ function clip(overrides = {}) {
     encodedHeight: 540,
     encodedWidth: 960,
     frameRate: 29.97,
-    metadataKeys: ['mdta:com.apple.quicktime.creationdate'],
+    metadataKeys: [],
     neverUpscaled: true,
     orientation: {
       applied: true,
@@ -363,29 +364,97 @@ test('TST-054: a profile mismatch can return measured bytes without becoming suc
   assert.equal(failed.m5Passed, false);
 });
 
-test('TST-054: location, user-identifying, and thumbnail embedded metadata fail closed', () => {
+test('TST-054: known private metadata and unexpected metadata fail closed', () => {
+  const locationKey = 'quicktime.location.ISO6709';
+  const userKey = 'quicktime.artist';
+  const creationDateKey = 'mdta:com.apple.quicktime.creationdate';
+  const customClipKey = 'mdta:com.example.custom';
+  const exifKey = '{Exif}';
+  const orientationKey = 'Orientation';
+  const customThumbnailKey = '{Custom}.opaque';
+
   for (const invalid of [
     succeededResult({
       clip: clip({
+        metadataKeys: [locationKey],
         privacy: privacy({
-          locationMetadataKeys: ['quicktime.location.ISO6709'],
+          locationMetadataKeys: [locationKey],
           passed: false,
         }),
       }),
     }),
     succeededResult({
       clip: clip({
+        metadataKeys: [userKey],
         privacy: privacy({
           passed: false,
-          userIdentifyingMetadataKeys: ['quicktime.artist'],
+          userIdentifyingMetadataKeys: [userKey],
         }),
       }),
     }),
     succeededResult({
-      thumbnail: thumbnail({ embeddedMetadataKeys: ['{Exif}'] }),
+      clip: clip({
+        metadataKeys: [creationDateKey],
+        privacy: privacy({
+          passed: false,
+          unclassifiedMetadataKeys: [creationDateKey],
+        }),
+      }),
     }),
     succeededResult({
-      thumbnail: thumbnail({ orientationApplied: false }),
+      clip: clip({
+        metadataKeys: [customClipKey],
+        privacy: privacy({
+          passed: false,
+          unclassifiedMetadataKeys: [customClipKey],
+        }),
+      }),
+    }),
+    succeededResult({
+      clip: clip({ metadataKeys: [customClipKey] }),
+    }),
+    succeededResult({
+      thumbnail: thumbnail({
+        embeddedMetadataKeys: [exifKey],
+        metadataKeys: ['PixelHeight', 'PixelWidth', exifKey],
+        privacy: privacy({
+          passed: false,
+          unclassifiedMetadataKeys: [exifKey],
+        }),
+      }),
+    }),
+    succeededResult({
+      thumbnail: thumbnail({
+        metadataKeys: [orientationKey, 'PixelHeight', 'PixelWidth'],
+        orientationApplied: false,
+        privacy: privacy({
+          passed: false,
+          unclassifiedMetadataKeys: [orientationKey],
+        }),
+      }),
+    }),
+    succeededResult({
+      thumbnail: thumbnail({
+        embeddedMetadataKeys: [customThumbnailKey],
+        metadataKeys: [
+          'PixelHeight',
+          'PixelWidth',
+          customThumbnailKey,
+        ],
+        privacy: privacy({
+          passed: false,
+          unclassifiedMetadataKeys: [customThumbnailKey],
+        }),
+      }),
+    }),
+    succeededResult({
+      thumbnail: thumbnail({
+        metadataKeys: [
+          'PixelHeight',
+          'PixelWidth',
+          customThumbnailKey,
+        ],
+      }),
     }),
   ]) {
     assert.equal(validateVideoMeasurementResult(invalid, jobId), false);
@@ -501,6 +570,11 @@ test('M5-VP-03a: static native boundary is fixture-only, AVFoundation-only, no-n
   assert.match(swiftSource, /isStrictChild/);
   assert.match(swiftSource, /copyCGImage/);
   assert.match(swiftSource, /UTType\.jpeg/);
+  assert.match(swiftSource, /unclassifiedMetadataKeys/);
+  assert.doesNotMatch(
+    swiftSource,
+    /kCGImageDestinationLossyCompressionQuality:\s*0\.84,\s*kCGImagePropertyOrientation/,
+  );
   assert.match(swiftSource, /CMFormatDescriptionGetMediaSubType/);
   assert.match(swiftSource, /CMFormatDescriptionGetExtensions/);
   assert.match(swiftSource, /TASK_VM_INFO/);

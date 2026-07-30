@@ -56,6 +56,7 @@ export type VideoMeasurementDeviceEvidence = {
 export type VideoMeasurementPrivacyEvidence = {
   locationMetadataKeys: string[];
   passed: boolean;
+  unclassifiedMetadataKeys: string[];
   userIdentifyingMetadataKeys: string[];
 };
 

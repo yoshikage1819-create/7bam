@@ -68,6 +68,30 @@ const resultKeys = new Set([
   'uploadAllowed',
 ]);
 
+const clipAllowedMetadataKeys = new Set<string>();
+
+const thumbnailAllowedMetadataKeys = new Set([
+  'ColorModel',
+  'Depth',
+  'HasAlpha',
+  'PixelHeight',
+  'PixelWidth',
+  'ProfileName',
+  '{JFIF}',
+  '{JFIF}.DensityUnit',
+  '{JFIF}.IsProgressive',
+  '{JFIF}.JFIFVersion',
+  '{JFIF}.XDensity',
+  '{JFIF}.YDensity',
+]);
+
+const privacyEvidenceKeys = [
+  'locationMetadataKeys',
+  'passed',
+  'unclassifiedMetadataKeys',
+  'userIdentifyingMetadataKeys',
+] as const;
+
 export function validateVideoMeasurementRequest(
   value: unknown,
 ): value is VideoMeasurementRequest {
@@ -276,7 +300,11 @@ function validateClip(value: unknown): value is VideoMeasurementClipEvidence {
     validateSignature(value.signature) &&
     validateOrientation(value.orientation) &&
     validateColor(value.color) &&
-    validatePrivacy(value.privacy)
+    validatePrivacy(
+      value.privacy,
+      value.metadataKeys,
+      clipAllowedMetadataKeys,
+    )
   );
 }
 
@@ -312,7 +340,11 @@ function validateMeasuredClip(
     validateMeasuredOrientation(value.orientation) &&
     validateMeasuredColor(value.color) &&
     validateMetadataKeys(value.metadataKeys) &&
-    validateMeasuredPrivacy(value.privacy)
+    validateMeasuredPrivacy(
+      value.privacy,
+      value.metadataKeys,
+      clipAllowedMetadataKeys,
+    )
   );
 }
 
@@ -326,7 +358,11 @@ function validateThumbnail(
     Math.max(value.width, value.height) <= 512 &&
     value.orientationApplied === true &&
     value.embeddedMetadataKeys.length === 0 &&
-    validatePrivacy(value.privacy)
+    validatePrivacy(
+      value.privacy,
+      value.metadataKeys,
+      thumbnailAllowedMetadataKeys,
+    )
   );
 }
 
@@ -334,6 +370,8 @@ function validateMeasuredThumbnail(
   value: unknown,
 ): value is VideoMeasurementThumbnailEvidence {
   if (!isRecord(value)) return false;
+  const metadataKeys = value.metadataKeys;
+  const embeddedMetadataKeys = value.embeddedMetadataKeys;
   return (
     typeof value.profileConforms === 'boolean' &&
     value.format === 'jpeg' &&
@@ -342,10 +380,19 @@ function validateMeasuredThumbnail(
     isPositiveInteger(value.height) &&
     isPositiveInteger(value.bytes) &&
     typeof value.orientationApplied === 'boolean' &&
-    validateMetadataKeys(value.metadataKeys) &&
-    Array.isArray(value.embeddedMetadataKeys) &&
-    value.embeddedMetadataKeys.every((key) => typeof key === 'string') &&
-    validateMeasuredPrivacy(value.privacy)
+    validateMetadataKeys(metadataKeys) &&
+    Array.isArray(embeddedMetadataKeys) &&
+    embeddedMetadataKeys.every(
+      (key) =>
+        typeof key === 'string' &&
+        metadataKeys.includes(key) &&
+        !thumbnailAllowedMetadataKeys.has(key),
+    ) &&
+    validateMeasuredPrivacy(
+      value.privacy,
+      metadataKeys,
+      thumbnailAllowedMetadataKeys,
+    )
   );
 }
 
@@ -422,27 +469,108 @@ function validateMeasuredColor(
   );
 }
 
-function validatePrivacy(value: unknown) {
+function validatePrivacy(
+  value: unknown,
+  metadataKeys: string[],
+  allowedMetadataKeys: ReadonlySet<string>,
+) {
   return (
-    validateMeasuredPrivacy(value) &&
+    validateMeasuredPrivacy(value, metadataKeys, allowedMetadataKeys) &&
     value.passed === true &&
     value.locationMetadataKeys.length === 0 &&
+    value.unclassifiedMetadataKeys.length === 0 &&
     value.userIdentifyingMetadataKeys.length === 0
   );
 }
 
-function validateMeasuredPrivacy(value: unknown): value is {
+function validateMeasuredPrivacy(
+  value: unknown,
+  metadataKeys: string[],
+  allowedMetadataKeys: ReadonlySet<string>,
+): value is {
   locationMetadataKeys: string[];
   passed: boolean;
+  unclassifiedMetadataKeys: string[];
   userIdentifyingMetadataKeys: string[];
 } {
+  if (!hasExactKeys(value, privacyEvidenceKeys)) return false;
+  const expected = classifyMetadataKeys(metadataKeys, allowedMetadataKeys);
+  const expectedPassed =
+    expected.locationMetadataKeys.length === 0 &&
+    expected.unclassifiedMetadataKeys.length === 0 &&
+    expected.userIdentifyingMetadataKeys.length === 0;
   return (
-    isRecord(value) &&
     typeof value.passed === 'boolean' &&
-    Array.isArray(value.locationMetadataKeys) &&
-    value.locationMetadataKeys.every((key) => typeof key === 'string') &&
-    Array.isArray(value.userIdentifyingMetadataKeys) &&
-    value.userIdentifyingMetadataKeys.every((key) => typeof key === 'string')
+    value.passed === expectedPassed &&
+    sameStrings(value.locationMetadataKeys, expected.locationMetadataKeys) &&
+    sameStrings(
+      value.unclassifiedMetadataKeys,
+      expected.unclassifiedMetadataKeys,
+    ) &&
+    sameStrings(
+      value.userIdentifyingMetadataKeys,
+      expected.userIdentifyingMetadataKeys,
+    )
+  );
+}
+
+function classifyMetadataKeys(
+  metadataKeys: string[],
+  allowedMetadataKeys: ReadonlySet<string>,
+) {
+  const locationTerms = [
+    'location',
+    'gps',
+    'latitude',
+    'longitude',
+    'iso6709',
+  ];
+  const userTerms = [
+    'artist',
+    'author',
+    'comment',
+    'copyright',
+    'creator',
+    'device',
+    'description',
+    'make',
+    'model',
+    'owner',
+    'software',
+    'title',
+    'user',
+  ];
+  const locationMetadataKeys: string[] = [];
+  const unclassifiedMetadataKeys: string[] = [];
+  const userIdentifyingMetadataKeys: string[] = [];
+  for (const key of metadataKeys) {
+    const normalized = key.toLowerCase();
+    const isLocation = locationTerms.some((term) => normalized.includes(term));
+    const isUserIdentifying = userTerms.some((term) =>
+      normalized.includes(term),
+    );
+    if (isLocation) locationMetadataKeys.push(key);
+    if (isUserIdentifying) userIdentifyingMetadataKeys.push(key);
+    if (
+      !isLocation &&
+      !isUserIdentifying &&
+      !allowedMetadataKeys.has(key)
+    ) {
+      unclassifiedMetadataKeys.push(key);
+    }
+  }
+  return {
+    locationMetadataKeys,
+    unclassifiedMetadataKeys,
+    userIdentifyingMetadataKeys,
+  };
+}
+
+function sameStrings(value: unknown, expected: string[]) {
+  return (
+    Array.isArray(value) &&
+    value.length === expected.length &&
+    value.every((key, index) => key === expected[index])
   );
 }
 
@@ -474,7 +602,8 @@ function validateMetadataKeys(value: unknown): value is string[] {
     value.every(
       (key) =>
         typeof key === 'string' && key.length > 0 && key.length <= 160,
-    )
+    ) &&
+    value.every((key, index) => index === 0 || value[index - 1] < key)
   );
 }
 
