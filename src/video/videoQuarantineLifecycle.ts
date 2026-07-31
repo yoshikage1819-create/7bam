@@ -3,18 +3,34 @@ export const VIDEO_FAILED_DELETE_WITHIN_MS = 60 * 60 * 1_000;
 export const VIDEO_ORPHAN_DELETE_WITHIN_MS = 24 * 60 * 60 * 1_000;
 
 export type VideoObjectIdentity = {
-  byteCount: number;
   objectKey: string;
+};
+
+export type VideoServerIssuedJobIdentity = {
+  clip: VideoObjectIdentity;
+  idempotencyScope: string;
+  issuedBy: 'authenticated-server-orchestration';
+  thumbnail: VideoObjectIdentity;
+};
+
+export type VideoProvisionalObjectClaim = {
+  byteCount: number;
   sha256: string;
+};
+
+export type VideoQuarantineJobContract = {
+  identity: VideoServerIssuedJobIdentity;
+  provisionalClaims: {
+    clip: VideoProvisionalObjectClaim;
+    thumbnail: VideoProvisionalObjectClaim;
+  };
 };
 
 export type VideoInspectionPolicy = {
   maxBytes: number;
 };
 
-export type VideoWorkerInspectionEvidence = {
-  actualByteCount: number;
-  actualDurationMs: number;
+export type VideoWorkerClipEvidence = {
   aspectRatioPreserved: true;
   audioCodec: 'aac' | 'none';
   audioPresent: boolean;
@@ -35,23 +51,37 @@ export type VideoWorkerInspectionEvidence = {
   mimeType: 'video/mp4';
   noUpscaleVerified: true;
   orientationApplied: true;
+  recalculatedByteCount: number;
+  recalculatedSha256: string;
   signature: {
     ftypPresent: true;
     matchesMime: true;
     mp4Compatible: true;
   };
   sourceAudioPresent: boolean;
-  thumbnail: {
-    correspondsToVideo: true;
-    format: 'jpeg';
-    longEdge: number;
-    metadataFree: true;
-    metadataInspectionPassed: true;
-    orientationApplied: true;
-    shortEdge: number;
-    signatureMatches: true;
-  };
+  durationMs: number;
   videoCodec: 'h264';
+};
+
+export type VideoWorkerThumbnailEvidence = {
+  correspondsToClip: true;
+  format: 'jpeg';
+  identity: VideoObjectIdentity;
+  inspectedBy: 'isolated-media-worker';
+  longEdge: number;
+  malformedFileCheckPassed: true;
+  metadataFree: true;
+  metadataInspectionPassed: true;
+  orientationApplied: true;
+  recalculatedByteCount: number;
+  recalculatedSha256: string;
+  shortEdge: number;
+  signatureMatches: true;
+};
+
+export type VideoWorkerInspectionEvidence = {
+  clip: VideoWorkerClipEvidence;
+  thumbnail: VideoWorkerThumbnailEvidence;
 };
 
 export type VideoCleanupPlan = {
@@ -85,7 +115,8 @@ export type VideoQuarantineLifecycleState = {
   assetStatus: 'none' | 'promotion-ready' | 'ready';
   cleanup: VideoCleanupPlan | null;
   createdAtMs: number;
-  identity: VideoObjectIdentity;
+  inspectionPolicy: VideoInspectionPolicy | null;
+  jobContract: VideoQuarantineJobContract;
   lastProgressAtMs: number;
   m5Passed: false;
   postCreated: false;
@@ -94,19 +125,20 @@ export type VideoQuarantineLifecycleState = {
   status: VideoQuarantineLifecycleStatus;
   storageAction: 'none';
   videoFeatureEnabled: false;
+  workerEvidence: VideoWorkerInspectionEvidence | null;
 };
 
 export type VideoQuarantineLifecycleEvent =
   | {
       idempotencyKey: string;
-      identity: VideoObjectIdentity;
+      jobContract: VideoQuarantineJobContract;
       occurredAtMs: number;
       sourceAudioPresent: boolean;
       type: 'quarantine';
     }
   | {
       idempotencyKey: string;
-      identity: VideoObjectIdentity;
+      jobIdentity: VideoServerIssuedJobIdentity;
       occurredAtMs: number;
       type:
         | 'discard'
@@ -129,13 +161,18 @@ export type VideoQuarantineLifecycleEvent =
       type: 'deletion-complete';
     };
 
-export type VideoDeletionEvidence = {
+export type VideoObjectDeletionEvidence = {
   deletionAttempted: true;
   deletionSucceeded: true;
   identity: VideoObjectIdentity;
   objectExists: false;
   residueByteCount: 0;
   residueObjectCount: 0;
+};
+
+export type VideoDeletionEvidence = {
+  clip: VideoObjectDeletionEvidence;
+  thumbnail: VideoObjectDeletionEvidence;
 };
 
 export type VideoQuarantineTransitionResult =
@@ -149,8 +186,8 @@ export type VideoQuarantineTransitionResult =
       postCreated: false;
       readyAssetCreated: false;
       reason:
-        | 'idempotency-key-conflict'
         | 'cleanup-deadline-exceeded'
+        | 'idempotency-key-conflict'
         | 'invalid-cleanup-evidence'
         | 'invalid-event'
         | 'invalid-state'
@@ -160,7 +197,16 @@ export type VideoQuarantineTransitionResult =
       state: VideoQuarantineLifecycleState | null;
     };
 
-const identityKeys = ['byteCount', 'objectKey', 'sha256'] as const;
+const objectIdentityKeys = ['objectKey'] as const;
+const jobIdentityKeys = [
+  'clip',
+  'idempotencyScope',
+  'issuedBy',
+  'thumbnail',
+] as const;
+const provisionalClaimKeys = ['byteCount', 'sha256'] as const;
+const provisionalClaimsKeys = ['clip', 'thumbnail'] as const;
+const jobContractKeys = ['identity', 'provisionalClaims'] as const;
 const policyKeys = ['maxBytes'] as const;
 const signatureKeys = [
   'ftypPresent',
@@ -168,19 +214,7 @@ const signatureKeys = [
   'mp4Compatible',
 ] as const;
 const colorKeys = ['dynamicRange', 'matrix', 'primaries', 'transfer'] as const;
-const thumbnailKeys = [
-  'correspondsToVideo',
-  'format',
-  'longEdge',
-  'metadataFree',
-  'metadataInspectionPassed',
-  'orientationApplied',
-  'shortEdge',
-  'signatureMatches',
-] as const;
-const inspectionKeys = [
-  'actualByteCount',
-  'actualDurationMs',
+const clipEvidenceKeys = [
   'aspectRatioPreserved',
   'audioCodec',
   'audioPresent',
@@ -188,6 +222,7 @@ const inspectionKeys = [
   'displayHeight',
   'displayMatchesEncoded',
   'displayWidth',
+  'durationMs',
   'identity',
   'inspectedBy',
   'malformedFileCheckPassed',
@@ -196,12 +231,29 @@ const inspectionKeys = [
   'mimeType',
   'noUpscaleVerified',
   'orientationApplied',
+  'recalculatedByteCount',
+  'recalculatedSha256',
   'signature',
   'sourceAudioPresent',
-  'thumbnail',
   'videoCodec',
 ] as const;
-const deletionEvidenceKeys = [
+const thumbnailEvidenceKeys = [
+  'correspondsToClip',
+  'format',
+  'identity',
+  'inspectedBy',
+  'longEdge',
+  'malformedFileCheckPassed',
+  'metadataFree',
+  'metadataInspectionPassed',
+  'orientationApplied',
+  'recalculatedByteCount',
+  'recalculatedSha256',
+  'shortEdge',
+  'signatureMatches',
+] as const;
+const inspectionEvidenceKeys = ['clip', 'thumbnail'] as const;
+const objectDeletionEvidenceKeys = [
   'deletionAttempted',
   'deletionSucceeded',
   'identity',
@@ -209,16 +261,17 @@ const deletionEvidenceKeys = [
   'residueByteCount',
   'residueObjectCount',
 ] as const;
+const deletionEvidenceKeys = ['clip', 'thumbnail'] as const;
 const quarantineEventKeys = [
   'idempotencyKey',
-  'identity',
+  'jobContract',
   'occurredAtMs',
   'sourceAudioPresent',
   'type',
 ] as const;
 const identityEventKeys = [
   'idempotencyKey',
-  'identity',
+  'jobIdentity',
   'occurredAtMs',
   'type',
 ] as const;
@@ -240,7 +293,8 @@ const stateKeys = [
   'assetStatus',
   'cleanup',
   'createdAtMs',
-  'identity',
+  'inspectionPolicy',
+  'jobContract',
   'lastProgressAtMs',
   'm5Passed',
   'postCreated',
@@ -249,6 +303,7 @@ const stateKeys = [
   'status',
   'storageAction',
   'videoFeatureEnabled',
+  'workerEvidence',
 ] as const;
 const cleanupKeys = [
   'accessDenied',
@@ -313,13 +368,7 @@ export function transitionVideoQuarantineLifecycle(
 export function validateVideoObjectIdentity(
   value: unknown,
 ): value is VideoObjectIdentity {
-  return (
-    hasExactKeys(value, identityKeys) &&
-    isSafeObjectKey(value.objectKey) &&
-    typeof value.sha256 === 'string' &&
-    /^[a-f0-9]{64}$/.test(value.sha256) &&
-    isPositiveSafeInteger(value.byteCount)
-  );
+  return hasExactKeys(value, objectIdentityKeys) && isSafeObjectKey(value.objectKey);
 }
 
 export function validateVideoQuarantineLifecycleState(
@@ -327,7 +376,7 @@ export function validateVideoQuarantineLifecycleState(
 ): value is VideoQuarantineLifecycleState {
   if (!hasExactKeys(value, stateKeys)) return false;
   if (
-    !validateVideoObjectIdentity(value.identity) ||
+    !validateJobContract(value.jobContract) ||
     !isLifecycleTimestamp(value.createdAtMs) ||
     !isLifecycleTimestamp(value.lastProgressAtMs) ||
     value.lastProgressAtMs < value.createdAtMs ||
@@ -347,6 +396,22 @@ export function validateVideoQuarantineLifecycleState(
     value.access !== expected.access ||
     value.assetStatus !== expected.assetStatus
   ) {
+    return false;
+  }
+
+  if (expected.inspection === 'complete') {
+    if (
+      !validatePolicy(value.inspectionPolicy) ||
+      !inspectionPasses(
+        value.jobContract,
+        value.sourceAudioPresent,
+        value.inspectionPolicy,
+        value.workerEvidence,
+      )
+    ) {
+      return false;
+    }
+  } else if (value.inspectionPolicy !== null || value.workerEvidence !== null) {
     return false;
   }
 
@@ -378,7 +443,7 @@ function applyQuarantine(
   if (
     !hasExactKeys(value, quarantineEventKeys) ||
     value.type !== 'quarantine' ||
-    !validateVideoObjectIdentity(value.identity) ||
+    !validateJobContract(value.jobContract) ||
     !isIdempotencyKey(value.idempotencyKey) ||
     !isLifecycleTimestamp(value.occurredAtMs) ||
     typeof value.sourceAudioPresent !== 'boolean'
@@ -398,11 +463,13 @@ function applyQuarantine(
       assetStatus: 'none',
       cleanup: null,
       createdAtMs: value.occurredAtMs,
-      identity: value.identity,
+      inspectionPolicy: null,
+      jobContract: value.jobContract,
       lastProgressAtMs: value.occurredAtMs,
       receipts: [makeReceipt(value.idempotencyKey, fingerprint)],
       sourceAudioPresent: value.sourceAudioPresent,
       status: 'quarantined',
+      workerEvidence: null,
     }),
   );
 }
@@ -422,7 +489,7 @@ function applyIdentityEvent(
   if (state === null || state.status !== requiredStatus) {
     return rejected(state, 'invalid-transition');
   }
-  if (!sameIdentity(state.identity, event.identity)) {
+  if (!sameJobIdentity(state.jobContract.identity, event.jobIdentity)) {
     return rejected(state, 'invalid-transition');
   }
   if (event.occurredAtMs < state.lastProgressAtMs) {
@@ -433,11 +500,7 @@ function applyIdentityEvent(
     makeState({
       ...state,
       lastProgressAtMs: event.occurredAtMs,
-      receipts: addReceipt(
-        state,
-        event.idempotencyKey,
-        fingerprint,
-      ),
+      receipts: addReceipt(state, event.idempotencyKey, fingerprint),
       status: nextStatus,
     }),
   );
@@ -461,7 +524,15 @@ function applyInspection(
   }
 
   const receipts = addReceipt(state, event.idempotencyKey, fingerprint);
-  if (!inspectionPasses(state, event.policy, event.evidence)) {
+  if (
+    !validatePolicy(event.policy) ||
+    !inspectionPasses(
+      state.jobContract,
+      state.sourceAudioPresent,
+      event.policy,
+      event.evidence,
+    )
+  ) {
     return accepted(
       makeCleanupState(
         state,
@@ -478,9 +549,11 @@ function applyInspection(
       access: 'worker-only',
       assetStatus: 'promotion-ready',
       cleanup: null,
+      inspectionPolicy: event.policy,
       lastProgressAtMs: event.occurredAtMs,
       receipts,
       status: 'promotion-ready',
+      workerEvidence: event.evidence,
     }),
   );
 }
@@ -498,7 +571,7 @@ function applyPromotion(
   if (state === null || state.status !== 'promotion-ready') {
     return rejected(state, 'invalid-transition');
   }
-  if (!sameIdentity(state.identity, event.identity)) {
+  if (!sameJobIdentity(state.jobContract.identity, event.jobIdentity)) {
     return rejected(state, 'invalid-transition');
   }
   if (event.occurredAtMs < state.lastProgressAtMs) {
@@ -511,11 +584,7 @@ function applyPromotion(
       access: 'private-asset',
       assetStatus: 'ready',
       lastProgressAtMs: event.occurredAtMs,
-      receipts: addReceipt(
-        state,
-        event.idempotencyKey,
-        fingerprint,
-      ),
+      receipts: addReceipt(state, event.idempotencyKey, fingerprint),
       status: 'ready',
     }),
   );
@@ -539,7 +608,7 @@ function applyDiscard(
   ) {
     return rejected(state, 'invalid-transition');
   }
-  if (!sameIdentity(state.identity, event.identity)) {
+  if (!sameJobIdentity(state.jobContract.identity, event.jobIdentity)) {
     return rejected(state, 'invalid-transition');
   }
   if (event.occurredAtMs < state.lastProgressAtMs) {
@@ -574,7 +643,7 @@ function applyOrphanCheck(
   ) {
     return rejected(state, 'invalid-transition');
   }
-  if (!sameIdentity(state.identity, event.identity)) {
+  if (!sameJobIdentity(state.jobContract.identity, event.jobIdentity)) {
     return rejected(state, 'invalid-transition');
   }
   if (event.occurredAtMs < state.lastProgressAtMs) {
@@ -625,7 +694,14 @@ function applyDeletionCompletion(
   }
   if (
     !validateDeletionEvidence(value.evidence) ||
-    !sameIdentity(state.identity, value.evidence.identity)
+    !sameIdentity(
+      state.jobContract.identity.clip,
+      value.evidence.clip.identity,
+    ) ||
+    !sameIdentity(
+      state.jobContract.identity.thumbnail,
+      value.evidence.thumbnail.identity,
+    )
   ) {
     return rejected(state, 'invalid-cleanup-evidence');
   }
@@ -641,72 +717,81 @@ function applyDeletionCompletion(
         zeroResidue: true,
       },
       lastProgressAtMs: value.occurredAtMs,
-      receipts: addReceipt(
-        state,
-        value.idempotencyKey,
-        fingerprint,
-      ),
+      receipts: addReceipt(state, value.idempotencyKey, fingerprint),
       status: 'deleted',
     }),
   );
 }
 
 function inspectionPasses(
-  state: VideoQuarantineLifecycleState,
+  contract: VideoQuarantineJobContract,
+  sourceAudioPresent: boolean,
   policy: unknown,
   evidence: unknown,
 ): evidence is VideoWorkerInspectionEvidence {
   if (
     !validatePolicy(policy) ||
     !validateInspectionEvidence(evidence) ||
-    !sameIdentity(state.identity, evidence.identity)
+    !sameIdentity(contract.identity.clip, evidence.clip.identity) ||
+    !sameIdentity(contract.identity.thumbnail, evidence.thumbnail.identity) ||
+    evidence.clip.recalculatedSha256 !==
+      contract.provisionalClaims.clip.sha256 ||
+    evidence.clip.recalculatedByteCount !==
+      contract.provisionalClaims.clip.byteCount ||
+    evidence.thumbnail.recalculatedSha256 !==
+      contract.provisionalClaims.thumbnail.sha256 ||
+    evidence.thumbnail.recalculatedByteCount !==
+      contract.provisionalClaims.thumbnail.byteCount
   ) {
     return false;
   }
 
-  const longEdge = Math.max(evidence.displayWidth, evidence.displayHeight);
-  const shortEdge = Math.min(evidence.displayWidth, evidence.displayHeight);
-  const validAudio = state.sourceAudioPresent
-    ? evidence.sourceAudioPresent === true &&
-      evidence.audioPresent === true &&
-      evidence.audioCodec === 'aac'
-    : evidence.sourceAudioPresent === false &&
-      evidence.audioPresent === false &&
-      evidence.audioCodec === 'none';
+  const clip = evidence.clip;
+  const thumbnail = evidence.thumbnail;
+  const longEdge = Math.max(clip.displayWidth, clip.displayHeight);
+  const shortEdge = Math.min(clip.displayWidth, clip.displayHeight);
+  const validAudio = sourceAudioPresent
+    ? clip.sourceAudioPresent === true &&
+      clip.audioPresent === true &&
+      clip.audioCodec === 'aac'
+    : clip.sourceAudioPresent === false &&
+      clip.audioPresent === false &&
+      clip.audioCodec === 'none';
 
   return (
-    evidence.inspectedBy === 'isolated-media-worker' &&
-    evidence.actualByteCount === state.identity.byteCount &&
-    evidence.actualByteCount <= policy.maxBytes &&
-    evidence.actualDurationMs >= 1_000 &&
-    evidence.actualDurationMs <= 5_000 &&
-    evidence.mimeType === 'video/mp4' &&
-    evidence.signature.ftypPresent === true &&
-    evidence.signature.matchesMime === true &&
-    evidence.signature.mp4Compatible === true &&
-    evidence.videoCodec === 'h264' &&
+    clip.inspectedBy === 'isolated-media-worker' &&
+    clip.recalculatedByteCount <= policy.maxBytes &&
+    clip.durationMs >= 1_000 &&
+    clip.durationMs <= 5_000 &&
+    clip.mimeType === 'video/mp4' &&
+    clip.signature.ftypPresent === true &&
+    clip.signature.matchesMime === true &&
+    clip.signature.mp4Compatible === true &&
+    clip.videoCodec === 'h264' &&
     validAudio &&
     longEdge <= 960 &&
     shortEdge <= 540 &&
-    evidence.orientationApplied === true &&
-    evidence.displayMatchesEncoded === true &&
-    evidence.aspectRatioPreserved === true &&
-    evidence.noUpscaleVerified === true &&
-    evidence.color.dynamicRange === 'sdr' &&
-    evidence.color.primaries === 'bt709' &&
-    evidence.color.transfer === 'bt709' &&
-    evidence.color.matrix === 'bt709' &&
-    evidence.metadataInspectionPassed === true &&
-    evidence.metadataFree === true &&
-    evidence.malformedFileCheckPassed === true &&
-    evidence.thumbnail.format === 'jpeg' &&
-    evidence.thumbnail.signatureMatches === true &&
-    evidence.thumbnail.longEdge >= evidence.thumbnail.shortEdge &&
-    evidence.thumbnail.longEdge <= 512 &&
-    evidence.thumbnail.orientationApplied === true &&
-    evidence.thumbnail.metadataInspectionPassed === true &&
-    evidence.thumbnail.metadataFree === true &&
-    evidence.thumbnail.correspondsToVideo === true
+    clip.orientationApplied === true &&
+    clip.displayMatchesEncoded === true &&
+    clip.aspectRatioPreserved === true &&
+    clip.noUpscaleVerified === true &&
+    clip.color.dynamicRange === 'sdr' &&
+    clip.color.primaries === 'bt709' &&
+    clip.color.transfer === 'bt709' &&
+    clip.color.matrix === 'bt709' &&
+    clip.metadataInspectionPassed === true &&
+    clip.metadataFree === true &&
+    clip.malformedFileCheckPassed === true &&
+    thumbnail.inspectedBy === 'isolated-media-worker' &&
+    thumbnail.format === 'jpeg' &&
+    thumbnail.signatureMatches === true &&
+    thumbnail.longEdge >= thumbnail.shortEdge &&
+    thumbnail.longEdge <= 512 &&
+    thumbnail.orientationApplied === true &&
+    thumbnail.metadataInspectionPassed === true &&
+    thumbnail.metadataFree === true &&
+    thumbnail.malformedFileCheckPassed === true &&
+    thumbnail.correspondsToClip === true
   );
 }
 
@@ -714,10 +799,19 @@ function validateInspectionEvidence(
   value: unknown,
 ): value is VideoWorkerInspectionEvidence {
   return (
-    hasExactKeys(value, inspectionKeys) &&
+    hasExactKeys(value, inspectionEvidenceKeys) &&
+    validateClipEvidence(value.clip) &&
+    validateThumbnailEvidence(value.thumbnail)
+  );
+}
+
+function validateClipEvidence(value: unknown): value is VideoWorkerClipEvidence {
+  return (
+    hasExactKeys(value, clipEvidenceKeys) &&
     validateVideoObjectIdentity(value.identity) &&
-    isPositiveSafeInteger(value.actualByteCount) &&
-    isPositiveSafeInteger(value.actualDurationMs) &&
+    isPositiveSafeInteger(value.recalculatedByteCount) &&
+    isLowercaseSha256(value.recalculatedSha256) &&
+    isPositiveSafeInteger(value.durationMs) &&
     typeof value.audioPresent === 'boolean' &&
     (value.audioCodec === 'aac' || value.audioCodec === 'none') &&
     typeof value.sourceAudioPresent === 'boolean' &&
@@ -741,23 +835,67 @@ function validateInspectionEvidence(
     value.color.dynamicRange === 'sdr' &&
     value.color.primaries === 'bt709' &&
     value.color.transfer === 'bt709' &&
-    value.color.matrix === 'bt709' &&
-    hasExactKeys(value.thumbnail, thumbnailKeys) &&
-    value.thumbnail.format === 'jpeg' &&
-    value.thumbnail.signatureMatches === true &&
-    isPositiveSafeInteger(value.thumbnail.longEdge) &&
-    isPositiveSafeInteger(value.thumbnail.shortEdge) &&
-    value.thumbnail.orientationApplied === true &&
-    value.thumbnail.metadataInspectionPassed === true &&
-    value.thumbnail.metadataFree === true &&
-    value.thumbnail.correspondsToVideo === true
+    value.color.matrix === 'bt709'
+  );
+}
+
+function validateThumbnailEvidence(
+  value: unknown,
+): value is VideoWorkerThumbnailEvidence {
+  return (
+    hasExactKeys(value, thumbnailEvidenceKeys) &&
+    validateVideoObjectIdentity(value.identity) &&
+    isPositiveSafeInteger(value.recalculatedByteCount) &&
+    isLowercaseSha256(value.recalculatedSha256) &&
+    value.inspectedBy === 'isolated-media-worker' &&
+    value.format === 'jpeg' &&
+    value.signatureMatches === true &&
+    isPositiveSafeInteger(value.longEdge) &&
+    isPositiveSafeInteger(value.shortEdge) &&
+    value.orientationApplied === true &&
+    value.metadataInspectionPassed === true &&
+    value.metadataFree === true &&
+    value.malformedFileCheckPassed === true &&
+    value.correspondsToClip === true
   );
 }
 
 function validatePolicy(value: unknown): value is VideoInspectionPolicy {
+  return hasExactKeys(value, policyKeys) && isPositiveSafeInteger(value.maxBytes);
+}
+
+function validateJobContract(
+  value: unknown,
+): value is VideoQuarantineJobContract {
   return (
-    hasExactKeys(value, policyKeys) &&
-    isPositiveSafeInteger(value.maxBytes)
+    hasExactKeys(value, jobContractKeys) &&
+    validateJobIdentity(value.identity) &&
+    hasExactKeys(value.provisionalClaims, provisionalClaimsKeys) &&
+    validateProvisionalClaim(value.provisionalClaims.clip) &&
+    validateProvisionalClaim(value.provisionalClaims.thumbnail)
+  );
+}
+
+function validateJobIdentity(
+  value: unknown,
+): value is VideoServerIssuedJobIdentity {
+  return (
+    hasExactKeys(value, jobIdentityKeys) &&
+    validateVideoObjectIdentity(value.clip) &&
+    validateVideoObjectIdentity(value.thumbnail) &&
+    value.clip.objectKey !== value.thumbnail.objectKey &&
+    value.issuedBy === 'authenticated-server-orchestration' &&
+    isIdempotencyKey(value.idempotencyScope)
+  );
+}
+
+function validateProvisionalClaim(
+  value: unknown,
+): value is VideoProvisionalObjectClaim {
+  return (
+    hasExactKeys(value, provisionalClaimKeys) &&
+    isPositiveSafeInteger(value.byteCount) &&
+    isLowercaseSha256(value.sha256)
   );
 }
 
@@ -766,6 +904,17 @@ function validateDeletionEvidence(
 ): value is VideoDeletionEvidence {
   return (
     hasExactKeys(value, deletionEvidenceKeys) &&
+    validateObjectDeletionEvidence(value.clip) &&
+    validateObjectDeletionEvidence(value.thumbnail) &&
+    value.clip.identity.objectKey !== value.thumbnail.identity.objectKey
+  );
+}
+
+function validateObjectDeletionEvidence(
+  value: unknown,
+): value is VideoObjectDeletionEvidence {
+  return (
+    hasExactKeys(value, objectDeletionEvidenceKeys) &&
     validateVideoObjectIdentity(value.identity) &&
     value.deletionAttempted === true &&
     value.deletionSucceeded === true &&
@@ -779,7 +928,7 @@ function validateIdentityEvent(
   value: Record<string, unknown>,
 ): {
   idempotencyKey: string;
-  identity: VideoObjectIdentity;
+  jobIdentity: VideoServerIssuedJobIdentity;
   occurredAtMs: number;
   type:
     | 'discard'
@@ -797,7 +946,7 @@ function validateIdentityEvent(
       'queue-inspection',
       'start-validation',
     ].includes(typeof value.type === 'string' ? value.type : '') ||
-    !validateVideoObjectIdentity(value.identity) ||
+    !validateJobIdentity(value.jobIdentity) ||
     !isIdempotencyKey(value.idempotencyKey) ||
     !isLifecycleTimestamp(value.occurredAtMs)
   ) {
@@ -844,9 +993,11 @@ function makeCleanupState(
       triggeredAtMs: occurredAtMs,
       zeroResidue: false,
     },
+    inspectionPolicy: null,
     lastProgressAtMs: occurredAtMs,
     receipts,
     status: trigger === 'orphan' ? 'orphaned' : 'deletion-queued',
+    workerEvidence: null,
   });
 }
 
@@ -864,13 +1015,54 @@ function makeState(
 ): VideoQuarantineLifecycleState {
   return deepFreeze({
     ...value,
-    identity: { ...value.identity },
+    cleanup: value.cleanup === null ? null : { ...value.cleanup },
+    inspectionPolicy:
+      value.inspectionPolicy === null ? null : { ...value.inspectionPolicy },
+    jobContract: copyJobContract(value.jobContract),
     m5Passed: false,
     postCreated: false,
     receipts: value.receipts.map((receipt) => ({ ...receipt })),
     storageAction: 'none',
     videoFeatureEnabled: false,
+    workerEvidence:
+      value.workerEvidence === null
+        ? null
+        : copyWorkerEvidence(value.workerEvidence),
   });
+}
+
+function copyJobContract(
+  value: VideoQuarantineJobContract,
+): VideoQuarantineJobContract {
+  return {
+    identity: {
+      clip: { ...value.identity.clip },
+      idempotencyScope: value.identity.idempotencyScope,
+      issuedBy: value.identity.issuedBy,
+      thumbnail: { ...value.identity.thumbnail },
+    },
+    provisionalClaims: {
+      clip: { ...value.provisionalClaims.clip },
+      thumbnail: { ...value.provisionalClaims.thumbnail },
+    },
+  };
+}
+
+function copyWorkerEvidence(
+  value: VideoWorkerInspectionEvidence,
+): VideoWorkerInspectionEvidence {
+  return {
+    clip: {
+      ...value.clip,
+      color: { ...value.clip.color },
+      identity: { ...value.clip.identity },
+      signature: { ...value.clip.signature },
+    },
+    thumbnail: {
+      ...value.thumbnail,
+      identity: { ...value.thumbnail.identity },
+    },
+  };
 }
 
 function accepted(
@@ -976,6 +1168,7 @@ function expectedStateShape(status: unknown): {
   access: VideoQuarantineLifecycleState['access'];
   assetStatus: VideoQuarantineLifecycleState['assetStatus'];
   cleanup: 'none' | 'pending';
+  inspection: 'complete' | 'none';
 } | null {
   switch (status) {
     case 'quarantined':
@@ -985,36 +1178,36 @@ function expectedStateShape(status: unknown): {
         access: 'worker-only',
         assetStatus: 'none',
         cleanup: 'none',
+        inspection: 'none',
       };
     case 'promotion-ready':
       return {
         access: 'worker-only',
         assetStatus: 'promotion-ready',
         cleanup: 'none',
+        inspection: 'complete',
       };
     case 'ready':
       return {
         access: 'private-asset',
         assetStatus: 'ready',
         cleanup: 'none',
+        inspection: 'complete',
       };
     case 'deletion-queued':
-      return {
-        access: 'denied',
-        assetStatus: 'none',
-        cleanup: 'pending',
-      };
     case 'orphaned':
       return {
         access: 'denied',
         assetStatus: 'none',
         cleanup: 'pending',
+        inspection: 'none',
       };
     case 'deleted':
       return {
         access: 'deleted',
         assetStatus: 'none',
         cleanup: 'pending',
+        inspection: 'none',
       };
     default:
       return null;
@@ -1082,10 +1275,18 @@ function sameIdentity(
   left: VideoObjectIdentity,
   right: VideoObjectIdentity,
 ): boolean {
+  return left.objectKey === right.objectKey;
+}
+
+function sameJobIdentity(
+  left: VideoServerIssuedJobIdentity,
+  right: VideoServerIssuedJobIdentity,
+): boolean {
   return (
-    left.objectKey === right.objectKey &&
-    left.sha256 === right.sha256 &&
-    left.byteCount === right.byteCount
+    sameIdentity(left.clip, right.clip) &&
+    left.idempotencyScope === right.idempotencyScope &&
+    left.issuedBy === right.issuedBy &&
+    sameIdentity(left.thumbnail, right.thumbnail)
   );
 }
 
@@ -1094,6 +1295,10 @@ function isSafeObjectKey(value: unknown): value is string {
     typeof value === 'string' &&
     /^video-quarantine\/[a-f0-9]{64}$/.test(value)
   );
+}
+
+function isLowercaseSha256(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 }
 
 function isIdempotencyKey(value: unknown): value is string {

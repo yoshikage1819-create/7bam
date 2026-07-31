@@ -13,11 +13,53 @@ import {
 
 const startedAtMs = 1_000_000;
 
-function identity(overrides = {}) {
+function clipIdentity(overrides = {}) {
+  return {
+    objectKey: `video-quarantine/${'1'.repeat(64)}`,
+    ...overrides,
+  };
+}
+
+function thumbnailIdentity(overrides = {}) {
+  return {
+    objectKey: `video-quarantine/${'2'.repeat(64)}`,
+    ...overrides,
+  };
+}
+
+function jobIdentity(overrides = {}) {
+  return {
+    clip: clipIdentity(),
+    idempotencyScope: 'video-job-scope-01',
+    issuedBy: 'authenticated-server-orchestration',
+    thumbnail: thumbnailIdentity(),
+    ...overrides,
+  };
+}
+
+function provisionalClaim(overrides = {}) {
   return {
     byteCount: 2_400_000,
-    objectKey: `video-quarantine/${'1'.repeat(64)}`,
     sha256: 'a'.repeat(64),
+    ...overrides,
+  };
+}
+
+function thumbnailProvisionalClaim(overrides = {}) {
+  return {
+    byteCount: 120_000,
+    sha256: 'b'.repeat(64),
+    ...overrides,
+  };
+}
+
+function jobContract(overrides = {}) {
+  return {
+    identity: jobIdentity(),
+    provisionalClaims: {
+      clip: provisionalClaim(),
+      thumbnail: thumbnailProvisionalClaim(),
+    },
     ...overrides,
   };
 }
@@ -25,7 +67,7 @@ function identity(overrides = {}) {
 function quarantineEvent(overrides = {}) {
   return {
     idempotencyKey: 'quarantine-request-01',
-    identity: identity(),
+    jobContract: jobContract(),
     occurredAtMs: startedAtMs,
     sourceAudioPresent: true,
     type: 'quarantine',
@@ -36,17 +78,15 @@ function quarantineEvent(overrides = {}) {
 function identityEvent(type, idempotencyKey, occurredAtMs, overrides = {}) {
   return {
     idempotencyKey,
-    identity: identity(),
+    jobIdentity: jobIdentity(),
     occurredAtMs,
     type,
     ...overrides,
   };
 }
 
-function inspectionEvidence(overrides = {}) {
+function clipEvidence(overrides = {}) {
   return {
-    actualByteCount: 2_400_000,
-    actualDurationMs: 3_000,
     aspectRatioPreserved: true,
     audioCodec: 'aac',
     audioPresent: true,
@@ -59,7 +99,8 @@ function inspectionEvidence(overrides = {}) {
     displayHeight: 540,
     displayMatchesEncoded: true,
     displayWidth: 960,
-    identity: identity(),
+    durationMs: 3_000,
+    identity: clipIdentity(),
     inspectedBy: 'isolated-media-worker',
     malformedFileCheckPassed: true,
     metadataFree: true,
@@ -67,23 +108,42 @@ function inspectionEvidence(overrides = {}) {
     mimeType: 'video/mp4',
     noUpscaleVerified: true,
     orientationApplied: true,
+    recalculatedByteCount: 2_400_000,
+    recalculatedSha256: 'a'.repeat(64),
     signature: {
       ftypPresent: true,
       matchesMime: true,
       mp4Compatible: true,
     },
     sourceAudioPresent: true,
-    thumbnail: {
-      correspondsToVideo: true,
-      format: 'jpeg',
-      longEdge: 512,
-      metadataFree: true,
-      metadataInspectionPassed: true,
-      orientationApplied: true,
-      shortEdge: 288,
-      signatureMatches: true,
-    },
     videoCodec: 'h264',
+    ...overrides,
+  };
+}
+
+function thumbnailEvidence(overrides = {}) {
+  return {
+    correspondsToClip: true,
+    format: 'jpeg',
+    identity: thumbnailIdentity(),
+    inspectedBy: 'isolated-media-worker',
+    longEdge: 512,
+    malformedFileCheckPassed: true,
+    metadataFree: true,
+    metadataInspectionPassed: true,
+    orientationApplied: true,
+    recalculatedByteCount: 120_000,
+    recalculatedSha256: 'b'.repeat(64),
+    shortEdge: 288,
+    signatureMatches: true,
+    ...overrides,
+  };
+}
+
+function inspectionEvidence(overrides = {}) {
+  return {
+    clip: clipEvidence(),
+    thumbnail: thumbnailEvidence(),
     ...overrides,
   };
 }
@@ -99,14 +159,22 @@ function inspectionEvent(overrides = {}) {
   };
 }
 
-function deletionEvidence(overrides = {}) {
+function objectDeletionEvidence(identity, overrides = {}) {
   return {
     deletionAttempted: true,
     deletionSucceeded: true,
-    identity: identity(),
+    identity,
     objectExists: false,
     residueByteCount: 0,
     residueObjectCount: 0,
+    ...overrides,
+  };
+}
+
+function deletionEvidence(overrides = {}) {
+  return {
+    clip: objectDeletionEvidence(clipIdentity()),
+    thumbnail: objectDeletionEvidence(thumbnailIdentity()),
     ...overrides,
   };
 }
@@ -137,63 +205,122 @@ function validatingState() {
   );
 }
 
-test('TST-025 / TST-026 / TST-052: quarantine accepts only exact processed-object identity and remains feature OFF', () => {
+test('TST-025 / TST-026 / TST-052: Server-issued two-object job contract is exact, immutable, and feature OFF', () => {
   const event = quarantineEvent();
   const result = transitionVideoQuarantineLifecycle(null, event);
 
   assert.equal(result.accepted, true);
-  assert.deepEqual(result.state.identity, event.identity);
+  assert.deepEqual(result.state.jobContract, event.jobContract);
+  assert.notEqual(
+    result.state.jobContract.identity.clip.objectKey,
+    result.state.jobContract.identity.thumbnail.objectKey,
+  );
+  assert.equal(
+    result.state.jobContract.identity.issuedBy,
+    'authenticated-server-orchestration',
+  );
   assert.equal(result.state.status, 'quarantined');
   assert.equal(result.state.access, 'worker-only');
   assert.equal(result.state.assetStatus, 'none');
+  assert.equal(result.state.workerEvidence, null);
+  assert.equal(result.state.inspectionPolicy, null);
   assert.equal(result.state.storageAction, 'none');
   assert.equal(result.state.postCreated, false);
   assert.equal(result.state.videoFeatureEnabled, false);
   assert.equal(result.state.m5Passed, false);
   assert.equal(Object.isFrozen(result.state), true);
   assert.equal(validateVideoQuarantineLifecycleState(result.state), true);
+  assert.equal(validateVideoObjectIdentity(clipIdentity()), true);
+  assert.equal(validateVideoObjectIdentity(thumbnailIdentity()), true);
 
   for (const invalidIdentity of [
-    identity({ objectKey: 'video-quarantine/group7/clip-01' }),
-    identity({ objectKey: 'video-quarantine/source.mov' }),
-    identity({ objectKey: 'video-quarantine/username' }),
-    identity({ objectKey: 'video-quarantine/group-identifier' }),
-    identity({ objectKey: '/absolute/key' }),
-    identity({ objectKey: 'video-quarantine/../clip' }),
-    identity({ objectKey: 'https://provider.invalid/clip' }),
-    identity({ objectKey: 'video-quarantine//clip' }),
-    identity({ sha256: 'A'.repeat(64) }),
-    identity({ sha256: 'a'.repeat(63) }),
-    identity({ byteCount: 0 }),
-    identity({ byteCount: Number.NaN }),
-    identity({ byteCount: Number.MAX_SAFE_INTEGER + 1 }),
-    { ...identity(), extra: true },
+    { objectKey: 'video-quarantine/group7/clip-01' },
+    { objectKey: 'video-quarantine/source.mov' },
+    { objectKey: 'video-quarantine/username' },
+    { objectKey: 'video-quarantine/group-identifier' },
+    { objectKey: '/absolute/key' },
+    { objectKey: 'video-quarantine/../clip' },
+    { objectKey: 'https://provider.invalid/clip' },
+    { objectKey: 'video-quarantine//clip' },
+    { objectKey: `video-quarantine/${'A'.repeat(64)}` },
+    { ...clipIdentity(), extra: true },
   ]) {
     assert.equal(validateVideoObjectIdentity(invalidIdentity), false);
-    assert.equal(
-      transitionVideoQuarantineLifecycle(
-        null,
-        quarantineEvent({ identity: invalidIdentity }),
-      ).accepted,
-      false,
-    );
   }
 
-  for (const invalidEvent of [
-    { ...event, originalFilename: 'source.mov' },
-    { ...event, sourceUri: 'file:///private/source.mov' },
-    { ...event, signedUrl: 'https://provider.invalid/signed' },
-    { ...event, idempotencyKey: 'short' },
-    { ...event, occurredAtMs: Number.POSITIVE_INFINITY },
+  for (const invalidContract of [
+    jobContract({
+      identity: jobIdentity({ thumbnail: clipIdentity() }),
+    }),
+    jobContract({
+      identity: {
+        idempotencyScope: 'video-job-scope-01',
+        issuedBy: 'authenticated-server-orchestration',
+        thumbnail: thumbnailIdentity(),
+      },
+    }),
+    jobContract({
+      identity: jobIdentity({ issuedBy: 'client' }),
+    }),
+    jobContract({
+      identity: jobIdentity({ idempotencyScope: 'short' }),
+    }),
+    jobContract({
+      provisionalClaims: {
+        clip: provisionalClaim({ byteCount: 0 }),
+        thumbnail: thumbnailProvisionalClaim(),
+      },
+    }),
+    jobContract({
+      provisionalClaims: {
+        clip: provisionalClaim({ sha256: 'A'.repeat(64) }),
+        thumbnail: thumbnailProvisionalClaim(),
+      },
+    }),
+    { ...jobContract(), extra: true },
   ]) {
-    assert.equal(
-      transitionVideoQuarantineLifecycle(null, invalidEvent).accepted,
-      false,
+    const rejected = transitionVideoQuarantineLifecycle(
+      null,
+      quarantineEvent({ jobContract: invalidContract }),
     );
+    assert.equal(rejected.accepted, false);
+    assert.equal(rejected.postCreated, false);
+    assert.equal(rejected.readyAssetCreated, false);
   }
 });
 
-test('TST-052: quarantine, queue, and validating transitions reject extra fields and timestamp regression', () => {
+test('TST-052: source URI, filename, User / Group identifiers, provider URL, and extra fields are rejected', () => {
+  const event = quarantineEvent();
+  for (const forbidden of [
+    { sourceUri: 'file:///private/source.mov' },
+    { filename: 'source.mov' },
+    { userId: 'user-01' },
+    { groupId: 'group-01' },
+    { providerUrl: 'https://provider.invalid/object' },
+    { extra: true },
+  ]) {
+    const result = transitionVideoQuarantineLifecycle(null, {
+      ...event,
+      ...forbidden,
+    });
+    assert.equal(result.accepted, false);
+    assert.equal(result.postCreated, false);
+    assert.equal(result.readyAssetCreated, false);
+  }
+
+  const nestedForbidden = jobContract({
+    identity: { ...jobIdentity(), userId: 'user-01' },
+  });
+  assert.equal(
+    transitionVideoQuarantineLifecycle(
+      null,
+      quarantineEvent({ jobContract: nestedForbidden }),
+    ).accepted,
+    false,
+  );
+});
+
+test('TST-052: queue and validation require the unchanged job identity and reject timestamp regression', () => {
   const quarantined = acceptedState(null, quarantineEvent());
   const queue = identityEvent(
     'queue-inspection',
@@ -214,10 +341,10 @@ test('TST-052: quarantine, queue, and validating transitions reject extra fields
   assert.equal(validating.status, 'validating');
   assert.equal(validateVideoQuarantineLifecycleState(validating), true);
   assert.equal(
-    transitionVideoQuarantineLifecycle(
-      quarantined,
-      { ...queue, extra: true },
-    ).accepted,
+    transitionVideoQuarantineLifecycle(quarantined, {
+      ...queue,
+      extra: true,
+    }).accepted,
     false,
   );
   assert.equal(
@@ -231,16 +358,55 @@ test('TST-052: quarantine, queue, and validating transitions reject extra fields
     ).reason,
     'timestamp-regression',
   );
+
+  const swapped = jobIdentity({
+    clip: thumbnailIdentity(),
+    thumbnail: clipIdentity(),
+  });
+  const swappedResult = transitionVideoQuarantineLifecycle(
+    quarantined,
+    identityEvent(
+      'queue-inspection',
+      'queue-inspection-swapped',
+      startedAtMs + 500,
+      { jobIdentity: swapped },
+    ),
+  );
+  assert.equal(swappedResult.accepted, false);
+  assert.equal(swappedResult.reason, 'invalid-transition');
+  assert.equal(swappedResult.postCreated, false);
+  assert.equal(swappedResult.readyAssetCreated, false);
 });
 
-test('TST-027 / TST-053: complete worker evidence promotes the same immutable object without a Post or storage rewrite', () => {
+test('TST-052 / TST-053: provisional claims alone cannot request promotion', () => {
+  const quarantined = acceptedState(null, quarantineEvent());
+  const result = transitionVideoQuarantineLifecycle(
+    quarantined,
+    identityEvent(
+      'promote',
+      'promotion-with-claims-only',
+      startedAtMs + 100,
+    ),
+  );
+
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, 'invalid-transition');
+  assert.equal(result.postCreated, false);
+  assert.equal(result.readyAssetCreated, false);
+  assert.equal(quarantined.assetStatus, 'none');
+  assert.equal(quarantined.workerEvidence, null);
+});
+
+test('TST-027 / TST-053: complete Clip and Thumbnail worker evidence preserves both immutable objects through ready', () => {
   const validating = validatingState();
   const event = inspectionEvent();
   const inspected = transitionVideoQuarantineLifecycle(validating, event);
 
   assert.equal(inspected.accepted, true);
   assert.equal(inspected.state.status, 'promotion-ready');
-  assert.deepEqual(inspected.state.identity, identity());
+  assert.deepEqual(inspected.state.jobContract, jobContract());
+  assert.deepEqual(inspected.state.workerEvidence, event.evidence);
+  assert.deepEqual(inspected.state.inspectionPolicy, event.policy);
   assert.equal(inspected.state.assetStatus, 'promotion-ready');
   assert.equal(inspected.state.storageAction, 'none');
   assert.equal(inspected.state.postCreated, false);
@@ -260,72 +426,131 @@ test('TST-027 / TST-053: complete worker evidence promotes the same immutable ob
   assert.equal(ready.assetStatus, 'ready');
   assert.equal(ready.storageAction, 'none');
   assert.equal(ready.postCreated, false);
-  assert.deepEqual(ready.identity, validating.identity);
+  assert.deepEqual(ready.jobContract.identity, validating.jobContract.identity);
+  assert.deepEqual(ready.workerEvidence, inspected.state.workerEvidence);
   assert.equal(validateVideoQuarantineLifecycleState(ready), true);
 });
 
-test('TST-027 / TST-054: duration, MIME/signature, byte, codec, audio, profile, metadata, thumbnail, and malformed evidence fail to cleanup', () => {
+test('TST-053: maxBytes remains Clip-only and does not add a Thumbnail byte ceiling', () => {
+  const largeThumbnailBytes = 5_000_000;
+  const contract = jobContract({
+    provisionalClaims: {
+      clip: provisionalClaim(),
+      thumbnail: thumbnailProvisionalClaim({
+        byteCount: largeThumbnailBytes,
+      }),
+    },
+  });
+  const quarantined = acceptedState(null, quarantineEvent({ jobContract: contract }));
+  const queued = acceptedState(
+    quarantined,
+    identityEvent(
+      'queue-inspection',
+      'queue-large-thumbnail',
+      startedAtMs + 500,
+    ),
+  );
+  const validating = acceptedState(
+    queued,
+    identityEvent(
+      'start-validation',
+      'validate-large-thumbnail',
+      startedAtMs + 1_000,
+    ),
+  );
+  const result = transitionVideoQuarantineLifecycle(
+    validating,
+    inspectionEvent({
+      evidence: inspectionEvidence({
+        thumbnail: thumbnailEvidence({
+          recalculatedByteCount: largeThumbnailBytes,
+        }),
+      }),
+    }),
+  );
+
+  assert.equal(result.accepted, true);
+  assert.equal(result.state.status, 'promotion-ready');
+});
+
+test('TST-027 / TST-054: existing Clip and Thumbnail inspection policies fail closed for the whole job', () => {
   const failures = [
-    inspectionEvidence({ actualDurationMs: 999 }),
-    inspectionEvidence({ actualDurationMs: 5_001 }),
-    inspectionEvidence({ mimeType: 'video/quicktime' }),
+    inspectionEvidence({ clip: clipEvidence({ durationMs: 999 }) }),
+    inspectionEvidence({ clip: clipEvidence({ durationMs: 5_001 }) }),
+    inspectionEvidence({ clip: clipEvidence({ mimeType: 'video/quicktime' }) }),
     inspectionEvidence({
-      signature: {
-        ftypPresent: true,
-        matchesMime: false,
-        mp4Compatible: true,
-      },
-    }),
-    inspectionEvidence({ actualByteCount: 3_000_001 }),
-    inspectionEvidence({ videoCodec: 'hevc' }),
-    inspectionEvidence({ audioCodec: 'none' }),
-    inspectionEvidence({ sourceAudioPresent: false }),
-    inspectionEvidence({ displayWidth: 961 }),
-    inspectionEvidence({ displayHeight: 541 }),
-    inspectionEvidence({ noUpscaleVerified: false }),
-    inspectionEvidence({ orientationApplied: false }),
-    inspectionEvidence({
-      color: {
-        dynamicRange: 'hdr',
-        matrix: 'bt2020',
-        primaries: 'bt2020',
-        transfer: 'pq',
-      },
-    }),
-    inspectionEvidence({ metadataInspectionPassed: false }),
-    inspectionEvidence({ metadataFree: false }),
-    inspectionEvidence({ malformedFileCheckPassed: false }),
-    inspectionEvidence({
-      thumbnail: {
-        ...inspectionEvidence().thumbnail,
-        correspondsToVideo: false,
-      },
+      clip: clipEvidence({
+        signature: {
+          ftypPresent: true,
+          matchesMime: false,
+          mp4Compatible: true,
+        },
+      }),
     }),
     inspectionEvidence({
-      thumbnail: {
-        ...inspectionEvidence().thumbnail,
-        format: 'png',
-      },
+      clip: clipEvidence({ recalculatedByteCount: 3_000_001 }),
+    }),
+    inspectionEvidence({ clip: clipEvidence({ videoCodec: 'hevc' }) }),
+    inspectionEvidence({ clip: clipEvidence({ audioCodec: 'none' }) }),
+    inspectionEvidence({
+      clip: clipEvidence({ sourceAudioPresent: false }),
+    }),
+    inspectionEvidence({ clip: clipEvidence({ displayWidth: 961 }) }),
+    inspectionEvidence({ clip: clipEvidence({ displayHeight: 541 }) }),
+    inspectionEvidence({
+      clip: clipEvidence({ noUpscaleVerified: false }),
     }),
     inspectionEvidence({
-      thumbnail: {
-        ...inspectionEvidence().thumbnail,
-        longEdge: 513,
-      },
+      clip: clipEvidence({ orientationApplied: false }),
+    }),
+    inspectionEvidence({
+      clip: clipEvidence({
+        color: {
+          dynamicRange: 'hdr',
+          matrix: 'bt2020',
+          primaries: 'bt2020',
+          transfer: 'pq',
+        },
+      }),
+    }),
+    inspectionEvidence({
+      clip: clipEvidence({ metadataInspectionPassed: false }),
+    }),
+    inspectionEvidence({ clip: clipEvidence({ metadataFree: false }) }),
+    inspectionEvidence({
+      clip: clipEvidence({ malformedFileCheckPassed: false }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ correspondsToClip: false }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ format: 'png' }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ longEdge: 513 }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ metadataInspectionPassed: false }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ metadataFree: false }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ malformedFileCheckPassed: false }),
     }),
     { ...inspectionEvidence(), extra: true },
   ];
 
   for (const evidence of failures) {
-    const validating = validatingState();
     const result = transitionVideoQuarantineLifecycle(
-      validating,
+      validatingState(),
       inspectionEvent({ evidence }),
     );
     assert.equal(result.accepted, true);
     assert.equal(result.state.status, 'deletion-queued');
     assert.equal(result.state.access, 'denied');
     assert.equal(result.state.assetStatus, 'none');
+    assert.equal(result.state.workerEvidence, null);
     assert.equal(result.state.postCreated, false);
     assert.equal(result.state.cleanup.trigger, 'validation-failure');
     assert.equal(result.state.cleanup.deletionQueued, true);
@@ -338,7 +563,7 @@ test('TST-027 / TST-054: duration, MIME/signature, byte, codec, audio, profile, 
   }
 });
 
-test('TST-027 / TST-054: maxBytes is injected, positive, safe, exact, and fail-closed', () => {
+test('TST-027 / TST-054: injected Clip maxBytes is positive, safe, exact, and fail-closed', () => {
   for (const policy of [
     undefined,
     {},
@@ -360,20 +585,32 @@ test('TST-027 / TST-054: maxBytes is injected, positive, safe, exact, and fail-c
   }
 });
 
-test('TST-053 / TST-054: any object key, SHA-256, or byte-count mismatch denies promotion and queues cleanup', () => {
-  for (const mismatchedIdentity of [
-    identity({ objectKey: `video-quarantine/${'2'.repeat(64)}` }),
-    identity({ sha256: 'b'.repeat(64) }),
-    identity({ byteCount: 2_400_001 }),
-  ]) {
+test('TST-053 / TST-054: worker identity, SHA-256, or byte-count mismatch for either object queues whole-job cleanup', () => {
+  const mismatches = [
+    inspectionEvidence({
+      clip: clipEvidence({ identity: thumbnailIdentity() }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ identity: clipIdentity() }),
+    }),
+    inspectionEvidence({
+      clip: clipEvidence({ recalculatedSha256: 'c'.repeat(64) }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ recalculatedSha256: 'c'.repeat(64) }),
+    }),
+    inspectionEvidence({
+      clip: clipEvidence({ recalculatedByteCount: 2_400_001 }),
+    }),
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ recalculatedByteCount: 120_001 }),
+    }),
+  ];
+
+  for (const evidence of mismatches) {
     const result = transitionVideoQuarantineLifecycle(
       validatingState(),
-      inspectionEvent({
-        evidence: inspectionEvidence({
-          actualByteCount: mismatchedIdentity.byteCount,
-          identity: mismatchedIdentity,
-        }),
-      }),
+      inspectionEvent({ evidence }),
     );
     assert.equal(result.accepted, true);
     assert.equal(result.state.status, 'deletion-queued');
@@ -383,33 +620,76 @@ test('TST-053 / TST-054: any object key, SHA-256, or byte-count mismatch denies 
   }
 });
 
-test('TST-028 / TST-053 / TST-054: same idempotency evidence replays deterministically and changed identity/evidence conflicts', () => {
+test('TST-053 / TST-054: one-sided worker evidence or one-sided pass cannot promote', () => {
+  for (const evidence of [
+    { clip: clipEvidence() },
+    { thumbnail: thumbnailEvidence() },
+    inspectionEvidence({
+      thumbnail: thumbnailEvidence({ correspondsToClip: false }),
+    }),
+  ]) {
+    const failed = transitionVideoQuarantineLifecycle(
+      validatingState(),
+      inspectionEvent({ evidence }),
+    );
+    assert.equal(failed.accepted, true);
+    assert.equal(failed.state.status, 'deletion-queued');
+    assert.equal(failed.state.assetStatus, 'none');
+    assert.equal(failed.state.postCreated, false);
+
+    const promotion = transitionVideoQuarantineLifecycle(
+      failed.state,
+      identityEvent(
+        'promote',
+        'promote-after-one-sided-pass',
+        startedAtMs + 2_500,
+      ),
+    );
+    assert.equal(promotion.accepted, false);
+    assert.equal(promotion.readyAssetCreated, false);
+    assert.equal(promotion.postCreated, false);
+  }
+});
+
+test('TST-028 / TST-053 / TST-054: replay is deterministic and identity, claim, or evidence changes conflict', () => {
   const quarantine = quarantineEvent();
   const quarantined = acceptedState(null, quarantine);
-  const quarantineReplay = transitionVideoQuarantineLifecycle(
-    quarantined,
-    { ...quarantine, identity: { ...quarantine.identity } },
-  );
+  const quarantineReplay = transitionVideoQuarantineLifecycle(quarantined, {
+    ...quarantine,
+    jobContract: structuredClone(quarantine.jobContract),
+  });
   assert.equal(quarantineReplay.accepted, true);
   assert.equal(quarantineReplay.replayed, true);
   assert.strictEqual(quarantineReplay.state, quarantined);
 
-  const identityConflict = transitionVideoQuarantineLifecycle(
-    quarantined,
-    quarantineEvent({
-      identity: identity({ sha256: 'b'.repeat(64) }),
+  for (const changedContract of [
+    jobContract({
+      identity: jobIdentity({
+        clip: { objectKey: `video-quarantine/${'3'.repeat(64)}` },
+      }),
     }),
-  );
-  assert.equal(identityConflict.accepted, false);
-  assert.equal(identityConflict.reason, 'idempotency-key-conflict');
-  assert.strictEqual(identityConflict.state, quarantined);
+    jobContract({
+      provisionalClaims: {
+        clip: provisionalClaim({ sha256: 'c'.repeat(64) }),
+        thumbnail: thumbnailProvisionalClaim(),
+      },
+    }),
+  ]) {
+    const conflict = transitionVideoQuarantineLifecycle(
+      quarantined,
+      quarantineEvent({ jobContract: changedContract }),
+    );
+    assert.equal(conflict.accepted, false);
+    assert.equal(conflict.reason, 'idempotency-key-conflict');
+    assert.strictEqual(conflict.state, quarantined);
+  }
 
   const validating = validatingState();
   const event = inspectionEvent();
   const first = transitionVideoQuarantineLifecycle(validating, event);
   const sameFromSameState = transitionVideoQuarantineLifecycle(
     validating,
-    event,
+    structuredClone(event),
   );
   const replay = transitionVideoQuarantineLifecycle(first.state, event);
   assert.deepEqual(sameFromSameState, first);
@@ -420,7 +700,9 @@ test('TST-028 / TST-053 / TST-054: same idempotency evidence replays determinist
   const evidenceConflict = transitionVideoQuarantineLifecycle(
     first.state,
     inspectionEvent({
-      evidence: inspectionEvidence({ actualDurationMs: 3_001 }),
+      evidence: inspectionEvidence({
+        clip: clipEvidence({ durationMs: 3_001 }),
+      }),
     }),
   );
   assert.equal(evidenceConflict.accepted, false);
@@ -429,7 +711,7 @@ test('TST-028 / TST-053 / TST-054: same idempotency evidence replays determinist
   assert.equal(evidenceConflict.postCreated, false);
 });
 
-test('TST-054: explicit discard immediately denies access and queues idempotent deletion within one hour', () => {
+test('TST-054: discard denies access to the whole job and queues both objects within one hour', () => {
   const quarantined = acceptedState(null, quarantineEvent());
   const discardedAtMs = startedAtMs + 10;
   const discarded = acceptedState(
@@ -456,7 +738,7 @@ test('TST-054: explicit discard immediately denies access and queues idempotent 
   assert.equal(validateVideoQuarantineLifecycleState(discarded), true);
 });
 
-test('TST-054: orphaning requires 30 minutes without progress and queues deletion within 24 hours', () => {
+test('TST-054: orphan boundary is exactly 30 minutes and cleanup is due within 24 hours', () => {
   const validating = validatingState();
   const tooEarly = transitionVideoQuarantineLifecycle(
     validating,
@@ -470,8 +752,7 @@ test('TST-054: orphaning requires 30 minutes without progress and queues deletio
   assert.equal(tooEarly.reason, 'orphan-threshold-not-met');
   assert.strictEqual(tooEarly.state, validating);
 
-  const orphanedAtMs =
-    validating.lastProgressAtMs + VIDEO_ORPHAN_AFTER_MS;
+  const orphanedAtMs = validating.lastProgressAtMs + VIDEO_ORPHAN_AFTER_MS;
   const orphaned = acceptedState(
     validating,
     identityEvent(
@@ -493,7 +774,7 @@ test('TST-054: orphaning requires 30 minutes without progress and queues deletio
   assert.equal(validateVideoQuarantineLifecycleState(orphaned), true);
 });
 
-test('TST-054: deletion completes only for the same identity with coherent zero-residue evidence', () => {
+test('TST-054: deletion requires absence and zero residue evidence for both objects', () => {
   const cleanupPending = acceptedState(
     acceptedState(null, quarantineEvent()),
     identityEvent(
@@ -505,20 +786,35 @@ test('TST-054: deletion completes only for the same identity with coherent zero-
   const deletedAtMs = startedAtMs + 200;
 
   for (const evidence of [
+    { clip: objectDeletionEvidence(clipIdentity()) },
+    { thumbnail: objectDeletionEvidence(thumbnailIdentity()) },
     deletionEvidence({
-      identity: identity({ sha256: 'b'.repeat(64) }),
+      clip: objectDeletionEvidence(thumbnailIdentity()),
+      thumbnail: objectDeletionEvidence(clipIdentity()),
     }),
-    deletionEvidence({ objectExists: true }),
-    deletionEvidence({ residueByteCount: 1 }),
-    deletionEvidence({ residueObjectCount: 1 }),
-    deletionEvidence({ deletionAttempted: false }),
-    deletionEvidence({ deletionSucceeded: false }),
-    {
-      ...deletionEvidence(),
-      objectExists: false,
-      residueByteCount: 1,
-      residueObjectCount: 0,
-    },
+    deletionEvidence({
+      clip: objectDeletionEvidence(clipIdentity(), { objectExists: true }),
+    }),
+    deletionEvidence({
+      thumbnail: objectDeletionEvidence(thumbnailIdentity(), {
+        residueByteCount: 1,
+      }),
+    }),
+    deletionEvidence({
+      clip: objectDeletionEvidence(clipIdentity(), {
+        residueObjectCount: 1,
+      }),
+    }),
+    deletionEvidence({
+      thumbnail: objectDeletionEvidence(thumbnailIdentity(), {
+        deletionAttempted: false,
+      }),
+    }),
+    deletionEvidence({
+      clip: objectDeletionEvidence(clipIdentity(), {
+        deletionSucceeded: false,
+      }),
+    }),
     { ...deletionEvidence(), extra: true },
   ]) {
     const rejected = transitionVideoQuarantineLifecycle(cleanupPending, {
@@ -549,10 +845,7 @@ test('TST-054: deletion completes only for the same identity with coherent zero-
   assert.equal(completed.state.access, 'deleted');
   assert.equal(completed.state.assetStatus, 'none');
   assert.equal(completed.state.cleanup.zeroResidue, true);
-  assert.equal(
-    completed.state.cleanup.deletionCompletedAtMs,
-    deletedAtMs,
-  );
+  assert.equal(completed.state.cleanup.deletionCompletedAtMs, deletedAtMs);
   assert.equal(completed.state.postCreated, false);
   assert.equal(validateVideoQuarantineLifecycleState(completed.state), true);
 
@@ -565,7 +858,7 @@ test('TST-054: deletion completes only for the same identity with coherent zero-
   assert.strictEqual(replay.state, completed.state);
 });
 
-test('TST-054: cleanup completion accepts the exact deadline and rejects one millisecond late', () => {
+test('TST-054: cleanup accepts the exact deadline and rejects one millisecond late', () => {
   const validationFailed = acceptedState(
     validatingState(),
     inspectionEvent({ policy: { maxBytes: 2_399_999 } }),
@@ -623,7 +916,7 @@ test('TST-054: cleanup completion accepts the exact deadline and rejects one mil
   }
 });
 
-test('M5-VP-04b: exact state schema rejects missing, extra, contradictory, unsafe, and duplicated values', () => {
+test('M5-VP-04c: exact state schema rejects missing, extra, contradictory, unsafe, and duplicated values', () => {
   const valid = acceptedState(null, quarantineEvent());
   const duplicateReceipt = structuredClone(valid);
   duplicateReceipt.receipts.push({ ...duplicateReceipt.receipts[0] });
@@ -637,6 +930,7 @@ test('M5-VP-04b: exact state schema rejects missing, extra, contradictory, unsaf
     { ...valid, lastProgressAtMs: Number.NaN },
     { ...valid, status: 'ready' },
     { ...valid, access: 'private-asset' },
+    { ...valid, workerEvidence: inspectionEvidence() },
     duplicateReceipt,
   ]) {
     assert.equal(validateVideoQuarantineLifecycleState(invalid), false);
@@ -651,17 +945,22 @@ test('M5-VP-04b: exact state schema rejects missing, extra, contradictory, unsaf
     assert.equal(result.accepted, false);
     assert.equal(result.reason, 'invalid-state');
     assert.equal(result.state, null);
+    assert.equal(result.readyAssetCreated, false);
+    assert.equal(result.postCreated, false);
   }
 });
 
-test('M5-VP-04b: source is dependency-free and contains no runtime, network, storage mutation, DB, Supabase, media, or Post creation code', async () => {
+test('M5-VP-04c: source remains dependency-free with no runtime, network, storage mutation, DB, media, or Post creation code', async () => {
   const source = await readFile(
     new URL('../src/video/videoQuarantineLifecycle.ts', import.meta.url),
     'utf8',
   );
 
   assert.doesNotMatch(source, /^\s*import\s/m);
-  assert.doesNotMatch(source, /\brequire\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket/);
+  assert.doesNotMatch(
+    source,
+    /\brequire\s*\(|\bfetch\s*\(|XMLHttpRequest|WebSocket/,
+  );
   assert.doesNotMatch(
     source,
     /Supabase|PostgreSQL|database|node:fs|FileSystem|AVFoundation|ffmpeg|expo-|react-native/,
