@@ -6,11 +6,11 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, `M5-VP-02b`, `M5-VP-03a`, `M5-VP-04a`, and `M5-VP-04b` are locally complete. `M5-VP-03a` remains a source-ready, fixture-only measurement harness pending native/device validation; `M5-VP-04b` adds only a dependency-free quarantine lifecycle contract and does not implement Server or Storage runtime behavior.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, `M5-VP-02b`, `M5-VP-03a`, `M5-VP-04a`, and `M5-VP-04b` are locally complete. The read-only seam preflight between `M5-VP-03a` and `M5-VP-04b` is also complete with result `BLOCKED AS DESIGNED / SOURCE CONTRACT REQUIRED`. `M5-VP-03a` remains a source-ready, fixture-only measurement harness pending native/device validation; `M5-VP-04b` adds only a dependency-free quarantine lifecycle contract and does not implement Server or Storage runtime behavior.
 
 ## Current Objective
 
-Preserve the audited measurement-only and quarantine-contract boundaries while preparing the next read-only M5 integration preflight. The Repository now models strict opaque quarantine identity, isolated-worker evidence, logical same-object promotion, idempotent cleanup, and approved deadlines, but performs no upload, Server inspection, Storage mutation, deletion, or Asset/Post creation. Video UI and M5 passage remain prohibited.
+Preserve the audited measurement-only and quarantine-contract boundaries after the read-only M5 seam preflight. Do not connect the cleanup-first measurement result directly to quarantine: the measurement result retains no Clip or Thumbnail and supplies no Storage object key or SHA-256, while quarantine requires an uploaded-object identity and an approved byte policy. Prepare the next decision input without implementing upload, Server inspection, Storage mutation, deletion, Asset/Post creation, or runtime wiring. Video UI and M5 passage remain prohibited.
 
 ## Definition of Done
 
@@ -56,11 +56,13 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - `DEC-029`: Product Owner confirmed a token-efficient CLI handoff: the commander writes one bounded instruction, the Product Owner submits it in a visible local terminal, only a compact result returns to Chat, and the commander performs a thin independent Repository audit without ingesting full logs.
 - [`OBSIDIAN-PILOT-00`](OBSIDIAN_LOCAL_PILOT.md): a local-only, core-plugin-only viewing pilot is specified without installing Obsidian, creating a second source of truth, enabling Sync or Community plugins, or indexing protected concurrent-work files.
 - `2ee5b35` / `OBSIDIAN-PILOT-01a`: root `/.obsidian/` is excluded from Git and the EAS upload prefix; the focused boundary test and commander re-audit passed, while Obsidian installation, launch, vault creation, Sync, and plugins remain unapproved.
+- `OBSIDIAN-PILOT-01b`: after explicit Product Owner approval, Obsidian 1.12.7 opened `C:\7bam` as a local vault. Restricted Mode was visually confirmed; Sync and Publish are disabled; no Community or AI plugin is installed; the protected files, legacy folders, generated output, dependencies, and native generated folders are covered by one local exclusion filter. Obsidian completed its first local index before the normal GUI exposed exclusion settings, so pre-index exclusion was not achieved and must not be claimed.
+- Read-only M5 seam preflight: the measurement, local Video Gate, and quarantine lifecycle contracts remain unconnected and their 33 focused tests pass. The measurement module deletes Clip and Thumbnail before returning `uploadAllowed: false`; quarantine separately requires an opaque object key, lowercase SHA-256, positive byte count, and injected `maxBytes`. No direct handoff or runtime integration is currently valid.
 
 ## In Progress
 
 - No implementation mutation is active at this snapshot.
-- `M5-VP-04b` passed the commander Chat's independent local Repository, Git, scope, and validation audit at `29ed6f1`.
+- The next M5 work is decision preparation for the missing integration inputs, not implementation.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
 ## Blocked
@@ -70,15 +72,16 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 - Human review remains required for cutout edge quality and final visual acceptance.
 - The first local Spike codec/container/resolution/color/Thumbnail target and quarantine cleanup deadlines are approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, deadline-breach handling, and several failure/retry details remain TBD.
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
+- The measurement harness intentionally destroys its processed artifacts after inspection and returns neither an uploadable file reference nor SHA-256. The authority that creates the opaque quarantine object key and SHA-256, the Thumbnail Storage identity/lifecycle, and an approved `maxBytes` policy are not defined. Integration code must not infer them.
 
 ## Next Actions
 
-1. Perform one read-only M5 integration preflight for the seam between `M5-VP-03a` measurement evidence and `M5-VP-04b` quarantine input; do not add upload or runtime wiring.
+1. Prepare one local decision brief for Product Owner review covering only the authority that creates and verifies quarantine object identity and the Thumbnail lifecycle; do not choose a provider or add code, upload, Storage, or runtime wiring.
 2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
 3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
 4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
 5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
-6. Obtain explicit Product Owner approval before installing or launching Obsidian or opening `C:\7bam` as a vault. If approved, configure exclusions and Restricted Mode before routine navigation; keep Sync, Publish, Community plugins, and AI integrations OFF.
+6. Use the Obsidian vault only as a local viewer under Restricted Mode. Keep Sync, Publish, Community plugins, and AI integrations OFF; preserve `.obsidian` as ignored local state and do not treat Obsidian files as a second source of truth.
 
 ## Active Decisions
 
@@ -93,12 +96,25 @@ Preserve the audited measurement-only and quarantine-contract boundaries while p
 ## Open Questions
 
 - What hard byte ceiling, if any, should be approved after device measurements?
+- Which trusted boundary creates the opaque quarantine object key and SHA-256, and which boundary verifies them against the uploaded bytes?
+- Does the JPEG Thumbnail require its own immutable Storage identity and cleanup/promotion lifecycle, or is it regenerated only after worker inspection?
 - Are any frame-rate, audio channel, or audio sample-rate allowlists required after actual fixture evidence is available?
 - Which isolated worker provider and runtime will inspect duration, signature, bytes, codec, and malformed media, and what are its account, cost, Privacy, processor, and Secret requirements?
 - How should retry/offline behavior and a cleanup deadline breach be surfaced and recovered without creating a Post or READY Asset?
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+Freshly executed for the read-only M5 seam preflight and `OBSIDIAN-PILOT-01b` on 2026-07-31:
+
+- `node --test tests/video-gate.test.mjs tests/video-measurement-harness.test.mjs tests/video-quarantine-lifecycle.test.mjs` — passed, 33/33.
+- `npm.cmd run typecheck` — passed.
+- `npm.cmd run lint` — passed.
+- Static import audit found no runtime connection among the measurement, local Gate, and quarantine lifecycle modules.
+- Obsidian 1.12.7 opened `C:\7bam` locally. Restricted Mode was visually confirmed; Sync and Publish are disabled; no Community plugin configuration or plugin directory exists.
+- `.obsidian/app.json` contains the local exclusion filter, and `git check-ignore -v --no-index .obsidian/app.json` resolves to root `/.obsidian/`.
+- Obsidian performed its first local index immediately after opening the vault and before exclusion settings were available through the normal GUI. No protected file was manually opened, no external sync/publish/plugin operation was performed, and pre-index exclusion is not validated.
+- No upload, Server, Storage, worker, Secret, account, cost, or external write was performed.
 
 Freshly executed for `OBSIDIAN-PILOT-01a` at `2ee5b35` on 2026-07-30:
 
@@ -165,7 +181,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-07-30 JST
+2026-07-31 JST
 
 ## Latest Handoff
 
