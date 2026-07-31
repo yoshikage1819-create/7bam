@@ -6,11 +6,11 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, `M5-VP-02b`, `M5-VP-03a`, `M5-VP-04a`, `M5-VP-04b`, and `M5-VP-04c` are locally complete. The earlier read-only seam preflight result `BLOCKED AS DESIGNED / SOURCE CONTRACT REQUIRED` led to `DEC-030` and the two-object local contract, but no runtime seam was added. `M5-VP-03a` remains a source-ready, fixture-only measurement harness pending native/device validation; `M5-VP-04c` remains a dependency-free quarantine job contract without Server, Upload, Storage, or worker runtime behavior.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, `M5-VP-02b`, `M5-VP-03a`, `M5-VP-04a`, `M5-VP-04b`, `M5-VP-04c`, and the read-only `M5-VP-04d` audit are locally complete. The earlier seam preflight result `BLOCKED AS DESIGNED / SOURCE CONTRACT REQUIRED` led to `DEC-030` and the two-object local contract, but no runtime seam was added. `M5-VP-03a` remains a source-ready, fixture-only measurement harness pending native/device validation; `M5-VP-04c` remains a dependency-free quarantine job contract without Server, Upload, Storage, or worker runtime behavior.
 
 ## Current Objective
 
-Preserve the audited measurement-only and two-object quarantine-contract boundaries after `M5-VP-04c`. The local contract now models authenticated-Server-issued opaque identity, provisional Client claims, authoritative isolated-worker recomputation, two-object promotion, and atomic cleanup without implementing any runtime seam. Keep Video UI and M5 passage prohibited, and identify the next missing input through read-only analysis before proposing more code.
+Preserve the audited measurement-only and two-object quarantine-contract boundaries after `M5-VP-04c`. The post-implementation seam audit result is `BLOCKED AS DESIGNED / PRODUCTION HANDOFF DECISION REQUIRED`: the local contracts do not define a production lifecycle that retains the generated Clip and Thumbnail, creates provisional hashes, obtains a Server-issued job, binds UploadAttempt / ProcessingJob records, uploads both objects, and cleans both local and quarantine residue on failure. Keep Video UI and M5 passage prohibited and prepare the missing decision input without implementing an adapter or runtime.
 
 ## Definition of Done
 
@@ -56,6 +56,7 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - `DEC-029`: Product Owner confirmed a token-efficient CLI handoff: the commander writes one bounded instruction, the Product Owner submits it in a visible local terminal, only a compact result returns to Chat, and the commander performs a thin independent Repository audit without ingesting full logs.
 - `DEC-030`: Product Owner confirmed authenticated-Server-issued opaque quarantine identity, isolated-worker authoritative SHA-256 / byte recomputation, and a two-object Clip / selected-Thumbnail job that requires both objects to pass or be cleaned up atomically; no external setup was approved.
 - `16f9f82` / `M5-VP-04c`: the dependency-free quarantine lifecycle now models distinct Clip / Thumbnail object keys in one Server-issued job, provisional claims, authoritative worker recomputation, two-object promotion, atomic cleanup, deterministic idempotency, and exact fail-closed schemas while keeping M5 and all runtime operations OFF.
+- `M5-VP-04d` post-implementation seam audit: `M5-VP-02a`, `M5-VP-03a`, and `M5-VP-04c` remain deliberately unconnected; 37 focused tests pass and no App/runtime import exists. The result is `BLOCKED AS DESIGNED / PRODUCTION HANDOFF DECISION REQUIRED`.
 - [`OBSIDIAN-PILOT-00`](OBSIDIAN_LOCAL_PILOT.md): a local-only, core-plugin-only viewing pilot is specified without installing Obsidian, creating a second source of truth, enabling Sync or Community plugins, or indexing protected concurrent-work files.
 - `2ee5b35` / `OBSIDIAN-PILOT-01a`: root `/.obsidian/` is excluded from Git and the EAS upload prefix; the focused boundary test and commander re-audit passed, while Obsidian installation, launch, vault creation, Sync, and plugins remain unapproved.
 - `OBSIDIAN-PILOT-01b`: after explicit Product Owner approval, Obsidian 1.12.7 opened `C:\7bam` as a local vault. Restricted Mode was visually confirmed; Sync and Publish are disabled; no Community or AI plugin is installed; the protected files, legacy folders, generated output, dependencies, and native generated folders are covered by one local exclusion filter. Obsidian completed its first local index before the normal GUI exposed exclusion settings, so pre-index exclusion was not achieved and must not be claimed.
@@ -64,7 +65,7 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 ## In Progress
 
 - No implementation mutation is active after the commander audit of `M5-VP-04c`.
-- The next M5 work is read-only analysis of the remaining source/runtime boundary, not upload or runtime implementation.
+- The next M5 work is one local decision brief for the production two-object handoff and data-ownership boundary, not upload or runtime implementation.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
 ## Blocked
@@ -75,10 +76,12 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - The first local Spike codec/container/resolution/color/Thumbnail target and quarantine cleanup deadlines are approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, deadline-breach handling, and several failure/retry details remain TBD.
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 - The measurement harness intentionally destroys its processed artifacts after inspection and returns neither an uploadable file reference nor SHA-256. `DEC-030` resolves the authority and Thumbnail lifecycle at the architecture level, but the approved `maxBytes` policy, provider protocol, upload source contract, and runtime implementation remain undefined. Integration code must not infer them.
+- `M5-VP-02a` requires one surviving device-processed Clip URI, while `M5-VP-03a` deletes both generated files and returns no URI or SHA-256, and `M5-VP-04c` requires a Server-issued two-object job plus provisional SHA-256 / bytes. No valid value can cross all three contracts.
+- DAT-010〜012 do not yet determine whether the Thumbnail is an Asset or derivative, how one ProcessingJob owns both immutable objects, or how UploadAttempt idempotency binds to the Server-issued job. Runtime schema or adapter code must not infer this topology.
 
 ## Next Actions
 
-1. Perform one read-only post-implementation seam audit across `M5-VP-02a`, `M5-VP-03a`, and `M5-VP-04c` to identify the exact remaining source/runtime boundary and any decision input; do not add upload, Storage, Server runtime, deletion runtime, or measurement-harness wiring.
+1. Prepare one local Product Owner decision brief for the production two-object handoff: app-private staging lifetime, provisional SHA-256 computation, Server job issuance order, retry/discard/background cleanup, and Clip / Thumbnail / UploadAttempt / ProcessingJob ownership. Do not choose a provider or add code, upload, Storage, schema, Server runtime, or measurement-harness wiring.
 2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
 3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
 4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
@@ -105,6 +108,14 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+Freshly executed for the read-only `M5-VP-04d` post-implementation seam audit on 2026-07-31:
+
+- `node --test tests/video-gate.test.mjs tests/video-measurement-harness.test.mjs tests/video-quarantine-lifecycle.test.mjs` — passed, 37/37.
+- Static import audit found no App/runtime import of `videoGate`, `videoMeasurementHarness`, `videoQuarantineLifecycle`, or `VideoMeasurement`.
+- Type audit confirmed that `M5-VP-02a` requires a surviving Clip `localUri`; `M5-VP-03a` returns `uploadAllowed: false`, `promotionEligible: false`, zero-residue cleanup, bytes but no URI or SHA-256; and `M5-VP-04c` requires two Server-issued object keys plus provisional SHA-256 / bytes.
+- Canonical data audit confirmed DAT-010 Asset, DAT-011 UploadAttempt, and DAT-012 ProcessingJob exist, but their two-object ownership and idempotency relationship is not defined.
+- No code, dependency, Upload, Server, Storage, worker, Secret, account, cost, or external operation was performed.
 
 Freshly executed for the commander audit of `16f9f82` / `M5-VP-04c` on 2026-07-31:
 
