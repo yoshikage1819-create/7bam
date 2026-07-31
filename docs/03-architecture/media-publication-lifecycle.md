@@ -1,13 +1,13 @@
 # Media, Publication, Deletion, and Retention Lifecycle
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-30
+**Version:** 0.1.8
+**Last updated:** 2026-07-31
 **Owner:** Product Owner / Technical / Privacy reviewer  
 **Canonical responsibility:** Photo / Video処理、Asset参照、公開snapshot、削除・保持  
 **Related documents:** [Flows](../01-experience/flows-and-states.md)、[Data model](data-model.md)、[Security](access-privacy-security.md)  
 **Source references:** SRC-001、Expo / Supabase公式資料  
-**Decision references:** DEC-003〜DEC-005、DEC-011〜DEC-012、DEC-015、DEC-018、DEC-022〜DEC-023、DEC-028
+**Decision references:** DEC-003〜DEC-005、DEC-011〜DEC-012、DEC-015、DEC-018、DEC-022〜DEC-023、DEC-028、DEC-030
 **Requirement IDs:** MED-001〜MED-022、PRV-RET-001〜PRV-RET-009
 
 ## Media原則
@@ -26,7 +26,7 @@
 | MED-010 | RetryでAsset / Postを重複作成しない。 |
 | MED-011 | Video Source選択は最大60秒とする。 |
 | MED-012 | 1〜5秒はそのまま、5秒超は最大5秒区間を端末で選ぶ。 |
-| MED-013 | Videoはprivate quarantineへUploadしてから検証する。 |
+| MED-013 | processed Clipと選択済みdevice-generated Thumbnailだけをprivate quarantineへUploadしてから検証する。 |
 | MED-014 | 実duration、MIME / signature、bytes、codecをServer境界で検証する。 |
 | MED-015 | Today / Groupで自動再生するVideoは最大1本、初期mute、loopなし。 |
 | MED-016 | Readerではsession最大1回、OS許可後の音声、Replay、Sound controlを提供する。 |
@@ -69,7 +69,7 @@ CONFIRMED：
 - 5秒超なら最大5秒区間を選ぶ。
 - Thumbnail位置を選ぶ。
 - 端末で処理する。
-- Uploadはprocessed clipだけ。
+- Uploadはprocessed Clipと選択済みdevice-generated Thumbnailだけ。
 - Original sourceはAppの一時領域だけで扱い、Serverへ送らない。
 - PostとZINEは同じClip Assetを参照。
 - Loopなし。
@@ -83,7 +83,7 @@ device source
 → duration check
 → trim / compress
 → thumbnail
-→ private quarantine upload
+→ private quarantine upload (Clip + Thumbnail)
 → server media inspection
 → approved private asset promotion
 → post commit
@@ -98,16 +98,16 @@ Server inspectionの最低条件：
 - malware / malformed file対策の候補。
 - thumbnailとvideoの対応。
 
-Client metadataだけで合格させない。Edge Functionはorchestrationだけを担当し、media parsing / inspectionはisolated workerへ分離する。worker provider、account、Secret、費用、実行環境はTBDであり、承認前に外部実装しない。
+Client metadataだけで合格させない。認証済みServer orchestrationがopaqueなquarantine object keyとidempotency scopeを発行し、ClientのSHA-256・bytes申告は暫定値としてだけ扱う。isolated workerは保存済みbytesからSHA-256・bytesを独立再計算し、その一致を権威あるevidenceとして検証する。object keyとevidenceへsource URI、filename、User / Group identifier、provider URLを含めない。Edge Functionはorchestrationだけを担当し、media parsing / inspectionはisolated workerへ分離する。worker provider、account、Secret、費用、実行環境はTBDであり、承認前に外部実装しない。
 
-合格Clipは同じprivate object key、SHA-256、bytesを維持し、move / copy / 再圧縮せず論理statusとAccessだけを正規private Assetへ昇格する。不合格またはdiscarded Clipは即時Accessを拒否して冪等な削除queueへ入れ、1時間以内に削除する。30分間進捗がないClipはorphanとし、Access拒否・削除queue投入後24時間以内に削除する。いずれもPost / READY Assetを作成しない。M5実機Spikeで端末codec / containerのallowlistを満たせない場合はVideo featureをOFFのままにする。
+ClipとThumbnailは一つのquarantine jobで結ぶ別々のimmutable objectとする。両方が合格した場合だけ、各objectの同じprivate object key、SHA-256、bytesを維持し、move / copy / 再圧縮せず論理statusとAccessだけを正規private Assetへ昇格する。どちらかが不合格またはdiscardedなら一組として即時Accessを拒否して冪等な削除queueへ入れ、1時間以内に両方を削除する。30分間進捗がないjobはorphanとし、両objectのAccess拒否・削除queue投入後24時間以内に冪等削除する。両方の合格前、またはcleanup対象時はPost / READY Assetを作成しない。M5実機Spikeで端末codec / containerのallowlistを満たせない場合はVideo featureをOFFのままにする。
 
 ## Storage classes
 
 | Class | Visibility | Purpose |
 |---|---|---|
 | private-upload | private | Photoの検証前候補 |
-| video-quarantine | private / worker only | Video検証前 |
+| video-quarantine | private / worker only | processed Clip / Thumbnail検証前 |
 | private-assets | RLS private | Group / Solo / ZINE制作 |
 | public-derivatives | public snapshot policy | 承認済みPublic ZINEだけ |
 | deletion-queue | worker only | 物理削除待ち |
@@ -211,7 +211,7 @@ Doodle / Sticker：
 | ID | Data | Trigger | Retention |
 |---|---|---|---|
 | PRV-RET-001 | failed temporary upload | failed / discarded | 即時Access拒否・削除queue投入、1時間以内に削除 |
-| PRV-RET-002 | quarantine video | failed / discarded / 30分進捗なし | failed / discardedは1時間以内、orphanは24時間以内に冪等削除 |
+| PRV-RET-002 | quarantine Clip / Thumbnail set | どちらかがfailed / discarded / jobに30分進捗なし | 両objectのAccessを即時拒否し、failed / discardedは1時間以内、orphanは24時間以内に一組として冪等削除 |
 | PRV-RET-003 | hidden Post record | User delete | 即時非表示。30日間の復旧期間後、User contentを物理削除または最小Audit recordへ縮小 |
 | PRV-RET-004 | unreferenced Asset | retention check | 削除起点から30日間復旧可能。その後approved deletion jobでPrimary Storageから物理削除 |
 | PRV-RET-005 | Completed reference Asset | Post delete | ZINE参照中保持。最後の参照終了後にPRV-RET-004の30日期間を開始 |
@@ -272,3 +272,4 @@ DEC-012 / 018により、Primary Storageの復旧期間30日と、独立Backup c
 | 0.1.5 | 2026-07-22 | DEC-022に基づきDoodle / Sticker source、非破壊Placement、再利用・保持Gateを追加 |
 | 0.1.6 | 2026-07-22 | DEC-023に基づきPage Doodle lifecycle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |
 | 0.1.7 | 2026-07-30 | DEC-028に基づきVideo inspection分離、同一object論理昇格、failed / orphan cleanup期限を反映 |
+| 0.1.8 | 2026-07-31 | DEC-030に基づきServer発行identity、worker再計算、Clip / Thumbnail二objectの一体Gateを反映 |

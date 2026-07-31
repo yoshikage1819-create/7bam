@@ -10,15 +10,15 @@ PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD w
 
 ## Current Objective
 
-Preserve the audited measurement-only and quarantine-contract boundaries after the read-only M5 seam preflight. Do not connect the cleanup-first measurement result directly to quarantine: the measurement result retains no Clip or Thumbnail and supplies no Storage object key or SHA-256, while quarantine requires an uploaded-object identity and an approved byte policy. Prepare the next decision input without implementing upload, Server inspection, Storage mutation, deletion, Asset/Post creation, or runtime wiring. Video UI and M5 passage remain prohibited.
+Preserve the audited measurement-only and quarantine-contract boundaries after the read-only M5 seam preflight and record `DEC-030` as the approved source contract: authenticated Server orchestration issues opaque quarantine identity, isolated worker evidence is authoritative, and the processed Clip plus selected device-generated Thumbnail form one two-object job. Prepare one bounded dependency-free local contract work package without implementing upload, Server inspection runtime, Storage mutation, deletion runtime, Asset/Post creation, or wiring to the cleanup-first measurement harness. Video UI and M5 passage remain prohibited.
 
 ## Definition of Done
 
 - Keep the first Spike profile at H.264, source-audio-only AAC, MP4, display-oriented caps of 960 × 540 without upscaling, SDR BT.709, and an orientation-applied metadata-free JPEG Thumbnail capped at 512.
 - Accept only a file URL strictly under an explicit app-private fixture root; do not add Photo Picker or user-library access.
 - Return actual file inspection, timing, process-footprint, device-reference, cancellation, and coherent zero-residue cleanup evidence without returning the source path or filename.
-- Accept only `video-quarantine/<64 lowercase hex>` opaque object keys with matching lowercase SHA-256 and positive measured bytes.
-- Require complete isolated-worker evidence before logical promotion of the same object; never move, copy, or recompress it.
+- Accept only authenticated-Server-issued `video-quarantine/<64 lowercase hex>` opaque object keys with lowercase SHA-256 and positive measured bytes; treat Client claims as provisional until isolated-worker recomputation.
+- Model processed Clip and selected device-generated Thumbnail as separate immutable quarantine objects linked by one job, requiring complete evidence for both before logical promotion of the same objects; never move, copy, or recompress them.
 - Deny access and queue idempotent deletion immediately on failure/discard, completing within one hour; treat 30 minutes without progress as orphan and complete deletion within 24 hours.
 - Treat output as measurement only. Keep runtime upload/promotion, Post creation, M5 passage, and Video entry points OFF.
 - Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
@@ -54,6 +54,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries after t
 - `29ed6f1`: commander audit correction restricts object keys to an opaque quarantine format and rejects cleanup completion one millisecond beyond the approved one-hour or 24-hour deadline.
 - `DEC-028`: Product Owner confirmed Edge Function orchestration with isolated media inspection, same immutable object logical promotion, and the failed/discarded/orphan cleanup deadlines without approving external worker setup.
 - `DEC-029`: Product Owner confirmed a token-efficient CLI handoff: the commander writes one bounded instruction, the Product Owner submits it in a visible local terminal, only a compact result returns to Chat, and the commander performs a thin independent Repository audit without ingesting full logs.
+- `DEC-030`: Product Owner confirmed authenticated-Server-issued opaque quarantine identity, isolated-worker authoritative SHA-256 / byte recomputation, and a two-object Clip / selected-Thumbnail job that requires both objects to pass or be cleaned up atomically; no external setup was approved.
 - [`OBSIDIAN-PILOT-00`](OBSIDIAN_LOCAL_PILOT.md): a local-only, core-plugin-only viewing pilot is specified without installing Obsidian, creating a second source of truth, enabling Sync or Community plugins, or indexing protected concurrent-work files.
 - `2ee5b35` / `OBSIDIAN-PILOT-01a`: root `/.obsidian/` is excluded from Git and the EAS upload prefix; the focused boundary test and commander re-audit passed, while Obsidian installation, launch, vault creation, Sync, and plugins remain unapproved.
 - `OBSIDIAN-PILOT-01b`: after explicit Product Owner approval, Obsidian 1.12.7 opened `C:\7bam` as a local vault. Restricted Mode was visually confirmed; Sync and Publish are disabled; no Community or AI plugin is installed; the protected files, legacy folders, generated output, dependencies, and native generated folders are covered by one local exclusion filter. Obsidian completed its first local index before the normal GUI exposed exclusion settings, so pre-index exclusion was not achieved and must not be claimed.
@@ -62,7 +63,7 @@ Preserve the audited measurement-only and quarantine-contract boundaries after t
 ## In Progress
 
 - No implementation mutation is active at this snapshot.
-- The next M5 work is decision preparation for the missing integration inputs, not implementation.
+- The next M5 work is preparation of one bounded dependency-free local contract package from `DEC-030`, not runtime implementation.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
 ## Blocked
@@ -72,11 +73,11 @@ Preserve the audited measurement-only and quarantine-contract boundaries after t
 - Human review remains required for cutout edge quality and final visual acceptance.
 - The first local Spike codec/container/resolution/color/Thumbnail target and quarantine cleanup deadlines are approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, deadline-breach handling, and several failure/retry details remain TBD.
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
-- The measurement harness intentionally destroys its processed artifacts after inspection and returns neither an uploadable file reference nor SHA-256. The authority that creates the opaque quarantine object key and SHA-256, the Thumbnail Storage identity/lifecycle, and an approved `maxBytes` policy are not defined. Integration code must not infer them.
+- The measurement harness intentionally destroys its processed artifacts after inspection and returns neither an uploadable file reference nor SHA-256. `DEC-030` resolves the authority and Thumbnail lifecycle at the architecture level, but the approved `maxBytes` policy, provider protocol, upload source contract, and runtime implementation remain undefined. Integration code must not infer them.
 
 ## Next Actions
 
-1. Prepare one local decision brief for Product Owner review covering only the authority that creates and verifies quarantine object identity and the Thumbnail lifecycle; do not choose a provider or add code, upload, Storage, or runtime wiring.
+1. Prepare one bounded Codex CLI instruction for a dependency-free local two-object quarantine contract extension that implements only the `DEC-030` state/schema boundary; do not choose a provider or add upload, Storage, Server runtime, deletion runtime, or measurement-harness wiring.
 2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
 3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
 4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
@@ -90,14 +91,13 @@ Preserve the audited measurement-only and quarantine-contract boundaries after t
 - `DEC-024` — long-running chat handoffs use repository-verified checkpoints and a concise current-state snapshot without duplicating existing canonical decisions or operating rules.
 - `DEC-026` — iOS identity is `com.kodaisaito.zine`; paid Apple Developer enrollment and Apple / EAS external setup are deferred.
 - `DEC-027` — M4-DS-04 remains HOLD/unpassed and M4-DS-05 remains not started while active work moves to the independent M-005 read-only preflight; Video remains feature OFF.
-- `DEC-028` — Edge Function orchestration and isolated media inspection are separated; promotion preserves one immutable object; failed/discarded/orphan quarantine media has approved cleanup deadlines, while external worker setup remains deferred.
+- `DEC-028` — Edge Function orchestration and isolated media inspection are separated; promotion preserves inspected object identity; failed/discarded/orphan quarantine media has approved cleanup deadlines, while external worker setup remains deferred.
 - `DEC-029` — the commander writes a bounded implementation instruction, the Product Owner submits it to Codex CLI in a visible local terminal, and a compact result is followed by a thin independent Repository audit. `DEC-025` is superseded.
+- `DEC-030` — authenticated Server orchestration issues opaque identity; isolated worker recomputation is authoritative; processed Clip and selected Thumbnail are separate immutable objects in one job and must both pass or be cleaned up as one set. External setup remains deferred.
 
 ## Open Questions
 
 - What hard byte ceiling, if any, should be approved after device measurements?
-- Which trusted boundary creates the opaque quarantine object key and SHA-256, and which boundary verifies them against the uploaded bytes?
-- Does the JPEG Thumbnail require its own immutable Storage identity and cleanup/promotion lifecycle, or is it regenerated only after worker inspection?
 - Are any frame-rate, audio channel, or audio sample-rate allowlists required after actual fixture evidence is available?
 - Which isolated worker provider and runtime will inspect duration, signature, bytes, codec, and malformed media, and what are its account, cost, Privacy, processor, and Secret requirements?
 - How should retry/offline behavior and a cleanup deadline breach be surfaced and recovered without creating a Post or READY Asset?

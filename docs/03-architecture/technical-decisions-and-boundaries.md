@@ -1,13 +1,13 @@
 # Technical Decisions and Service Boundaries
 
 **Status:** DRAFT  
-**Version:** 0.1.3  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.4
+**Last updated:** 2026-07-31
 **Owner:** Technical reviewer / Product Owner  
 **Canonical responsibility:** 技術構成、Service境界、環境、CI、Error・Idempotencyの技術原則  
 **Related documents:** [Data model](data-model.md)、[Security](access-privacy-security.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001、Expo / Supabase / Resend / OWASP / OpenAI公式資料  
-**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020  
+**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030
 **Requirement IDs:** ARC-001〜ARC-014
 
 ## 推奨Stack
@@ -81,7 +81,7 @@
 ### Storage
 
 - Private Photo / processed Video / Thumbnail。
-- Video quarantine。
+- Video quarantineではprocessed Clipと選択済みdevice-generated Thumbnailを、一つのjobで結ぶ別々のimmutable objectとして扱う。
 - Public snapshot用の公開可能derivative。
 - DBのAsset recordなしにobjectを正規Assetとして扱わない。
 - Database Backupにはobject本体が含まれないため、独立Access境界へ暗号化日次copyし、30日保持する。
@@ -104,7 +104,7 @@
 
 ### Media validation worker
 
-Videoの実時間・codec・size・thumbnailを検証する境界。採用ServiceはTBDで、新規Service・課金・secret・個人データ移転の承認が必要。
+Videoの実時間・codec・size・thumbnailを検証する境界。認証済みServer orchestrationがopaque object keyとidempotency scopeを発行し、isolated workerが保存済みClip / Thumbnail bytesからSHA-256・bytesを独立再計算して権威ある検証結果を作る。Client申告は暫定値としてだけ扱い、両objectの合格前に正規Assetへ昇格しない。採用ServiceはTBDで、新規Service・課金・secret・個人データ移転の承認が必要。
 
 ## Environment
 
@@ -215,7 +215,7 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 
 ## Cost control
 
-- 最大5秒Video、processed clipだけを保存。
+- 最大5秒Videoのprocessed Clipと選択済みdevice-generated Thumbnailだけを保存。
 - User / Group別quota候補。
 - Object size / MIME / durationをServer検証。
 - Data Saverでpreload / autoplayを止める。
@@ -243,3 +243,4 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 | 0.1.1 | 2026-07-21 | DEC-008に基づきSupabase Auth + Email OTPをβ方式として確定 |
 | 0.1.2 | 2026-07-21 | DEC-014〜017のEditor / Video / Resend / Group権限方針を反映 |
 | 0.1.3 | 2026-07-21 | DEC-018〜020のBackup境界、Group governance、Platform Roleを反映 |
+| 0.1.4 | 2026-07-31 | DEC-028 / DEC-030のVideo orchestration、worker再検証、二object quarantine境界を反映 |

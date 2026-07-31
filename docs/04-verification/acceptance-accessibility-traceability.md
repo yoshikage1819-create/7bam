@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-07-31
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-023
+**Decision references:** DEC-001〜DEC-030
 **Requirement IDs:** TST-001〜TST-080、ACC-001〜ACC-013
 
 ## Test levels
@@ -130,13 +130,13 @@ PHASE 6またはβ開始には以下が必要。
 | ID | Given / When / Then |
 |---|---|
 | TST-025 | M5 feature flag無効時にVideo投稿入口を表示・実行しない。 |
-| TST-026 | processed clipだけをuploadし、original long VideoをServerへ送らない。 |
+| TST-026 | processed Clipと選択済みdevice-generated Thumbnailだけをuploadし、original long VideoをServerへ送らない。 |
 | TST-027 | Server inspectionが6秒以上、偽MIME、上限超過fileを拒否する。 |
 | TST-028 | failed / retryで一つのVideo Postだけがcompletedになる。 |
 | TST-029 | Reduced Motion / Data SaverではVideoを自動再生しない。 |
-| TST-052 | iPhoneで処理した1〜5秒Clipだけがquarantineへ送られ、選択元の長尺VideoをServerへ送らない。 |
-| TST-053 | Server inspection合格Clipを再圧縮せず同一検査済みobjectとしてprivate Assetへ昇格する。 |
-| TST-054 | duration / signature / bytes / codec検査に失敗したClipはPost / 正規Assetを作らずcleanup対象になる。 |
+| TST-052 | 認証済みServer orchestrationがopaque identityを発行し、iPhoneで処理した1〜5秒Clipと選択済みThumbnailを別々のimmutable quarantine objectとして一つのjobへ結ぶ。ClientのSHA-256・bytes申告だけでは合格にせず、選択元の長尺VideoをServerへ送らない。 |
+| TST-053 | isolated workerがClipとThumbnailの保存済みbytesからSHA-256・bytesを独立再計算し、両方の合格後だけ各検査済みobjectをmove / copy / 再圧縮せず同一objectとしてprivate Assetへ論理昇格する。 |
+| TST-054 | ClipまたはThumbnailの検査失敗、discard、orphan時はPost / READY Assetを作らず、両objectを一組としてAccess拒否し、承認済み期限内に冪等cleanupする。 |
 
 ### Admin / Recovery
 
@@ -260,3 +260,4 @@ PHASE 6またはβ開始には以下が必要。
 | 0.1.5 | 2026-07-21 | DEC-018〜020のRecovery、Group governance、Platform Role testsと追跡を追加 |
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker権限・保持・Accessibility testsと追跡を追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用GateのTST-070〜080を追加 |
+| 0.1.8 | 2026-07-31 | DEC-028 / DEC-030のVideo identity、worker再検証、二object promotion / cleanup GateをTST-026、052〜054へ反映 |

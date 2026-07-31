@@ -1,13 +1,13 @@
 # Open Items, Risks, and Expert Review
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-07-31
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 未確定事項、矛盾、Risk、外部専門家Review地点  
 **Related documents:** [Decisions](decisions-and-changes.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001〜SRC-005  
-**Decision references:** DEC-001〜DEC-023
+**Decision references:** DEC-001〜DEC-030
 **Requirement IDs:** RSK-001〜RSK-017、REV-001〜REV-007
 
 ## Severity定義
@@ -32,7 +32,7 @@ PHASE 5の最終3PASS監査時点で、未解決High issueは0件。外部設定
 | RSK-001 | Public | RESOLVED FOR INITIAL BETA | DEC-011：Publicを初期OFF。途中導入は別Decision / Feature Gate / Expert Review必須 | Serverでもpublish mutationを拒否する。導入検討時に再OPEN |
 | RSK-002 | Retention | RESOLVED / EXPERT REVIEW | DEC-012 / 018：即時非表示、未参照Assetは30日後Primaryから削除、参照中保持。Backup copyは最終copyから30日で失効し完全消去まで最大約60日 | 法務・Privacy Review、User説明、provider契約を確認 |
 | RSK-003 | Editor | RESOLVED FOR BETA | DEC-014：60秒lease、20秒heartbeat、切断時read-only、revision一致時だけ復旧、20操作Undo、20 revision / 30日保持 | 実機poor networkと競合Test |
-| RSK-004 | Video | RESOLVED AS ARCHITECTURE / M5 GATE | DEC-015：端末処理済みClipのみ送信し、Server inspection後に再圧縮なしで昇格 | M5 Spike不合格ならVideo OFFを維持 |
+| RSK-004 | Video | RESOLVED AS ARCHITECTURE / M5 GATE | DEC-015 / 028 / 030：認証済みServerがopaque identityを発行し、workerが保存済みbytesを再計算する。processed Clipと選択済みThumbnailは一つのjobで結ぶ別objectとし、両方の合格後だけ同一object identityのまま論理昇格し、失敗時は一組でcleanupする | M5実機Spike、byte policy、provider / account / cost / Privacy / Secret / runtime approvalが未完了ならVideo OFFを維持 |
 | RSK-005 | Auth | RESOLVED / EXTERNAL SETUP GATE | DEC-008 / 016：Email OTP + Resend、rate / expiry / session / re-authを確定 | Domain、DNS、Secret、Resend登録は人間承認。Deliverability Test必須 |
 | RSK-006 | Recovery | RESOLVED AS POLICY / EXTERNAL SETUP GATE | DEC-018：毎日DB Backup + 暗号化Storage日次copy、30日Asset保持、月1回restore、RPO / RTO目標各24時間 | Provider・契約・Secretは人間承認。TST-032 / 059〜061未成功ならβ配布不可 |
 | RSK-007 | Permission | RESOLVED FOR BETA | DEC-017 / 019 / 020：Group同権限、設定変更対象、破壊操作の承認、Platform Admin / Researcherを確定 | RLS negative test、Role test、Audit testをM2 / M7で実施 |
@@ -103,3 +103,4 @@ Doodleのβ操作は固定pen、Undo / Redo、layer全消去で確定し、brush
 | 0.1.5 | 2026-07-21 | DEC-018〜020を反映し、RSK-006 / 007を解消。Critical 0 / High 0へ更新 |
 | 0.1.6 | 2026-07-22 | DEC-022を反映し、Doodle / StickerをM4へ復帰。再利用権利と取消しをREV-004 Gateとして明示 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |
+| 0.1.8 | 2026-07-31 | DEC-028 / DEC-030のVideo quarantine identity、worker再計算、二object一体GateをRSK-004へ反映 |

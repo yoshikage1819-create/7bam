@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.10
-**Last updated:** 2026-07-30
+**Version:** 0.1.11
+**Last updated:** 2026-07-31
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-030
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -85,6 +85,7 @@
 - TECH GATE：自己所有Photoの被写体切り抜きStickerは、端末処理の品質・速度・Privacy・Accessibility・DependencyをM4で検証し、Gate通過時だけβへ追加する。
 - BETA TEST：Completed Group ZINEは、βでは全active memberの明示承認が必要。
 - BETA TEST：Videoは写真βを先行し、M5安全検証通過後に限定有効化。
+- M5 GATE：Video quarantine identityは認証済みServerが発行し、isolated workerが保存済みbytesから再検証する。processed Clipと選択済みThumbnailは別objectを一つのjobで結び、両方の合格または一体cleanupを要求する。
 
 ## Referenceの扱い
 
@@ -122,3 +123,4 @@
 | 0.1.8 | 2026-07-22 | DEC-023に基づきDoodle / Stickerのβ操作、Photo切り抜きGate、再利用scopeを確定 |
 | 0.1.9 | 2026-07-23 | DEC-024に基づき現在状態と長期Chat handoffのRepository内ルートを追加 |
 | 0.1.10 | 2026-07-30 | DEC-029に基づくObsidian local-only閲覧pilotへの非正本ルートを追加 |
+| 0.1.11 | 2026-07-31 | DEC-030に基づくVideo quarantine identityと二object一体Gateを重要Decisionへ追加 |

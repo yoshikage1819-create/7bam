@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.14
-**Last updated:** 2026-07-30
+**Version:** 0.1.15
+**Last updated:** 2026-07-31
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-029
+**Decision references:** DEC-001〜DEC-030
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -43,6 +43,7 @@
 | DEC-027 | 2026-07-23 | CONFIRMED / GATE HOLD | M4-DS-04は合格・不合格を変更せずHOLDとし、M4-DS-05は未開始のまま維持する。Active workは写真βの前提ではない独立Gate M-005へ移し、最初はread-only Video feasibility preflightだけを行う。Video feature、upload、worker、外部Service、Secret、課金は必要なDecisionと明示承認までOFFとする | Apple Developer費用でM4実機Gateを進められない間も、未承認の技術・Privacy・費用判断を推測せず、独立した次工程の安全なlocal準備を進めるため |
 | DEC-028 | 2026-07-30 | CONFIRMED / M5 GATE / EXTERNAL SETUP DEFERRED | Video quarantineはEdge Functionをorchestrationだけに使い、media inspectionをisolated workerへ分離する。合格時は同一private object key・SHA-256・bytesを維持して論理的にprivate Assetへ昇格し、move / copy / 再圧縮しない。failed / discardedは即時Access拒否・削除queue投入後1時間以内、30分進捗なしはorphanとして24時間以内に冪等削除し、Post / READY Assetを作らない。worker provider、account、Secret、費用、実行環境はTBDのまま外部操作を開始しない | Edge Functionsのmedia処理制約を避け、検査済みobjectのidentityを保ち、失敗・放置mediaのPrivacy保持期間を有限化しながら、未承認のService・Secret・費用を実装前Gateに残すため |
 | DEC-029 | 2026-07-30 | CONFIRMED | 新規コード実装では、指揮官Chatが一つの小さな指示文を作成し、Product Ownerが`C:\7bam`をRootとする可視Local terminalのCodex CLIへ投入する。CLIの全log・全Test出力・全diffはChatへ転送せず、結果、commit、変更file、検証、未確認事項、Risk、承認事項、Git状態だけを簡潔に返す。指揮官ChatはCLIを直接操作せず、CLI報告だけを信用せずにRepository、Git、変更hunk、対象Testを薄く独立再監査する。別Chat「コード」は使用しない | Ownerによる実行可視性とRepository検証型の安全性を維持しながら、CLI logの反復転送、正本文書の重複読取、全Test・巨大diffの重複処理による異常なtoken消費を抑えるため |
+| DEC-030 | 2026-07-31 | CONFIRMED / M5 GATE / EXTERNAL SETUP DEFERRED | 認証済みServer orchestrationがprocessed Clipと選択済みdevice-generated Thumbnailへopaqueなquarantine object keyとidempotency scopeを発行する。ClientのSHA-256・bytes申告は暫定値とし、isolated workerが保存済みbytesからSHA-256・bytesを独立再計算して権威ある検証結果を作る。ClipとThumbnailは一つのquarantine jobで結ぶ別々のimmutable objectとし、両方の合格後だけ各object key・SHA-256・bytesを維持して論理昇格する。どちらかの失敗、discard、orphan時は一組としてAccess拒否・冪等cleanupする。keyとevidenceへsource URI、filename、User / Group identifier、provider URLを含めない。provider、account、Secret、費用、upload、deployは承認しない | Client申告を信頼せず、選択済みThumbnailを保持し、検査済みobject identityとcleanupの一貫性を保ちながら、provider選定や外部設定を行わず次のlocal contract境界を確定するため |
 
 ## Decision対象
 
@@ -138,3 +139,4 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.12 | 2026-07-23 | DEC-027としてM4 HOLDと独立M5 read-only preflightへの切替を確定 |
 | 0.1.13 | 2026-07-30 | DEC-028としてVideo inspection分離、同一object論理昇格、quarantine cleanup期限を確定 |
 | 0.1.14 | 2026-07-30 | DEC-029としてOwner投入型CLI handoff、簡潔な結果報告、薄い独立再監査を確定 |
+| 0.1.15 | 2026-07-31 | DEC-030としてServer発行identity、worker再計算、Clip / Thumbnailの二object一体Gateを確定 |
