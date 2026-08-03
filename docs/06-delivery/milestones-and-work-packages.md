@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.9
+**Version:** 0.1.10
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
@@ -68,9 +68,11 @@ Done when：
 
 ## M-002 Auth・Invite・Group・Solo
 
-Current first local Photo β work package：
+Local checkpoint status：
 
-- `M2-AUTH-01a`：dependency-freeなInvite claim / Membership local state contractとTST-001〜003のnegative / idempotency testだけを実装する。Supabase、Email OTP、Resend、RLS、schema / migration、UI、外部通信は含めない。TST-004以降は後続packageとする。
+- `M2-AUTH-01a` is complete at `d52db44`, with `672c589` as the commander audit correction: dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests only. It covers Invite expiry, revoked/invalid boundaries, redacted failure, duplicate Membership prevention, idempotency replay/conflict, mismatch-preserving later claim success, exact schemas, timestamps, immutability, and non-empty opaque identities without adding M4/M5 Gate state to Auth local state.
+- The final focused test passed 13/13; the full suite passed 163/163; typecheck and lint passed. M2 remains unpassed. Actual Auth, Supabase, Email OTP, Resend, DB, RLS, UI, and external communication remain unimplemented and unverified.
+- The next candidate is a read-only preflight for the TST-004 Private Group visibility / authorization / RLS boundary. It must distinguish a future local authorization contract from actual Supabase RLS; code, schema, migration, external Service, account, Secret, and network operations remain out of scope. No new Work package ID or RLS design is created here.
 
 Scope：
 
@@ -347,3 +349,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きfeasibility、同一Group再利用へM4を再分割 |
 | 0.1.8 | 2026-08-03 | DEC-028〜031とM5-VP-04eの二object production handoff local contract Gateを反映 |
 | 0.1.9 | 2026-08-03 | `cab1f12` / `458c003`によるM5-VP-04e完了、未承認retry上限除去、11/11 commander audit、次の`M2-AUTH-01a` local contract候補を同期 |
+| 0.1.10 | 2026-08-03 | `d52db44` / `672c589`によるM2-AUTH-01a Invite claim local checkpoint完了と、TST-004読み取り専用preflight候補を同期 |

@@ -6,19 +6,18 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. The next bounded Photo β candidate is `M2-AUTH-01a`.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. `M2-AUTH-01a` is complete as a local checkpoint, but M2 remains unpassed. The next candidate is a read-only TST-004 Private Group visibility / authorization / RLS boundary preflight.
 
 ## Current Objective
 
-Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free Invite claim / Membership local state contract with only TST-001〜003 negative and idempotency tests. Do not add Supabase, Email OTP, Resend, RLS, schema / migration, UI, or external communication; TST-004以降 belong to later work packages. Keep M5 unpassed and Video OFF. Visual design review of the existing Today, Group, Editor, and Reader mocks may continue in parallel.
+Prepare one bounded read-only preflight for the TST-004 Private Group visibility / authorization / RLS boundary. Distinguish a future local authorization contract from actual Supabase RLS; do not implement code, schema, migration, external Service, account, Secret, or network operations. Keep M2 and M5 unpassed, Video OFF, M4-DS-04 HOLD/unpassed, and M4-DS-05 not started. Visual design review of the existing Today, Group, Editor, and Reader mocks may continue in parallel.
 
 ## Definition of Done
 
-- dependency-freeなInvite claim / Membership local state contract。
-- TST-001〜003のnegative / idempotency test。
-- Supabase、Email OTP、Resend、RLS、schema / migration、UI、外部通信を含めない。
-- TST-004以降は後続packageとする。
-- M5未合格、Video OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
+- TST-004のPrivate Group visibility / authorization / RLS正本境界を読み取り専用で確認する。
+- future local authorization contractとactual Supabase RLSを区別し、未承認のRLS設計を追加しない。
+- code、schema、migration、外部Service、account、Secret、network操作を行わない。
+- M2未合格、M5未合格、Video OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
 
 ## Completed
 
@@ -54,6 +53,8 @@ Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free I
 - `M5-VP-04d` post-implementation seam audit: `M5-VP-02a`, `M5-VP-03a`, and `M5-VP-04c` remain deliberately unconnected; 37 focused tests pass and no App/runtime import exists. The result is `BLOCKED AS DESIGNED / PRODUCTION HANDOFF DECISION REQUIRED`.
 - `cab1f12` / `M5-VP-04e`: dependency-free production handoff state contract and TST-081〜085 negative tests now model production-only job-private Clip / Thumbnail / manifest staging, provisional claims, authenticated-Server job binding, foreground User retry, two receipts before cleanup, 24-hour retention, zero-residue evidence, exact schemas, and deterministic idempotency. M5 remains unpassed and Video remains OFF; no runtime or external operation was added.
 - `458c003` / `M5-VP-04e` commander audit correction: removed the unapproved 32-attempt and 64-replay-receipt limits without replacing them with another fixed cap. The focused contract audit passed 11/11, including 65 sequential explicit foreground User retries with unique identities, idempotency keys, and non-regressing timestamps.
+- `d52db44` / `M2-AUTH-01a`: dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests are complete. The contract covers Invite expiry, revoked and invalid boundaries, redacted failure, duplicate Membership prevention, idempotency replay/conflict, exact schemas, timestamps, and input immutability.
+- `672c589` / `M2-AUTH-01a` commander audit correction: User or Invite identity mismatch is redacted and idempotent without invalidating a valid opened Invite; a later correct claim succeeds. Opaque identities are non-empty strings, and M4/M5 Gate state is not included in the Auth local state.
 - [`M5 production handoff decision brief`](M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md): Product Owner approved all five recommendations on 2026-08-03; the durable decision is recorded as `DEC-031` without adding code, schema, provider, Upload, or runtime behavior.
 - [`Plain-language project progress and implementation plan`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md): a non-technical snapshot now explains completed work, unfinished work, the implementation sequence, and the five useful visual-designer collaboration points. The first collaboration point is now, before the mock UI hardens.
 - [`2026-08-01 phase checkpoint`](../handoffs/2026-08-01-0006-project-handoff.md): a Repository-verified handoff records the current M4/M5 Gate state, decision blocker, designer timing, Git baseline, validation evidence, and next actions.
@@ -64,8 +65,8 @@ Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free I
 
 ## In Progress
 
-- No implementation mutation is active after the `M5-VP-04e` closeout.
-- The next bounded Photo β candidate is `M2-AUTH-01a`: a dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests only. Supabase, Email OTP, Resend, RLS, schema / migration, UI, and external communication remain out of scope; TST-004以降 are later work packages.
+- No implementation mutation is active after the `M2-AUTH-01a` closeout.
+- The next candidate is a read-only preflight for the TST-004 Private Group visibility / authorization / RLS boundary. It must distinguish a future local authorization contract from actual Supabase RLS and must not implement code, schema, migration, external Service, account, Secret, or network operations.
 - Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
@@ -81,10 +82,10 @@ Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free I
 
 ## Next Actions
 
-1. Write one bounded `M2-AUTH-01a` Codex CLI instruction for a dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests only.
-2. Product Owner submits that instruction to Codex CLI in a visible local terminal and returns only the compact result. Commander performs a thin Repository, commit, hunk, focused-test, and Git audit.
+1. Write one bounded read-only preflight instruction for the TST-004 Private Group visibility / authorization / RLS boundary, without assigning a new Work package ID or designing RLS.
+2. Distinguish a future local authorization contract from actual Supabase RLS; do not implement code, schema, migration, external Service, account, Secret, or network operations.
 3. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
-4. Continue the Photo β foundation after `M2-AUTH-01a` through later packages for TST-004以降, Supabase, Email OTP, Resend, RLS, schema / migration, UI, and external communication only when separately scoped and approved.
+4. Continue the Photo β foundation through separately scoped and approved later packages for TST-004以降, Supabase, Email OTP, Resend, RLS, schema / migration, UI, and external communication.
 5. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
 
 ## Active Decisions
@@ -108,6 +109,13 @@ Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free I
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+M2-AUTH-01a closeout on 2026-08-03:
+
+- `d52db44` added only `src/auth/inviteClaim.ts` and `tests/invite-claim.test.mjs`; `672c589` modified only those same files for the commander audit correction.
+- The final focused Invite claim test passed 13/13; the full suite passed 163/163; typecheck and lint passed. The contract remains dependency-free and does not execute Auth, Supabase, Email OTP, Resend, DB, RLS, UI, or external operations.
+- This documentation-only closeout does not rerun code tests, typecheck, or lint. TST-004以降, actual Auth, Supabase, Email OTP, Resend, DB, RLS, UI, and external communication remain unimplemented and unverified.
+- M2 remains unpassed. M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains feature OFF.
 
 M5-VP-04e closeout on 2026-08-03:
 
