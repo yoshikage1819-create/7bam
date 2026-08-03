@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.6
-**Last updated:** 2026-07-22
+**Version:** 0.1.7
+**Last updated:** 2026-08-03
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-031
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -23,6 +23,8 @@
 - DoodleはPage revision内のPage-local drawing layerとし、AssetやPlacementへ変換しない。
 - Sticker sourceとPage Placementを分離し、固定同梱Stickerと技術Gate通過後のPhoto切り抜きStickerを識別する。
 - 他作者Stickerの同一Private Group内再利用許可はClient flagではなくServerで検証可能なrecordとして扱う。
+- Videoは一つのAsset aggregateがprimary Clipと一つのimmutable Thumbnail derivativeを所有し、両objectを別々にREADYへしない。
+- Video ProcessingJobはAsset aggregateと両object identityを一つのjobで所有し、UploadAttemptはServer発行idempotency scopeの下で両Upload状態を結ぶ。
 
 ## Logical model
 
@@ -37,9 +39,9 @@
 | DAT-007 | SoloWorkspace | Userの一人制作単位 | Solo ZINE |
 | DAT-008 | Theme | theme dateと表示内容 | Group local date |
 | DAT-009 | Post | THEME / OTHER / FREE投稿 | User、workspace、Asset |
-| DAT-010 | Asset | 保存実体の台帳 | Photo / Video / Thumbnail |
-| DAT-011 | UploadAttempt | upload / retry / idempotency | Asset / Post |
-| DAT-012 | ProcessingJob | Video検証・昇格 | Asset |
+| DAT-010 | Asset | 保存実体の台帳。Videoはprimary Clipとimmutable Thumbnail derivativeを持つ一つのaggregate | Photo / Video、AssetDerivative |
+| DAT-011 | UploadAttempt | upload / foreground retry / Server発行idempotency scope | actor、operation、ProcessingJob、Clip / Thumbnail upload state |
+| DAT-012 | ProcessingJob | Video二objectの検証・一体昇格 / cleanup | Video Asset aggregate、Clip / Thumbnail identity |
 | DAT-013 | Zine | 制作中・Completed作品 | Group / Solo、Page |
 | DAT-014 | Page | ZINEの順序付きPage | Placement、PageLock |
 | DAT-015 | Placement | Assetの非破壊配置 | Page、Asset |
@@ -75,6 +77,9 @@ Page ─ PageRevision ─ PageDoodleLayer
 Page ─ Placement ─ EditorSticker ─ optional Asset
 User ─ EditorSticker ─ StickerReuseGrant ─ Group
 Asset ─ AssetReference ─ Zine / PublicSnapshot
+Video Asset ─ immutable Thumbnail derivative
+Video Asset ─ ProcessingJob ─ Clip / Thumbnail object identity
+ProcessingJob ─ UploadAttempt ─ Clip / Thumbnail upload state
 ~~~
 
 ## Physical schema candidate
@@ -102,10 +107,10 @@ Asset ─ AssetReference ─ Zine / PublicSnapshot
 |---|---|---|
 | themes | id、theme_date、title、description、palette_token、version | theme_date / audience rule TBD |
 | posts | id、author_id、group_id nullable、solo_id nullable、theme_id nullable、post_type、status、group_local_date、asset_id、deleted_at | exactly one workspace、post_type enum |
-| assets | id、owner_id、media_type、storage_class、object_key、mime、bytes、duration_ms、status、deleted_at | object_key unique、video duration <= 5000 after validation |
-| asset_derivatives | id、asset_id、kind、object_key、status | asset_id + kind unique候補 |
-| upload_attempts | id、actor_id、idempotency_key、status、asset_id、error_code | actor + operation + key unique |
-| processing_jobs | id、asset_id、kind、status、attempt_count、started_at、finished_at | active job uniqueness |
+| assets | id、owner_id、media_type、storage_class、object_key、mime、bytes、duration_ms、status、deleted_at | object_key unique、video duration <= 5000 after validation。Video rowはprimary Clipを表す |
+| asset_derivatives | id、asset_id、kind、object_key、sha256、bytes、status | asset_id + kind unique。Video Thumbnailは一つのimmutable derivative |
+| upload_attempts | id、actor_id、operation、processing_job_id、server_idempotency_scope、clip_upload_status、thumbnail_upload_status、status、error_code | actor + operation + server_idempotency_scope unique。両object stateを同じattemptで保持 |
+| processing_jobs | id、asset_id、kind、clip_object_key、thumbnail_object_key、status、attempt_count、started_at、finished_at | one active job per Video Asset aggregate。両object identityを同じjobへ固定 |
 
 Post type enum候補：THEME、OTHER、FREE。  
 Media type enum：PHOTO、VIDEO、STICKER。Bundled StickerはApp catalogで管理し、Photo切り抜きStickerだけをprivate STICKER Asset候補とする。
@@ -224,3 +229,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.4 | 2026-07-21 | DEC-019〜020に基づきGroup設定履歴・破壊操作承認・Platform Roleを追加 |
 | 0.1.5 | 2026-07-22 | DEC-022に基づきEditorGraphic、再利用許可、非破壊Placementと保持境界を追加 |
 | 0.1.6 | 2026-07-22 | DEC-023に基づきPageDoodleLayerとSticker Assetを分離し、Photo切り抜き・同一Group grant候補を追加 |
+| 0.1.7 | 2026-08-03 | DEC-031に基づきVideo Asset aggregate、immutable Thumbnail derivative、二object ProcessingJob、UploadAttempt scopeを確定 |

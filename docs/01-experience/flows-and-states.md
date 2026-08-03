@@ -1,13 +1,13 @@
 # User Flows and State Transitions
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-08-03
 **Owner:** Product Owner / UX  
 **Canonical responsibility:** User flow、状態遷移、ユーザー可視Error、Retry、Discard  
 **Related documents:** [Screens](screens.md)、[Media](../03-architecture/media-publication-lifecycle.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023
+**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-031
 **Requirement IDs:** FLW-001〜FLW-010、STA-001〜STA-013
 
 ## 中核Flow
@@ -111,7 +111,12 @@ video_selected
 → clip_range_selected
 → thumbnail_selected
 → processing
+→ production_staging
+→ provisional_hashing
+→ server_job_request
 → quarantine_upload
+→ both_receipts_confirmed
+→ local_cleanup
 → server_validation
 → promotion
 → post_commit
@@ -122,12 +127,15 @@ STA-004 Video：
 
 | State | Retry | Discard | Notes |
 |---|---|---|---|
-| processing | 可 | 可 | app background復帰TBD |
-| uploading | 可 | 可 | resumable方式TBD |
-| validating | 自動再試行上限あり | 可 | 実時間・MIME・size確認 |
+| processing | foregroundでUserが明示 | 可 | background自動処理なし。復帰時はlocal manifestを照合 |
+| staging / hashing / job request | foregroundでUserが明示 | 可 | Clip / Thumbnailを一組として扱う |
+| uploading | foregroundでUserが明示 | 可 | background自動Uploadなし。両receiptまでlocal保持 |
+| validating | Server状態を再取得 | 可 | 実時間・MIME・size確認。Clientが合格を推測しない |
 | completed | 不要 | Post削除Flowへ | processed clipのみ |
-| failed | 可 | 可 | 原因をユーザー向けに分類 |
-| discarded | 不可 | 完了 | temporary / quarantine cleanup |
+| failed | foregroundでUserが明示 | 可 | 原因をユーザー向けに分類。自動Upload再開なし |
+| discarded | 不可 | 完了 | local staging / quarantineを一体cleanup |
+
+measurement harnessのoutputはこのFlowへ入れない。local stagingは両Upload receipt確認後だけ削除し、discard時は即時、未完了時は作成から最大24時間でClip / Thumbnail / manifestを一体cleanupする。両object合格前にPostを作らない。
 
 ## FLW-005 Page-level Editor
 
@@ -378,3 +386,4 @@ submitted → cancelled
 | 0.1.5 | 2026-07-21 | DEC-019に基づきGroup設定revisionとMember除外 / Group削除の承認状態を追加 |
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker作成・配置Flowと再利用fail-closed stateを追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用Gateを反映 |
+| 0.1.8 | 2026-08-03 | DEC-031のVideo production staging、foreground retry、両receipt後cleanup、24時間期限をFLW-004 / STA-004へ反映 |

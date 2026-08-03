@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.11
-**Last updated:** 2026-07-31
+**Version:** 0.1.13
+**Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-030
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-031
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -36,6 +36,13 @@
 | Pilot | Document | Authority |
 |---|---|---|
 | Obsidian local-only閲覧 | [Obsidian local pilot](project/OBSIDIAN_LOCAL_PILOT.md) | PROPOSED PILOT / NOT SOURCE OF TRUTH |
+
+## Decision inputs and explanatory snapshots
+
+| Purpose | Document | Authority |
+|---|---|---|
+| M5 production two-object handoff | [M5 production handoff decision brief](project/M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-031 / NOT SOURCE OF TRUTH |
+| 非技術者向け進捗・実装計画・デザイナー参加時期 | [Plain-language project progress](project/PROJECT_PROGRESS_PLAIN_LANGUAGE.md) | DERIVED SNAPSHOT / NOT SOURCE OF TRUTH |
 
 ## 作業別に読む順番
 
@@ -86,6 +93,7 @@
 - BETA TEST：Completed Group ZINEは、βでは全active memberの明示承認が必要。
 - BETA TEST：Videoは写真βを先行し、M5安全検証通過後に限定有効化。
 - M5 GATE：Video quarantine identityは認証済みServerが発行し、isolated workerが保存済みbytesから再検証する。processed Clipと選択済みThumbnailは別objectを一つのjobで結び、両方の合格または一体cleanupを要求する。
+- M5 LOCAL CONTRACT：measurementとproduction preparationを分離する。job-private local stagingは両Upload receipt確認まで保持し、discard時は即時、未完了時は最大24時間で一体cleanupする。初期βはforeground retryだけとし、一つのVideo Asset aggregateがprimary Clipとimmutable Thumbnail derivativeを所有する。
 
 ## Referenceの扱い
 
@@ -124,3 +132,5 @@
 | 0.1.9 | 2026-07-23 | DEC-024に基づき現在状態と長期Chat handoffのRepository内ルートを追加 |
 | 0.1.10 | 2026-07-30 | DEC-029に基づくObsidian local-only閲覧pilotへの非正本ルートを追加 |
 | 0.1.11 | 2026-07-31 | DEC-030に基づくVideo quarantine identityと二object一体Gateを重要Decisionへ追加 |
+| 0.1.12 | 2026-08-01 | M5 production handoff判断資料と非技術者向け進捗・実装計画への非正本ルートを追加 |
+| 0.1.13 | 2026-08-03 | DEC-031のM5 production preparation、local staging、foreground retry、Video Asset aggregate判断を反映 |

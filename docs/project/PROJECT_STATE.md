@@ -10,7 +10,7 @@ PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD w
 
 ## Current Objective
 
-Preserve the audited measurement-only and two-object quarantine-contract boundaries after `M5-VP-04c`. The post-implementation seam audit result is `BLOCKED AS DESIGNED / PRODUCTION HANDOFF DECISION REQUIRED`: the local contracts do not define a production lifecycle that retains the generated Clip and Thumbnail, creates provisional hashes, obtains a Server-issued job, binds UploadAttempt / ProcessingJob records, uploads both objects, and cleans both local and quarantine residue on failure. Keep Video UI and M5 passage prohibited and prepare the missing decision input without implementing an adapter or runtime.
+Prepare one bounded Codex CLI instruction for `M5-VP-04e`, implementing only the dependency-free production handoff state contract and negative tests approved by `DEC-031`. Keep Video UI and M5 passage prohibited. Do not add Upload, Storage, schema / migration, Server, worker, provider, Secret, account, cost, deploy, or measurement-harness wiring. Visual design review of the existing Today, Group, Editor, and Reader mocks may continue in parallel.
 
 ## Definition of Done
 
@@ -24,6 +24,10 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
 - Do not infer a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, worker provider/account/Secret/cost, or Server runtime implementation.
 - Continue to treat M4-DS-04 as HOLD/unpassed and M4-DS-05 as not started.
+- Keep measurement and production preparation separate. Production preparation stages only processed Clip and selected Thumbnail in one job-private app directory.
+- Require provisional SHA-256 / bytes for both files before requesting the Server-issued job; retain local staging until both Upload receipts.
+- Use foreground User retry only. Cleanup both local files and manifest immediately on discard or within 24 hours when incomplete.
+- Model one Video Asset aggregate with primary Clip, immutable Thumbnail derivative, one owning ProcessingJob, and UploadAttempt state for both objects.
 
 ## Completed
 
@@ -57,6 +61,9 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - `DEC-030`: Product Owner confirmed authenticated-Server-issued opaque quarantine identity, isolated-worker authoritative SHA-256 / byte recomputation, and a two-object Clip / selected-Thumbnail job that requires both objects to pass or be cleaned up atomically; no external setup was approved.
 - `16f9f82` / `M5-VP-04c`: the dependency-free quarantine lifecycle now models distinct Clip / Thumbnail object keys in one Server-issued job, provisional claims, authoritative worker recomputation, two-object promotion, atomic cleanup, deterministic idempotency, and exact fail-closed schemas while keeping M5 and all runtime operations OFF.
 - `M5-VP-04d` post-implementation seam audit: `M5-VP-02a`, `M5-VP-03a`, and `M5-VP-04c` remain deliberately unconnected; 37 focused tests pass and no App/runtime import exists. The result is `BLOCKED AS DESIGNED / PRODUCTION HANDOFF DECISION REQUIRED`.
+- [`M5 production handoff decision brief`](M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md): Product Owner approved all five recommendations on 2026-08-03; the durable decision is recorded as `DEC-031` without adding code, schema, provider, Upload, or runtime behavior.
+- [`Plain-language project progress and implementation plan`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md): a non-technical snapshot now explains completed work, unfinished work, the implementation sequence, and the five useful visual-designer collaboration points. The first collaboration point is now, before the mock UI hardens.
+- [`2026-08-01 phase checkpoint`](../handoffs/2026-08-01-0006-project-handoff.md): a Repository-verified handoff records the current M4/M5 Gate state, decision blocker, designer timing, Git baseline, validation evidence, and next actions.
 - [`OBSIDIAN-PILOT-00`](OBSIDIAN_LOCAL_PILOT.md): a local-only, core-plugin-only viewing pilot is specified without installing Obsidian, creating a second source of truth, enabling Sync or Community plugins, or indexing protected concurrent-work files.
 - `2ee5b35` / `OBSIDIAN-PILOT-01a`: root `/.obsidian/` is excluded from Git and the EAS upload prefix; the focused boundary test and commander re-audit passed, while Obsidian installation, launch, vault creation, Sync, and plugins remain unapproved.
 - `OBSIDIAN-PILOT-01b`: after explicit Product Owner approval, Obsidian 1.12.7 opened `C:\7bam` as a local vault. Restricted Mode was visually confirmed; Sync and Publish are disabled; no Community or AI plugin is installed; the protected files, legacy folders, generated output, dependencies, and native generated folders are covered by one local exclusion filter. Obsidian completed its first local index before the normal GUI exposed exclusion settings, so pre-index exclusion was not achieved and must not be claimed.
@@ -65,7 +72,8 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 ## In Progress
 
 - No implementation mutation is active after the commander audit of `M5-VP-04c`.
-- The next M5 work is one local decision brief for the production two-object handoff and data-ownership boundary, not upload or runtime implementation.
+- The next M5 action is one bounded `M5-VP-04e` Codex CLI instruction for the dependency-free production handoff state contract and TST-081〜085 negative boundaries.
+- Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
 ## Blocked
@@ -75,18 +83,17 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - Human review remains required for cutout edge quality and final visual acceptance.
 - The first local Spike codec/container/resolution/color/Thumbnail target and quarantine cleanup deadlines are approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, deadline-breach handling, and several failure/retry details remain TBD.
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
-- The measurement harness intentionally destroys its processed artifacts after inspection and returns neither an uploadable file reference nor SHA-256. `DEC-030` resolves the authority and Thumbnail lifecycle at the architecture level, but the approved `maxBytes` policy, provider protocol, upload source contract, and runtime implementation remain undefined. Integration code must not infer them.
-- `M5-VP-02a` requires one surviving device-processed Clip URI, while `M5-VP-03a` deletes both generated files and returns no URI or SHA-256, and `M5-VP-04c` requires a Server-issued two-object job plus provisional SHA-256 / bytes. No valid value can cross all three contracts.
-- DAT-010〜012 do not yet determine whether the Thumbnail is an Asset or derivative, how one ProcessingJob owns both immutable objects, or how UploadAttempt idempotency binds to the Server-issued job. Runtime schema or adapter code must not infer this topology.
+- `DEC-031` resolves the local production preparation and data-ownership boundary, but no production handoff state contract exists yet. The measurement harness remains cleanup-first and must not be connected to Upload.
+- The approved local contract does not authorize a hard `maxBytes` policy, provider protocol, Upload execution, Storage, physical schema / migration, Server / worker runtime, or external integration.
 
 ## Next Actions
 
-1. Prepare one local Product Owner decision brief for the production two-object handoff: app-private staging lifetime, provisional SHA-256 computation, Server job issuance order, retry/discard/background cleanup, and Clip / Thumbnail / UploadAttempt / ProcessingJob ownership. Do not choose a provider or add code, upload, Storage, schema, Server runtime, or measurement-harness wiring.
-2. Validate Swift compilation and actual AVFoundation output only in a later explicitly approved Apple/iOS environment; do not treat Windows Metro/autolinking as native proof.
-3. Record actual bytes for every approved private fixture before proposing a hard byte ceiling or any upload/promotion path.
-4. Keep Video feature OFF and do not upload media, add a worker/service/dependency, use a Secret, or incur cost without the corresponding decisions and explicit approval.
-5. Preserve the M4 HOLD and resume its approved native/device Gate only after future Apple Developer and cost approval.
-6. Use the Obsidian vault only as a local viewer under Restricted Mode. Keep Sync, Publish, Community plugins, and AI integrations OFF; preserve `.obsidian` as ignored local state and do not treat Obsidian files as a second source of truth.
+1. Commit the approved `DEC-031` checkpoint and governance documents without protected concurrent-work files.
+2. Write one bounded `M5-VP-04e` Codex CLI instruction for a dependency-free production-handoff state contract and TST-081〜085 negative tests. Do not add Upload, Storage, schema / migration, Server runtime, provider, Secret, account, cost, deploy, or measurement-harness wiring.
+3. Product Owner submits that instruction to Codex CLI in a visible local terminal and returns only the compact result. Commander performs a thin Repository, commit, hunk, focused-test, and Git audit.
+4. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
+5. After reaching the safe local M5 boundary, return active implementation to the Photo beta foundation: Auth, Private Group, daily Theme, Photo upload/Post, and permission/RLS boundaries.
+6. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
 
 ## Active Decisions
 
@@ -98,16 +105,31 @@ Preserve the audited measurement-only and two-object quarantine-contract boundar
 - `DEC-028` — Edge Function orchestration and isolated media inspection are separated; promotion preserves inspected object identity; failed/discarded/orphan quarantine media has approved cleanup deadlines, while external worker setup remains deferred.
 - `DEC-029` — the commander writes a bounded implementation instruction, the Product Owner submits it to Codex CLI in a visible local terminal, and a compact result is followed by a thin independent Repository audit. `DEC-025` is superseded.
 - `DEC-030` — authenticated Server orchestration issues opaque identity; isolated worker recomputation is authoritative; processed Clip and selected Thumbnail are separate immutable objects in one job and must both pass or be cleaned up as one set. External setup remains deferred.
+- `DEC-031` — measurement and production preparation are separate; production staging retains the two local files until both receipts, uses foreground retry and a 24-hour incomplete-job cleanup bound, computes provisional hashes before Server job issuance, and models one Video Asset aggregate with primary Clip and immutable Thumbnail derivative. External setup remains deferred.
 
 ## Open Questions
 
 - What hard byte ceiling, if any, should be approved after device measurements?
 - Are any frame-rate, audio channel, or audio sample-rate allowlists required after actual fixture evidence is available?
 - Which isolated worker provider and runtime will inspect duration, signature, bytes, codec, and malformed media, and what are its account, cost, Privacy, processor, and Secret requirements?
-- How should retry/offline behavior and a cleanup deadline breach be surfaced and recovered without creating a Post or READY Asset?
+- How should foreground retry and a cleanup deadline breach be surfaced to the User without creating a Post or READY Asset?
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+Decision recording on 2026-08-03:
+
+- Product Owner approved all five recommendations in `M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md`; the durable record is `DEC-031`.
+- Canonical Media, Data, Acceptance, Delivery, Index, and this Project State were updated to preserve the approved local-only boundary and external-setup exclusions.
+- No code, dependency, Upload, Storage, schema / migration, Server, worker, Secret, account, cost, deploy, or external operation was performed.
+- M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains feature OFF.
+
+Checkpoint documentation verification on 2026-08-01:
+
+- Repository and Git state were re-read from `docs/INDEX.md`, the routed canonical documents, `PROJECT_STATE.md`, recent commits, branch, remote/upstream, stash, worktree, staged, unstaged, and untracked state.
+- The M5 decision brief and plain-language progress plan are documentation-only decision inputs. No code, schema, dependency, Upload, Storage, Server, worker, Secret, account, cost, or external operation was performed.
+- No test suite was rerun for this documentation-only checkpoint. The most recent relevant code evidence remains the 37/37 focused M5 seam test result recorded below.
+- M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains feature OFF.
 
 Freshly executed for the read-only `M5-VP-04d` post-implementation seam audit on 2026-07-31:
 
@@ -203,8 +225,8 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-07-31 JST
+2026-08-03 JST
 
 ## Latest Handoff
 
-[2026-07-23-1638-project-handoff.md](../handoffs/2026-07-23-1638-project-handoff.md)
+[2026-08-01-0006-project-handoff.md](../handoffs/2026-08-01-0006-project-handoff.md)

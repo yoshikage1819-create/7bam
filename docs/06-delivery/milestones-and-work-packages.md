@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-031
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -152,10 +152,17 @@ Scope：
 - Server duration / MIME / bytes inspection。
 - promotion / cleanup。
 - playback / Data Saver / Reduced Motion。
+- measurement harnessとproduction preparationの責務分離。
+- job-private local staging、provisional SHA-256 / bytes、foreground retry、24時間local cleanup。
+- 一つのVideo Asset aggregate、二object ProcessingJob、UploadAttempt idempotency scope。
+
+Current next local work package：
+
+- `M5-VP-04e`：dependency-freeなproduction handoff state contractとTST-081〜085相当のnegative testだけを実装する。Upload、Storage、schema / migration、Server、worker、provider、Secret、account、cost、deploy、measurement harness wiringは行わない。
 
 Done when：
 
-- TST-025〜029、TST-052〜054。
+- TST-025〜029、TST-052〜054、TST-081〜085。
 - Original long VideoがServerへ送られない。
 - Worker、cost、privacy、secretが承認済み。
 - 失敗時はfeature flag OFFのままM-006へ進める。
@@ -333,3 +340,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.5 | 2026-07-21 | DEC-018〜020のRecovery Gate、Group governance、Platform RoleをM2 / M7 / M8へ反映 |
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle / StickerをM4 Scope、Work package、Acceptance Gateへ追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きfeasibility、同一Group再利用へM4を再分割 |
+| 0.1.8 | 2026-08-03 | DEC-028〜031とM5-VP-04eの二object production handoff local contract Gateを反映 |

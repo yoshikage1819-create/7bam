@@ -1,13 +1,13 @@
 # Screen Specifications
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-08-03
 **Owner:** Product Owner / UX / Visual Design  
 **Canonical responsibility:** 画面の目的、情報優先順位、操作、表示状態  
 **Related documents:** [Flows](flows-and-states.md)、[Design system](../02-design/design-system.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001、SRC-003  
-**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023
+**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-031
 **Requirement IDs:** SCR-TOD-001〜002、SCR-CAP-001、SCR-GRP-001、SCR-SOLO-001、SCR-EDT-001、SCR-REV-001、SCR-RDR-001、SCR-FED-001、SCR-PRF-001、SCR-NAV-001、SCR-ADM-001
 
 ## 共通画面状態
@@ -63,6 +63,8 @@ Today仮サンプルのピンク〜紫の質感、広い余白、Themeの強さ�
 - Videoは最大5秒範囲とThumbnailを選ぶ。
 - Processing、Uploading、Validating、Failed、Retryingを区別する。
 - Data Saver、残容量、通信状態を必要に応じて示す。
+- 初期βのVideo Upload失敗はforegroundで明示Retry / Discardを選ばせ、backgroundで自動再開したように見せない。
+- Video discardまたは24時間期限cleanupではClip / Thumbnailが一組で削除対象になったことを示し、片方だけの完了を表示しない。
 
 VideoはM5通過前に表示しない。
 
@@ -273,3 +275,4 @@ Platform Admin最小機能：
 | 0.1.5 | 2026-07-21 | DEC-019〜020のGroup設定・承認操作とPlatform Admin / Researcher表示境界を反映 |
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle作成、Sticker / Doodle配置、再利用GateをEditorへ追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きGate、同一Group再利用を反映 |
+| 0.1.8 | 2026-08-03 | DEC-031のVideo foreground retry、discard、二object cleanup表示境界をCapture / Previewへ反映 |

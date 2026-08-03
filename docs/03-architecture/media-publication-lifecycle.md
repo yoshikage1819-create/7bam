@@ -1,14 +1,14 @@
 # Media, Publication, Deletion, and Retention Lifecycle
 
 **Status:** DRAFT  
-**Version:** 0.1.8
-**Last updated:** 2026-07-31
+**Version:** 0.1.9
+**Last updated:** 2026-08-03
 **Owner:** Product Owner / Technical / Privacy reviewer  
 **Canonical responsibility:** Photo / Video処理、Asset参照、公開snapshot、削除・保持  
 **Related documents:** [Flows](../01-experience/flows-and-states.md)、[Data model](data-model.md)、[Security](access-privacy-security.md)  
 **Source references:** SRC-001、Expo / Supabase公式資料  
-**Decision references:** DEC-003〜DEC-005、DEC-011〜DEC-012、DEC-015、DEC-018、DEC-022〜DEC-023、DEC-028、DEC-030
-**Requirement IDs:** MED-001〜MED-022、PRV-RET-001〜PRV-RET-009
+**Decision references:** DEC-003〜DEC-005、DEC-011〜DEC-012、DEC-015、DEC-018、DEC-022〜DEC-023、DEC-028、DEC-030〜DEC-031
+**Requirement IDs:** MED-001〜MED-027、PRV-RET-001〜PRV-RET-010
 
 ## Media原則
 
@@ -36,6 +36,11 @@
 | MED-020 | Sticker sourceとPage Placementを分離し、Placement操作でsource内容を変更しない。固定同梱StickerとPhoto切り抜きStickerを識別する。 |
 | MED-021 | 他作者Stickerの新規再利用は同一Private Group内の明示許可とusername Creditを必要とし、REV-004前は無効にする。参照中Sticker sourceを物理削除しない。 |
 | MED-022 | Photo切り抜きStickerは自己所有Photoを入力とし、端末処理を第一候補とする。失敗時の外部Service自動fallbackを禁止し、TECH GATE通過時だけ有効化する。 |
+| MED-023 | Video measurement harnessとproduction preparationを分離し、measurement outputをUploadへ流用しない。 |
+| MED-024 | production preparationはprocessed Clipと選択済みThumbnailを一つのjob専用app-private stagingへ生成し、original long Videoをstagingへcopyしない。 |
+| MED-025 | ClientはClip / Thumbnail両方のprovisional SHA-256・bytesを計算してから、認証済みServerへ二object job発行を要求する。 |
+| MED-026 | local stagingは両Upload receipt確認後だけ削除し、discard時は即時、未完了時は最大24時間で両fileを一体cleanupする。 |
+| MED-027 | 初期βのUpload retryはforegroundでUserが明示実行し、自動background Uploadを導入しない。 |
 
 ## Photo lifecycle
 
@@ -83,7 +88,12 @@ device source
 → duration check
 → trim / compress
 → thumbnail
+→ job-private production staging
+→ provisional SHA-256 / bytes
+→ authenticated server job issuance
 → private quarantine upload (Clip + Thumbnail)
+→ both upload receipts
+→ local staging cleanup
 → server media inspection
 → approved private asset promotion
 → post commit
@@ -101,6 +111,10 @@ Server inspectionの最低条件：
 Client metadataだけで合格させない。認証済みServer orchestrationがopaqueなquarantine object keyとidempotency scopeを発行し、ClientのSHA-256・bytes申告は暫定値としてだけ扱う。isolated workerは保存済みbytesからSHA-256・bytesを独立再計算し、その一致を権威あるevidenceとして検証する。object keyとevidenceへsource URI、filename、User / Group identifier、provider URLを含めない。Edge Functionはorchestrationだけを担当し、media parsing / inspectionはisolated workerへ分離する。worker provider、account、Secret、費用、実行環境はTBDであり、承認前に外部実装しない。
 
 ClipとThumbnailは一つのquarantine jobで結ぶ別々のimmutable objectとする。両方が合格した場合だけ、各objectの同じprivate object key、SHA-256、bytesを維持し、move / copy / 再圧縮せず論理statusとAccessだけを正規private Assetへ昇格する。どちらかが不合格またはdiscardedなら一組として即時Accessを拒否して冪等な削除queueへ入れ、1時間以内に両方を削除する。30分間進捗がないjobはorphanとし、両objectのAccess拒否・削除queue投入後24時間以内に冪等削除する。両方の合格前、またはcleanup対象時はPost / READY Assetを作成しない。M5実機Spikeで端末codec / containerのallowlistを満たせない場合はVideo featureをOFFのままにする。
+
+measurement harnessはcleanup-firstの測定専用責務を維持し、production Upload sourceにしない。将来のproduction preparationは一つのjob専用app-private staging directoryへprocessed Clipと選択済みThumbnailだけを生成し、original long Videoをcopyしない。Clientは両fileのprovisional SHA-256・bytesを計算してから認証済みServerへjob発行を要求する。初期βでは自動background Uploadを行わず、失敗や通信切断後の再試行はforegroundでUserが明示実行する。
+
+local stagingは両Upload receiptをServerが確認するまでだけ保持し、確認後に両fileとlocal manifestを削除する。User discard時は即時、未完了jobは作成から最大24時間で両fileを一体として冪等cleanupする。片方だけの継続、片方だけの削除、Post先行作成を禁止する。App終了や通信切断に備えるlocal manifestはjob照合とcleanupに必要な最小情報だけを持ち、original source URIやfilenameを永続化しない。
 
 ## Storage classes
 
@@ -219,6 +233,7 @@ Doodle / Sticker：
 | PRV-RET-007 | encrypted Storage backup copy | 日次copy / Primary削除 | 各copyを30日保持。Primaryから30日後に削除されたAssetは、最終backup copy失効まで最大で追加30日残る。Appからread不可 |
 | PRV-RET-008 | referenced Photo cutout Sticker source | Placement / Completed ZINE reference | 参照中保持。新規再利用許可の取消しと既存参照の保持を分離する |
 | PRV-RET-009 | Page Doodle layer | Page revision / Completed ZINE reference | 現在・Completed revisionの一部として保持。独立Asset retentionを作らない |
+| PRV-RET-010 | device production staging Clip / Thumbnail set | 両Upload receipt確認 / User discard / 作成から24時間未完了 | receipt確認後またはdiscard時は即時、未完了時は最大24時間で両fileとmanifestを一体として冪等削除 |
 
 Original long VideoはServerへ保存しないため、Server retention対象に含めない。
 
@@ -250,7 +265,7 @@ DEC-012 / 018により、Primary Storageの復旧期間30日と、独立Backup c
 ## TBD
 
 - Codec、container、resolution、bytes、compression。
-- Worker provider / account / Secret / cost、thumbnail failure、offline retry。
+- Worker provider / account / Secret / cost、thumbnail failure、foreground retry UI。
 - failed upload / quarantineのdeadline breach処理、EXIF。
 - Doodle stroke encoding、Photo切り抜きStickerの端末対応・保存形式、許可取消し後の既存PlacementとCredit。
 - Publicを途中導入する場合のapproval / takedown / derivative retention。
@@ -273,3 +288,4 @@ DEC-012 / 018により、Primary Storageの復旧期間30日と、独立Backup c
 | 0.1.6 | 2026-07-22 | DEC-023に基づきPage Doodle lifecycle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |
 | 0.1.7 | 2026-07-30 | DEC-028に基づきVideo inspection分離、同一object論理昇格、failed / orphan cleanup期限を反映 |
 | 0.1.8 | 2026-07-31 | DEC-030に基づきServer発行identity、worker再計算、Clip / Thumbnail二objectの一体Gateを反映 |
+| 0.1.9 | 2026-08-03 | DEC-031に基づきmeasurement / production分離、job-private staging、provisional hash順序、foreground retry、local一体cleanupを反映 |
