@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.10
+**Version:** 0.1.11
 **Last updated:** 2026-08-03
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-033
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-034
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -56,7 +56,7 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | ID | Operation | Server rule |
 |---|---|---|
 | PER-001 | Group read | active Membership必須 |
-| PER-002 | Group invite | active Member全員。同じMember権限でServer検証 |
+| PER-002 | Group invite | 認証済みactor、requested target Group、両者を結ぶ権威あるMembershipを照合し、Membershipと論理Groupがどちらも正確に`active`の場合だけInvite作成要求を許可する。その他はTST-058固有のmetadata-freeな`NOT_FOUND`へfail-closedで写像する |
 | PER-003 | Post create | workspace access、daily gate、quotaを検証 |
 | PER-004 | OTHER create | 本人の当日completed THEME Post必須 |
 | PER-005 | Post delete | author。Platform Adminの緊急hideはIncident reason、再認証、Audit必須で物理削除不可 |
@@ -86,6 +86,16 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | PER-029 | Sticker place / reuse | 固定同梱Sticker、自作Photo切り抜きSticker、または同一Private Groupを対象とする作者の有効なreuse grantがあるStickerだけを新規配置できる。他作者のsource内容、author、Creditは変更不可 |
 | PER-030 | Photo cutout Sticker create | TECH GATE有効時もsource Photo owner本人だけ。端末処理を基準とし、他作者Photo、許可されていない外部送信、Gate未通過端末を拒否 |
 | PER-031 | Private Group content read | Group、Group Post、指定Private ZINE、Private Assetは、対象GroupのMembershipが正確に`active`で、要求対象から権威あるGroup帰属を解決できる場合だけ許可する。その他はresource不存在と同一のmetadata-freeな`NOT_FOUND`へfail-closedで写像する |
+
+### PER-002 Invite creation authorization boundary
+
+- 認証済みactor identity、requested target Group identity、両者を結ぶ権威あるMembershipを要求し、actor、Group、Membershipのidentity relationが一致することを検証する。Membershipとtarget Groupがどちらも正確に`active`の場合だけInvite作成要求を許可する。
+- Group作成者、Group Admin相当、Platform Admin、Researcherを代替authorization evidenceにしない。Platform Roleを持つUserもtarget Groupのactive Membershipがある場合だけMember根拠で許可する。Group作成者でもGroupまたはMembershipがactiveでなければ許可しない。
+- evidence欠落、別Group、identity不一致、重複・矛盾、unknown input、unauthenticated、非Member、inactive Membership、Group作成者という属性だけ、Platform Roleだけ、Group不存在、missing / unknown / inactive / deleted / archived / その他の非active Group、不正入力、内部例外は同一のmetadata-freeな`NOT_FOUND`へfail-closedで写像する。denialへGroup名、Group ID、actor ID、Membership状態、存在確認、拒否理由を含めない。
+- このdenialはDEC-032 / TST-004 read contractの自動流用ではなく、DEC-034によるTST-058固有のInvite write authorization判断である。HTTP status、TypeScript field名、UI文言、内部logは確定しない。
+- 次のdependency-free local contractはactorがtarget GroupでInvite作成を要求できるかだけを判定し、token、Invite record、Email、Membershipを作成しない。AUT-003 / SEC-001の一回限り、期限付き、取消可能、hash保存は維持するが、recipient / email binding、token format / entropy、有効期間、通常取消、hash方式、作成idempotency、Audit event、rate limit、timeout、DB書込み、Email送信は後続判断へ分離する。Invite claim固有のtransition、receipt、idempotency、Membership作成を流用しない。
+- Platform Adminの緊急Invite取消は通常Invite作成authorizationではない。運営RoleだけでInvite作成を許可せず、通常作成はPER-002のactive Membership evidenceを常に要求する。
+- DEC-034はlocal authorizationだけを確定する。Actual Supabase / RLS、DB、schema / migration、Server enforcementは未実装・未検証で、actual RLS readinessは`NOT READY`、M2は未合格のままとする。
 
 ### PER-019 Solo owner boundary
 
@@ -262,3 +272,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.8 | 2026-08-03 | DEC-031に基づきVideo job-private staging、最小manifest、24時間local cleanupのPrivacy / Threat境界を追加 |
 | 0.1.9 | 2026-08-03 | DEC-032に基づきPER-031のPrivate帰属証拠、active-only read、metadata-free NOT_FOUNDとPublic準備 / Activation境界を追加 |
 | 0.1.10 | 2026-08-03 | DEC-033に基づきPER-019のSolo owner evidence、read / create / update / remove分離、metadata-free NOT_FOUND、active-only accessを追加 |
+| 0.1.11 | 2026-08-03 | DEC-034に基づきPER-002のrequested Group / active Membership evidence、active Group、TST-058固有NOT_FOUND、Invite発行との分離を追加 |

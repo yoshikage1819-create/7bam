@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.11
+**Version:** 0.1.12
 **Last updated:** 2026-08-03
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-033
+**Decision references:** DEC-001〜DEC-034
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -51,7 +51,7 @@ PHASE 6またはβ開始には以下が必要。
 | TST-055 | Resend custom SMTPから招待済みTest addressへ6桁OTPを送信・認証でき、非招待Userを自動作成しない。 |
 | TST-056 | OTPは10分で失効し、同一Emailの60秒以内再送とProject 30通/時超過を拒否する。 |
 | TST-057 | Sessionは最大30日で、重要操作は15分以内の再認証を要求し、Account停止・削除で全Sessionが失効する。 |
-| TST-058 | active Group Memberは全員Inviteを作成でき、作成者だけのInvite権限やGroup Admin Roleを要求しない。 |
+| TST-058 | DEC-034のlocal Invite creation authorizationとして、認証済みactor identity、requested target Group identity、両者を結ぶ権威あるMembershipが一致し、Membershipと論理Groupがどちらも正確に`active`の場合だけInvite作成要求を許可する。Group作成者、Group Admin相当、Platform Admin、Researcherは代替evidenceにせず、Platform Roleを持つUserもtarget Groupのactive Membershipがある場合だけMember根拠で許可する。unauthenticated、非Member、別Group Member、inactive / unknown Membership、missing / unknown / inactive / deleted / archived / その他の非activeまたは不存在Group、creator / Platform Roleという属性だけ、evidence欠落・identity不一致・重複・矛盾、unknown input、不正入力、内部例外は、Group名、Group ID、actor ID、Membership状態、存在確認、拒否理由を含まない同一のmetadata-freeな`NOT_FOUND`となる。これはDEC-032 / TST-004 read contractの自動流用ではない。token / Invite record / Email / Membership作成、recipient binding、token policy、有効期間、通常取消、hash方式、作成idempotency、Audit、rate limit、timeout、DB、claimはこのlocal authorization testの対象外とする。 |
 | TST-062 | LOCKED Groupでは作成者を含む全Memberの設定変更を拒否し、MEMBER_EDITABLEでは全active Memberがname / color / iconを変更できる。 |
 | TST-063 | Group設定saveはexpected revision不一致で上書きせず、成功時はrevision / Auditと全Member向けApp内通知を作る。 |
 | TST-064 | Group timezoneとsettings modeの変更をUIだけでなくServerでも拒否する。 |
@@ -269,3 +269,4 @@ PHASE 6またはβ開始には以下が必要。
 | 0.1.9 | 2026-08-03 | DEC-031のproduction staging、hash / job順序、foreground retry、local cleanup、Video aggregate ownershipをTST-081〜085へ追加 |
 | 0.1.10 | 2026-08-03 | DEC-032に基づきTST-004のactive-only Private read、object差替え / 不存在のmetadata-free NOT_FOUND、Public OFF境界とPER-031追跡を明確化 |
 | 0.1.11 | 2026-08-03 | DEC-033に基づきTST-033の4resource、operation分離、owner evidence、active-only、metadata-free NOT_FOUND、ID差替えnegative caseを具体化 |
+| 0.1.12 | 2026-08-03 | DEC-034に基づきTST-058のactor / target Group / active Membership / active Group allow case、固有NOT_FOUND negative cases、Invite発行除外を具体化 |

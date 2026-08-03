@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.9
+**Version:** 0.1.10
 **Last updated:** 2026-08-03
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-033
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-034
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -84,7 +84,7 @@ ProcessingJob ─ UploadAttempt ─ Clip / Thumbnail upload state
 
 ## Private authorization evidence
 
-DEC-032とDEC-033は新Entityや物理schemaを追加せず、論理関係をPrivate authorizationの証拠として使う。
+DEC-032〜DEC-034は新Entityや物理schemaを追加せず、論理関係をPrivate authorizationの証拠として使う。
 
 ### DEC-032 Group authorization evidence
 
@@ -101,6 +101,14 @@ DEC-032とDEC-033は新Entityや物理schemaを追加せず、論理関係をPri
 - readは既存resource、createはowner actorと新規resourceを対象SoloWorkspaceへ固定できる証拠、update / 通常表示からのremoveは既存resourceをSoloWorkspaceへ再解決した証拠を要求する。removeは物理削除を意味しない。
 - 解決したSoloWorkspaceが正確に`active`の場合だけaccessを許可する。これは論理authorization evidenceであり、完全なlifecycle vocabulary、物理table / field、SQL、schema、migration、RLS policyを確定しない。
 - Physical schema candidateの`posts.solo_id`、`zines.solo_id`、`assets.owner_id`、`author_id`その他の候補fieldは、それ単独ではaccess許可の権威ある証拠にしない。
+
+### DEC-034 Invite creation authorization evidence
+
+- TST-058のlocal authorizationは、認証済みactor identity、requested target Group identity、両者を結ぶ権威あるMembershipを別の論理evidenceとして受け取り、actor、Group、Membershipのrelationが一致することを要求する。
+- Membershipとtarget Groupがどちらも正確に`active`の場合だけInvite作成要求を許可する。evidence欠落、別Group、identity不一致、重複・矛盾、unknown input、missing / unknown / inactive / deleted / archived / その他のGroup状態はfail-closedで拒否する。
+- `groups.created_by`候補、Group Admin相当、PlatformRoleはMembershipの代替authorization evidenceにしない。Platform Roleを持つUserも、target Groupのactive Membershipがある場合だけMember根拠で許可する。
+- このrelationは論理authorization evidenceだけを確定し、完全なGroup lifecycle、状態遷移、soft delete、復旧、table、field、SQL、schema、migration、RLS policy、Server queryを確定しない。
+- DAT-005のinviter relationと、recipient、token、Invite recordに必要な物理fieldは未確定のままとする。DEC-034のlocal contractはtoken、Invite record、Email、Membershipを作成せず、Invite claim固有のtransition、receipt、idempotency、Membership作成を流用しない。
 
 ## Physical schema candidate
 
@@ -120,6 +128,8 @@ DEC-032とDEC-033は新Entityや物理schemaを追加せず、論理関係をPri
 | group_action_proposals | id、group_id、kind、target_membership_id nullable、status、membership_revision、proposed_by、created_at | one active same-kind proposal候補、kind enum |
 | group_action_eligible_members | proposal_id、membership_id、eligible_at | proposal + membership unique、作成後immutable |
 | group_action_approvals | proposal_id、membership_id、decision、decided_at | eligible proposal memberだけ、proposal + membership unique |
+
+この`invites`行を含む物理schema候補はDEC-034によって確定しない。inviter、recipient / email binding、token format / entropy、有効期間、通常取消、hash方式、作成idempotency、Audit event、rate limit、timeoutのfieldとconstraintは後続判断へ残す。
 
 ### Theme / Post / Media
 
@@ -230,6 +240,7 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 
 - field名、enum、username rule、provider backup / legal retention。
 - Group / Soloの統合方式。
+- Inviteのinviter / recipient / token物理field、Group lifecycle enum、作成idempotency、Audit、rate limit、timeout。
 - Doodle stroke encoding、Photo切り抜きSticker形式・端末対応、reuse grant取消し後のDraft / Completed Placement。
 - Placement schema、public snapshot render schema。
 
@@ -252,3 +263,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.7 | 2026-08-03 | DEC-031に基づきVideo Asset aggregate、immutable Thumbnail derivative、二object ProcessingJob、UploadAttempt scopeを確定 |
 | 0.1.8 | 2026-08-03 | DEC-032に基づき既存group_idとprivate parent reference pathをPrivate readのauthorization evidenceとして明確化 |
 | 0.1.9 | 2026-08-03 | DEC-033に基づき物理schemaを増やさずSoloWorkspace owner relationとPost / ZINE / Assetの論理authorization evidenceを明確化 |
+| 0.1.10 | 2026-08-03 | DEC-034に基づきactor / target Group / active Membership / active Groupの論理Invite authorization evidenceと発行処理の分離を追加 |

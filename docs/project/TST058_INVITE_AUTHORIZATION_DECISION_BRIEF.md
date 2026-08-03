@@ -1,28 +1,38 @@
 # TST-058 Invite Authorization Decision Brief
 
-**Status:** PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH
+**Status:** APPROVED INPUT / RECORDED AS DEC-034 / NOT SOURCE OF TRUTH
 **Prepared:** 2026-08-03
+**Approved:** 2026-08-03
 **Scope:** TST-058のdependency-free local Invite creation authorization境界だけ
-**Product Owner approval:** PENDING / UNAPPROVED
-**Canonical authority:** なし。正式Decisionではなく、正本を変更しない提案資料
-**Requirement references:** DEC-017、SCP-004、FLW-001、STA-001、DAT-003〜005、PER-001〜002、AUT-001〜004、SEC-001〜004、TST-058
+**Product Owner approval:** APPROVED — `4件すべての承認`
+**Formal decision authority:** [DEC-034](../00-governance/decisions-and-changes.md)
+**Requirement references:** DEC-017、DEC-034、SCP-004、FLW-001、STA-001、DAT-003〜005、PER-001〜002、AUT-001〜004、SEC-001〜004、TST-058
 
-> この文書はProduct Owner未承認の提案資料であり、正本でも正式Decisionでもない。新しいDecision IDを採番せず、承認前に実装入力として使用しない。
+> この文書はProduct Ownerが承認した入力資料だが、正本でも正式Decisionそのものでもない。正式な権威はDEC-034であり、実装時は正本文書のDEC-034、PER-002、TST-058を使用する。
 
 ## 1. 非技術者向け要約
 
 7bamでは、Groupを作った人だけではなく、そのGroupに現在参加している全員がInviteを作れる方針です。Group Adminという特別な役割も作りません。
 
-この基本方針には正本間の矛盾がありません。一方、プログラムが「誰を、どの証拠で許可し、どの状態なら拒否し、拒否時に何を返すか」を安全に一つのlocal contractへ落とすための境界は、まだ正式に決まっていません。
+この基本方針には正本間の矛盾がありません。プログラムが「誰を、どの証拠で許可し、どの状態なら拒否し、拒否時に何を返すか」を安全に一つのlocal contractへ落とすための境界は、Product Owner承認を受けてDEC-034として正本化されました。
 
-本briefは、その不足を4判断に分けてProduct Ownerへ提示します。推奨案は、Inviteを実際に発行する処理からauthorization判定だけを切り離し、外部接続なしで安全に検証できる最小境界です。
+本briefは、その不足を4判断に分けてProduct Ownerへ提示した承認入力です。4推奨案はすべて承認され、Inviteを実際に発行する処理からauthorization判定だけを切り離す最小境界としてDEC-034へ記録されました。
 
 Preflight判定：
 
-- Local TST-058 contract readiness：`CANONICAL DECISION REQUIRED`
+- Preflight時のLocal TST-058 contract readiness：`CANONICAL DECISION REQUIRED`
+- DEC-034記録後のcanonical clarification：解決済み
 - Actual Supabase / RLS readiness：`NOT READY`
 - TST-058 Invite作成contractと対応test：未実装
 - M2：未合格
+
+## Approval outcome
+
+- 2026-08-03、Product Ownerは4推奨案を一括承認した。
+- Product Ownerの実際の回答：`4件すべての承認`
+- Decision 1〜4の推奨案はすべて承認済みである。
+- 正式な権威はDEC-034であり、このbriefは`APPROVED INPUT / RECORDED AS DEC-034 / NOT SOURCE OF TRUTH`である。
+- この承認はlocal Invite creation authorizationだけを対象とし、actual RLS、Invite発行、token、Email、DB、M2合格を承認しない。
 
 ## 2. 確定済み事実
 
@@ -39,22 +49,22 @@ Preflight判定：
 - PublicとVideoはOFF、M4-DS-04はHOLD/unpassed、M4-DS-05は未開始、M5は未合格であり、このbriefはそれらを変更しない。
 - Solo Workspace全体はPROVISIONAL、TST-034は未確定であり、このbriefはSolo Gateを変更しない。
 
-## 3. Preflightで判明した不足
+## 3. Preflightで判明しDEC-034で解決したcanonical不足
 
-- requested target Groupとactor Membershipを結ぶ、Invite作成専用の権威あるauthorization evidence境界が正本化されていない。
-- target Groupについて、Invite作成を許可する最小lifecycle状態が正本化されていない。
-- Invite writeで、unauthorized、不存在、不正入力、内部例外をどの共通結果へ写像するか未確定。
-- exact input / result schema、unknown input、evidence欠落・矛盾時のsemanticが未確定。
-- Invite作成authorizationと、token発行、Invite record作成、Email送信、claim、Membership作成の責務境界が未確定。
+- requested target Groupとactor Membershipを結ぶ、Invite作成専用の権威あるauthorization evidence境界はDEC-034で解決した。
+- target Groupについて、Invite作成を許可する最小lifecycle状態はDEC-034で解決した。
+- Invite writeで、unauthorized、不存在、不正入力、内部例外を同一のmetadata-freeな`NOT_FOUND`へ写像するsemanticはDEC-034で解決した。
+- unknown input、evidence欠落・矛盾時のfail-closed semanticはDEC-034で解決した。HTTP statusとTypeScript field名は未確定のままとする。
+- Invite作成authorizationと、token発行、Invite record作成、Email送信、claim、Membership作成の責務分離はDEC-034で解決した。
 - recipient / email binding、token format・entropy、Invite有効期間、通常取消権限、作成idempotency、Audit event、rate limit、timeoutは未確定。
 - DAT-005は論理上inviter relationを要求するが、物理table、field、constraint、query、RLS policyは候補段階である。
 - actual Auth、Supabase、RLS、DB、schema、migration、Server、Email、Resendは未実装・未検証である。
 
-## 4. 次の4判断
+## 4. 承認された4判断
 
 ### Decision 1：権威あるGroup Membership evidence
 
-#### 推奨案
+#### 承認済み推奨案
 
 - 認証済みactor identity、requested target Group identity、その両方を結ぶ権威あるMembershipを使う。
 - Membership statusが正確に`active`の場合だけ許可する。
@@ -99,7 +109,7 @@ Preflight判定：
 
 ### Decision 2：target Group lifecycle境界
 
-#### 推奨案
+#### 承認済み推奨案
 
 - target Groupが論理上正確に`active`の場合だけInvite作成authorizationを許可する。
 - missing、unknown、inactive、deleted、archived、その他すべてを拒否する。
@@ -141,12 +151,12 @@ Preflight判定：
 
 ### Decision 3：共通redacted denial
 
-#### 推奨案
+#### 承認済み推奨案
 
 - unauthenticated、非Member、別Group Member、inactive Membership、Group作成者だけ、Platform Roleだけ、Group不存在、非active Group、evidence欠落・矛盾、不正入力、内部例外を、同一のmetadata-freeな`NOT_FOUND`へ写像する。
 - denialへGroup名、Group ID、actor ID、Membership状態、存在確認、拒否理由を含めない。
 - semanticなallow結果と共通denialだけを確定し、HTTP status、TypeScript field名、UI文言、内部logは後続へ残す。
-- TST-004のread contractを自動流用したとは記載せず、TST-058固有の提案とする。
+- TST-004のread contractを自動流用したとは記載せず、TST-058固有の承認済み判断とする。
 
 #### 利点
 
@@ -184,7 +194,7 @@ Preflight判定：
 
 ### Decision 4：authorizationとInvite発行処理の分離
 
-#### 推奨案
+#### 承認済み推奨案
 
 - 次のlocal contractは「このactorが、このtarget GroupでInvite作成を要求できるか」だけを判定する。
 - tokenやInvite recordを実際に生成しない。
@@ -238,9 +248,9 @@ Preflight判定：
 
 ## 6. Explicit exclusions
 
-この提案資料は次を承認、変更、作成、実装、検証しない。
+この承認済み入力とDEC-034は次を承認、変更、作成、実装、検証しない。
 
-- 正本変更、正式Decision記録、新しいDecision ID。
+- DEC-034の範囲を超える追加の正本変更、別の正式Decision、新しいDecision ID。
 - TST-058実装、test実装。
 - 正式Work package ID。
 - actual Auth、Supabase、RLS、DB、schema、migration、Server、Email、Resend。
@@ -250,34 +260,36 @@ Preflight判定：
 - M2合格扱い。Actual RLSは`NOT READY`のままとする。
 - push、merge、amend。
 
-## 7. Product Owner回答template
+## 7. Approval record and original response template
 
-この欄は未回答である。各Decisionを個別に承認または修正できる。
+Product Ownerは個別修正を行わず、4推奨案を一括承認した。以下の個別欄と一括承認候補文は判断時に提示したtemplateであり、未回答欄ではない。
 
 ### Decision 1
 
-- 回答：
-- 修正文：
+- 結果：一括承認により推奨案を承認
+- 修正文：なし
 
 ### Decision 2
 
-- 回答：
-- 修正文：
+- 結果：一括承認により推奨案を承認
+- 修正文：なし
 
 ### Decision 3
 
-- 回答：
-- 修正文：
+- 結果：一括承認により推奨案を承認
+- 修正文：なし
 
 ### Decision 4
 
-- 回答：
-- 修正文：
+- 結果：一括承認により推奨案を承認
+- 修正文：なし
 
-### 一括承認を選ぶ場合の回答文
+### 提示時の一括承認候補文
 
 `4件すべて推奨案を承認する`
 
-### Product Owner回答欄
+### Product Ownerの実際の回答
 
-- 回答：
+`4件すべての承認`
+
+この実際の回答を4推奨案すべての承認として記録した。正式なDecision authorityはDEC-034であり、このbriefは正本ではない。

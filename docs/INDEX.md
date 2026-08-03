@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.15
+**Version:** 0.1.16
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-033
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-034
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -43,6 +43,7 @@
 |---|---|---|
 | M5 production two-object handoff | [M5 production handoff decision brief](project/M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-031 / NOT SOURCE OF TRUTH |
 | TST-033 Solo owner boundary | [TST-033 Solo owner decision brief](project/TST033_SOLO_OWNER_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-033 / NOT SOURCE OF TRUTH |
+| TST-058 Invite authorization boundary | [TST-058 Invite authorization decision brief](project/TST058_INVITE_AUTHORIZATION_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-034 / NOT SOURCE OF TRUTH |
 | 非技術者向け進捗・実装計画・デザイナー参加時期 | [Plain-language project progress](project/PROJECT_PROGRESS_PLAIN_LANGUAGE.md) | DERIVED SNAPSHOT / NOT SOURCE OF TRUTH |
 
 ## 作業別に読む順番
@@ -81,6 +82,7 @@
 - CONFIRMED：Completion Proposalの承認対象Memberは作成時snapshotで固定し、対象Member離脱時は取消す。
 - CONFIRMED / DEC-032：Private Group contentは権威あるGroup帰属と対象Groupの正確に`active`なMembershipだけでreadを許可し、unauthorized / nonexistentは同一のmetadata-freeな`NOT_FOUND`とする。
 - CONFIRMED / DEC-033 / LOCAL CONTRACT ONLY：TST-033のSolo accessは要求contextから権威あるSoloWorkspace ownerを解決し、read / create / update / removeを分離して、正確に`active`なWorkspaceのowner本人だけへ許可する。unauthorized / nonexistent / unknownは同一のmetadata-freeな`NOT_FOUND`とし、Solo Workspace全体はPROVISIONALのままとする。
+- CONFIRMED / DEC-034 / LOCAL AUTHORIZATION ONLY：TST-058のInvite作成要求は、認証済みactor、requested target Group、両者を結ぶ正確に`active`なMembershipと正確に`active`なGroupだけで許可する。作成者 / Group Admin相当 / Platform Roleは代替evidenceにせず、unauthorized / nonexistent / invalid / internal exceptionはTST-058固有のmetadata-freeな`NOT_FOUND`とする。token、Invite record、Email、Membership作成とactual RLSは対象外で、M2は未合格のままとする。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -139,3 +141,4 @@
 | 0.1.13 | 2026-08-03 | DEC-031のM5 production preparation、local staging、foreground retry、Video Asset aggregate判断を反映 |
 | 0.1.14 | 2026-08-03 | DEC-032のPrivate visibility、metadata-free NOT_FOUND、Public配布前準備 / Activation別Gateを重要判断へ追加 |
 | 0.1.15 | 2026-08-03 | DEC-033のTST-033 Solo owner evidence、operation分離、metadata-free NOT_FOUND、active-only accessを重要判断へ追加 |
+| 0.1.16 | 2026-08-03 | DEC-034のTST-058 Group / Membership evidence、active-only Group、固有NOT_FOUND、Invite発行分離を重要判断とbrief routeへ追加 |
