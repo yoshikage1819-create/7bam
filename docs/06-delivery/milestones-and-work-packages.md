@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.15
+**Version:** 0.1.16
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
@@ -85,8 +85,11 @@ Local checkpoint status：
 - M2 remains unpassed. Solo Workspace remains PROVISIONAL, TST-034 remains undecided, Public／Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, and M5 remains unpassed.
 - The read-only TST-058 preflight is complete. It confirmed no canonical conflict in the all-active-Member Invite principle, returned local authorization contract readiness `CANONICAL DECISION REQUIRED`, and kept actual Supabase / RLS readiness `NOT READY`.
 - `382ea819` created the Product Owner decision brief as a non-canonical proposed input. On 2026-08-03 the Product Owner responded `4件すべての承認`; `DEC-034` completes the canonical clarification for requested target Group / active Membership evidence, exactly `active` Group lifecycle, a TST-058-specific metadata-free `NOT_FOUND`, and separation of authorization from Invite issuance.
-- The next candidate is only a separately instructed dependency-free TST-058 local authorization contract and negative tests. No formal Work package ID is created.
-- That candidate must only decide whether an actor may request Invite creation in a target Group. It must not create token、Invite record、Email、Membership、recipient binding、expiry、cancellation、hash、creation idempotency、Audit、rate limit、timeout、DB write, or actual Supabase / RLS behavior.
+- `86d9331` completed the dependency-free Invite creation authorization contract and negative tests in exactly two files: `src/auth/inviteCreationAuthorization.ts` and `tests/invite-creation-authorization.test.mjs`.
+- The completed contract requires authenticated actor, requested target Group, exactly `active` Group evidence, and exactly `active` Membership evidence. Role or creator attributes are not alternate evidence; all denials use the same metadata-free `NOT_FOUND`. Exact schema, fail-closed behavior, determinism, input immutability, and frozen results are verified.
+- CLI validation passed focused 13/13, Auth regression 54/54, full suite 204/204, typecheck, lint, and diff checks. Commander independent re-audit passed Auth regression 54/54, confirmed commit/scope/hunks/Git state/DEC-034 boundaries, and found Critical / High 0.
+- `MODULE_TYPELESS_PACKAGE_JSON` remains a known non-blocking warning and package configuration was not changed. Actual Supabase、RLS、DB、Email、Invite issuance、iOS build remain unimplemented and unverified.
+- The next candidate is only an M2 remaining-work read-only prioritization preflight. No new code implementation, formal Work package ID, schema, RLS, provider, or external operation is approved.
 - M2 remains unpassed. Actual RLS remains `NOT READY`; Public／Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, Solo Workspace remains PROVISIONAL, and TST-034 remains undecided.
 
 Scope：
@@ -372,3 +375,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.13 | 2026-08-03 | TST-033読み取り専用preflightとDEC-033のcanonical clarification完了、次のdependency-free local authorization contract / negative tests候補を同期 |
 | 0.1.14 | 2026-08-03 | `5268625`によるTST-033 Solo authorization contract / negative tests完了、16/16 focused、41/41 regression、191/191 full suite、commander再監査、次のTST-058 read-only preflight候補を同期 |
 | 0.1.15 | 2026-08-03 | TST-058 read-only preflight、`382ea819` brief、Product Owner承認、DEC-034 canonical clarification、次のdependency-free local authorization contract / negative tests候補を同期 |
+| 0.1.16 | 2026-08-03 | `86d9331`によるTST-058 Invite creation authorization local contract / negative tests完了、13/13 focused、54/54 Auth regression、204/204 full suite、typecheck、lint、diff checks、commander再監査54/54、Critical / High 0、次のM2残作業read-only優先順位preflightを同期 |
