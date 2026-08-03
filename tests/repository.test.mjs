@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'));
@@ -23,6 +23,106 @@ test('M1 shell has no Router or external data service dependency', async () => {
   assert.equal(dependencies['expo-router'], undefined);
   assert.equal(dependencies['@supabase/supabase-js'], undefined);
   assert.equal(dependencies['expo-camera'], undefined);
+});
+
+test('Supabase local scaffold stays dev-only and connection-free', async () => {
+  const [packageJson, configSource, gitignoreSource] =
+    await Promise.all([
+      readJson('package.json'),
+      readFile('supabase/config.toml', 'utf8'),
+      readFile('.gitignore', 'utf8'),
+    ]);
+
+  assert.equal(packageJson.dependencies.supabase, undefined);
+  assert.equal(packageJson.devDependencies.supabase, '2.111.0');
+  assert.equal(
+    packageJson.dependencies['@supabase/supabase-js'],
+    undefined,
+  );
+  assert.equal(
+    packageJson.devDependencies['@supabase/supabase-js'],
+    undefined,
+  );
+
+  const scripts = Object.values(packageJson.scripts ?? {}).join('\n');
+  assert.doesNotMatch(
+    scripts,
+    /\bnpm(?:\.cmd)?\s+(?:install|i)\s+(?:-g|--global)\b[^\r\n]*\bsupabase\b/i,
+  );
+  assert.doesNotMatch(
+    scripts,
+    /\bsupabase(?:\.cmd)?(?:\s+--)?\s+(?:login|link|db\s+push|functions\s+deploy|deploy)\b/i,
+  );
+  assert.doesNotMatch(
+    scripts,
+    /\bsupabase(?:\.cmd)?(?:\s+--)?\s+(?:db\s+reset|migration\s+(?:up|list|repair))\b[^\r\n]*--linked\b/i,
+  );
+
+  const activeConfig = configSource
+    .split(/\r?\n/)
+    .filter((line) => {
+      const trimmed = line.trim();
+      return trimmed.length > 0 && !trimmed.startsWith('#');
+    })
+    .join('\n');
+  assert.match(activeConfig, /^project_id = "7bam"$/m);
+  assert.doesNotMatch(
+    activeConfig,
+    /^\s*(?:access_token|anon_key|service_role(?:_key)?|project_ref)\s*=/im,
+  );
+  assert.doesNotMatch(activeConfig, /0\.0\.0\.0|\[::\]/);
+
+  const configuredHosts = [
+    ...activeConfig.matchAll(
+      /https?:\/\/(localhost|127\.0\.0\.1|\[[^\]]+\]|[^/:"'\s]+)(?::\d+)?/g,
+    ),
+  ].map((match) => match[1]);
+  assert.ok(
+    configuredHosts.every(
+      (host) => host === 'localhost' || host === '127.0.0.1',
+    ),
+  );
+
+  const sensitiveAssignments = [
+    ...activeConfig.matchAll(
+      /^\s*([A-Za-z0-9_]*(?:secret|token|password|key)[A-Za-z0-9_]*)\s*=\s*"([^"]*)"/gim,
+    ),
+  ];
+  for (const [, key, value] of sensitiveAssignments) {
+    assert.ok(
+      value === '' || /^env\([A-Z0-9_]+\)$/.test(value),
+      `${key} must be empty or reference an environment variable`,
+    );
+  }
+
+  const supabaseEntries = await readdir('supabase', {
+    recursive: true,
+  });
+  assert.deepEqual(
+    supabaseEntries.filter((entry) => entry.endsWith('.sql')),
+    [],
+  );
+  for (const path of [
+    'supabase/migrations',
+    'supabase/schemas',
+    'supabase/seed.sql',
+    'supabase/tests',
+    'supabase/functions',
+  ]) {
+    await assert.rejects(access(path), { code: 'ENOENT' });
+  }
+
+  const gitignoreLines = gitignoreSource.split(/\r?\n/);
+  for (const exclusion of [
+    '/supabase/.temp/',
+    '/supabase/.branches/',
+  ]) {
+    assert.equal(
+      gitignoreLines.filter((line) => line === exclusion).length,
+      1,
+      `${exclusion} must appear exactly once`,
+    );
+  }
 });
 
 test('Expo app identity is local 7bam without service configuration', async () => {
