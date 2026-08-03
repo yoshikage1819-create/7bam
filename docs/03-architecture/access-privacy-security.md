@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.9
+**Version:** 0.1.10
 **Last updated:** 2026-08-03
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-032
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-033
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -73,7 +73,7 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | PER-016 | Observation note | Researcher自身、対象範囲限定 |
 | PER-017 | Physical delete | retention check + approved job |
 | PER-018 | Audit read | Platform Adminの必要範囲。Researcherは自分のObservation操作だけ |
-| PER-019 | Solo read / write | Solo owner本人だけ |
+| PER-019 | Solo read / create / update / remove | 要求対象から権威あるSoloWorkspace ownerを解決し、そのWorkspaceが正確に`active`である場合だけowner本人へ許可する。その他はresource不存在と同一のmetadata-freeな`NOT_FOUND`へfail-closedで写像する |
 | PER-020 | Primary Theme select | ZINE participant、target revisionに保存 |
 | PER-021 | Group settings write | LOCKEDなら拒否。MEMBER_EDITABLEではactive Member全員がname / color / iconをexpected revision付きで変更可能。timezone / modeは拒否し、全Member通知とAuditを残す |
 | PER-022 | Group self leave | active Member本人だけ。進行中Completion / Group action proposalはServerが取消・再計算する。最後のactive Member退出はGroup deleteとしてsoft deleteする |
@@ -86,6 +86,15 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | PER-029 | Sticker place / reuse | 固定同梱Sticker、自作Photo切り抜きSticker、または同一Private Groupを対象とする作者の有効なreuse grantがあるStickerだけを新規配置できる。他作者のsource内容、author、Creditは変更不可 |
 | PER-030 | Photo cutout Sticker create | TECH GATE有効時もsource Photo owner本人だけ。端末処理を基準とし、他作者Photo、許可されていない外部送信、Gate未通過端末を拒否 |
 | PER-031 | Private Group content read | Group、Group Post、指定Private ZINE、Private Assetは、対象GroupのMembershipが正確に`active`で、要求対象から権威あるGroup帰属を解決できる場合だけ許可する。その他はresource不存在と同一のmetadata-freeな`NOT_FOUND`へfail-closedで写像する |
+
+### PER-019 Solo owner boundary
+
+- 論理上のSoloWorkspaceは権威あるowner identityを持つ。Solo Workspaceはそのidentity、Solo PostとSolo ZINEは要求されたresourceからSoloWorkspaceへのrelationによってownerを解決する。
+- Solo Assetは、要求されたPost、またはZINE / Page / Placement / AssetReferenceから続くprivate parent contextを通じてSoloWorkspaceへ到達できる場合だけ判定する。bare Asset ID、object key、`assets.owner_id`、author IDだけでは許可せず、別Workspaceの別参照は現在要求されたcontextの権限を広げない。
+- read、create、update、通常表示からのremoveを別operationとして扱う。readは既存resourceからownerを解決する。createはactorが対象SoloWorkspace ownerで、新規resourceをそのWorkspaceへ固定できる場合だけ許可する。update / removeは既存resourceをSoloWorkspaceへ再解決し、owner本人だけ許可する。removeは物理削除を意味しない。
+- unauthenticated、別User、resource不存在、object ID差替え、owner evidence不足、unknown inputは、同じmetadata-freeな`NOT_FOUND`へ写像する。resource内容・種別、target ID、Solo ID、owner ID、actor ID、lifecycle状態、拒否理由、存在確認情報を含めない。HTTP status、TypeScript field名、Server実装は後続へ委ねる。
+- SoloWorkspaceが正確に`active`の場合だけaccessを許可する。missing、unknown、inactive、deleted、archived、その他はfail-closedで拒否する。完全なlifecycle vocabulary、状態遷移、復旧、soft delete、retention、物理削除は確定しない。
+- これはDEC-032の自動流用ではなくDEC-033のSolo固有判断であり、Solo Workspace全体はPROVISIONALのままとする。Completion、Public、Group移行、Asset共有、物理削除、retention、TST-034、物理schema、migration、actual Supabase / RLSは対象外とする。
 
 ### PER-031 Private visibility resolution
 
@@ -252,3 +261,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.7 | 2026-07-22 | DEC-023に基づきPage Doodle、Photo切り抜き、同一Group Sticker再利用のPermission / Privacy境界を追加 |
 | 0.1.8 | 2026-08-03 | DEC-031に基づきVideo job-private staging、最小manifest、24時間local cleanupのPrivacy / Threat境界を追加 |
 | 0.1.9 | 2026-08-03 | DEC-032に基づきPER-031のPrivate帰属証拠、active-only read、metadata-free NOT_FOUNDとPublic準備 / Activation境界を追加 |
+| 0.1.10 | 2026-08-03 | DEC-033に基づきPER-019のSolo owner evidence、read / create / update / remove分離、metadata-free NOT_FOUND、active-only accessを追加 |

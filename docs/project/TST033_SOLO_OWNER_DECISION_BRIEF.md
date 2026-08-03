@@ -1,25 +1,27 @@
 # TST-033 Solo Owner Boundary Decision Brief
 
-**Status:** PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH
+**Status:** APPROVED INPUT / RECORDED AS DEC-033 / NOT SOURCE OF TRUTH
 **Prepared:** 2026-08-03
+**Approved:** 2026-08-03、Product Ownerが「4件すべて推奨案を承認する」と一括承認
 **Scope:** TST-033のSolo Workspace、Solo Post、Solo ZINE、Solo Assetに対するPrivacy境界
 **Requirement references:** SCP-007、SCR-SOLO-001、DAT-007、DAT-009〜010、DAT-013、DAT-021、PER-019、SEC-002〜003、SEC-014、TST-033
 **Canonical authority:** [Product / Scope / Terms](../00-governance/product-scope-terms.md)、[Decisions / Changes](../00-governance/decisions-and-changes.md)、[Open items / Risks](../00-governance/open-items-risks-review.md)、[Flows / States](../01-experience/flows-and-states.md)、[Screens](../01-experience/screens.md)、[Data model](../03-architecture/data-model.md)、[Access / Privacy / Security](../03-architecture/access-privacy-security.md)、[Acceptance / Traceability](../04-verification/acceptance-accessibility-traceability.md)、[Delivery](../06-delivery/milestones-and-work-packages.md)、[Project State](PROJECT_STATE.md)
+**Formal decision authority:** [DEC-033](../00-governance/decisions-and-changes.md)。本briefは判断履歴であり正本ではない。
 
-## Outcome needed
+## Outcome recorded
 
-Product Ownerが、次の4件について推奨案を承認するか、番号ごとに修正する。
+Product Ownerは2026-08-03に「4件すべて推奨案を承認する」と回答し、次の4件を一括承認した。
 
 1. Solo ownerを判断するために信頼する証拠
 2. readとwriteを分ける方法
 3. 拒否時に返す共通結果
 4. accessを許可する最小lifecycle状態
 
-この文書は判断材料であり、回答だけで承認済みDecisionにはならない。承認内容は後で正本文書へ記録する必要がある。
+承認内容はDEC-033として正本文書へ記録された。正式な権威はDEC-033であり、本briefは承認入力と判断履歴に限る。
 
 ## Non-technical summary
 
-今の正本には「自分のSoloだけを見たり変更したりできる」と書かれている。しかし、実装が安全に判断するための次の説明が足りない。
+承認前の正本には「自分のSoloだけを見たり変更したりできる」と書かれていたが、実装が安全に判断するための次の説明が足りなかった。
 
 - そのPostやZINEが、本当に誰のSoloに属するかを何で確かめるか。
 - 「見る」と「作る・直す・取り除く」を同じ権限にしてよいか。
@@ -37,24 +39,21 @@ Product Ownerが、次の4件について推奨案を承認するか、番号ご
 - object ID差替え、Private Storage URL露出、feature flagによる権限代替はSecurity上のRiskである。
 - PublicとVideoはOFFである。M2とM5は未合格、M4-DS-04はHOLD/unpassed、M4-DS-05は未開始である。
 
-## Still undecided
+## DEC-033後も未確定
 
-- 4種類のresourceからSolo ownerへ到達する権威ある証拠。
-- readとcreate / update / removeを分けるoperation境界。
-- Solo固有のdenial結果と、結果へ含めてはいけない情報。
-- accessを許可するSoloWorkspace状態。
 - SoloのPublic、Free、Primary Theme、Group移行、Asset共有。
 - TST-034のSolo Completion rule。
+- 物理table / field、SQL、schema、migration、RLS policy、HTTP status、TypeScript field名、Server実装。
 
 DEC-032はPrivate Group用の判断である。このbriefの推奨案は、DEC-032をSoloへ自動適用したものではなく、Solo固有の新しい提案である。
 
-## Why a decision is required
+## Why the decision was required
 
-読み取り専用preflightの結論は`CANONICAL DECISION REQUIRED`である。
+読み取り専用preflightの結論は`CANONICAL DECISION REQUIRED`だった。
 
-PER-019とTST-033は「誰を拒否するか」という結果を示すが、「何を権威ある証拠として判定するか」と「拒否時に何を返すか」を定義していない。Data modelにも`solo_id`や`owner_id`の候補はあるが、候補fieldだけでaccessを許可してよいとは確定していない。
+承認前のPER-019とTST-033は「誰を拒否するか」という結果を示していたが、「何を権威ある証拠として判定するか」と「拒否時に何を返すか」を定義していなかった。Data modelにも`solo_id`や`owner_id`の候補はあったが、候補fieldだけでaccessを許可してよいとは確定していなかった。
 
-この状態でlocal contractを作ると、実装者が次のいずれかを推測することになる。
+この状態でlocal contractを作ると、実装者が次のいずれかを推測することになった。
 
 - `author_id`や`assets.owner_id`だけで許可する。
 - readとすべてのwriteを一つの万能権限にする。
@@ -189,7 +188,7 @@ HTTP status、TypeScript result field、内部log / audit、Server handler、UI�
 
 ## Explicit exclusions
 
-- Solo Workspace全体の採用確定ではなく、TST-033のPrivacy境界だけを提案する。
+- Solo Workspace全体の採用確定ではなく、TST-033のPrivacy境界だけを確定する。
 - Public、Free、Primary Theme、Group移行、Asset共有はTBDのままとする。
 - TST-034 Solo Completionは対象外とする。
 - Completion、Public化、物理削除、retention、復旧を承認しない。
@@ -198,27 +197,18 @@ HTTP status、TypeScript result field、内部log / audit、Server handler、UI�
 - 正式Work package IDを作らない。
 - M2は未合格、Public / VideoはOFF、M4-DS-04はHOLD/unpassed、M4-DS-05は未開始、M5は未合格のままとする。
 
-## What approval would unlock
+## Approval scope
 
-4件が承認された場合、承認内容を正式なDecisionと関連正本へ記録するためのdocs-only作業を検討できる。その記録が完了した後に限り、TST-033のdependency-free local authorization contractを別の小さな作業として提案できる。
+4件の承認内容はDEC-033と関連正本へ記録された。これにより、TST-033のdependency-free local authorization contractとnegative testsだけを、別の小さな作業として提案できる。
 
-この承認だけでは、コード実装、actual Supabase / RLS、schema / migration、Server、Storage、UI、外部通信、Public有効化を開始できない。
+この承認と記録だけでは、コード実装、actual Supabase / RLS、schema / migration、Server、Storage、UI、外部通信、Public有効化を開始できない。
 
-## Approval response template
+## Approval record
 
-推奨案を変更しない場合：
+2026-08-03、Product Ownerは次の文言で4推奨案を一括承認した。
 
 ~~~text
 4件すべて推奨案を承認する
 ~~~
 
-個別に変更する場合：
-
-~~~text
-1: 承認 / 変更内容:
-2: 承認 / 変更内容:
-3: 承認 / 変更内容:
-4: 承認 / 変更内容:
-~~~
-
-回答がない項目、または意味が曖昧な項目は未承認のままとする。
+正式な権威はDEC-033である。

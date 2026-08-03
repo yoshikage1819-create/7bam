@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.12
+**Version:** 0.1.13
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-032
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-033
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -77,7 +77,9 @@ Local checkpoint status：
 - `03f7c397de95914561f7e5d14b7e32eb8ec93bb6` completed the dependency-free DEC-032／PER-031／TST-004 Private visibility contract and negative tests for Group、Group Post、指定Private ZINE、Private Asset. Exactly `active` target-Group Membership permits read; unauthorized、nonexistent、不正入力 return the same metadata-free `NOT_FOUND`; Private Asset requires authoritative private parent reference evidence.
 - Focused Private visibility test passed 12/12; Invite test passed 13/13; full suite passed 175/175; typecheck and lint passed. Commander independent re-audit repeated focused 12/12 and typecheck, with Critical / High findings 0.
 - Actual Server evidence、Supabase、RLS、DB、Storage、schema、migration、UI、network remain excluded, unimplemented, and unverified. Actual RLS remains `NOT READY`.
-- The next candidate is only a read-only preflight for TST-033 Solo owner boundary. No implementation, formal Work package ID, or inferred Solo policy is created here.
+- The read-only TST-033 Solo owner boundary preflight is complete. It separated a dependency-free local authorization contract from actual Supabase / RLS and returned local readiness `CANONICAL DECISION REQUIRED`; actual RLS readiness remains `NOT READY`.
+- `DEC-033` completes that canonical clarification for TST-033 only: authoritative requested-context SoloWorkspace owner evidence, separate read / create / update / remove operations, a shared metadata-free `NOT_FOUND`, and exactly `active` SoloWorkspace access. Solo Workspace as a whole remains PROVISIONAL, and TST-034 remains undecided.
+- The next candidate is only a dependency-free TST-033 local authorization contract and negative tests. No formal Work package ID is created, and actual Supabase / RLS、DB、Storage、schema、migration、Server、UI、network、Completion、Public、Group移行、Asset共有、物理削除、retention remain outside scope.
 
 Scope：
 
@@ -359,3 +361,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.10 | 2026-08-03 | `d52db44` / `672c589`によるM2-AUTH-01a Invite claim local checkpoint完了と、TST-004読み取り専用preflight候補を同期 |
 | 0.1.11 | 2026-08-03 | TST-004読み取り専用preflightとDEC-032のcanonical clarification完了、次のbounded local contract候補、Public配布前準備 / Activation別Gateを同期 |
 | 0.1.12 | 2026-08-03 | `03f7c397`によるTST-004 Private visibility local contract完了、12/12 focused test、175/175 full suite、commander再監査、次のTST-033読み取り専用preflight候補を同期 |
+| 0.1.13 | 2026-08-03 | TST-033読み取り専用preflightとDEC-033のcanonical clarification完了、次のdependency-free local authorization contract / negative tests候補を同期 |

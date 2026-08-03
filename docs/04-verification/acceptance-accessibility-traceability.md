@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.10
+**Version:** 0.1.11
 **Last updated:** 2026-08-03
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-032
+**Decision references:** DEC-001〜DEC-033
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -160,7 +160,7 @@ PHASE 6またはβ開始には以下が必要。
 
 | ID | Given / When / Then |
 |---|---|
-| TST-033 | User AはUser BのSolo Workspace、Post、ZINE、Assetをread / writeできない。 |
+| TST-033 | Solo Workspace、Solo Post、Solo ZINE、Solo Assetの各resourceでread / create / update / 通常表示からのremoveを分離する。readは既存resource、createはowner actorと対象SoloWorkspaceへの固定、update / removeは既存resourceから権威あるSoloWorkspace ownerを再解決し、Workspaceが正確に`active`の場合だけowner本人へ許可する。Solo Post / ZINEは要求resourceからのSoloWorkspace relation、Solo Assetは要求されたPostまたはZINE / Page / Placement / AssetReferenceから続くprivate parent contextを要求し、bare Asset ID、object key、`assets.owner_id`、author ID、別Workspaceの別参照だけでは許可しない。User AによるUser Bの各resource操作、unauthenticated、resource不存在、object ID差替え、owner evidence不足、unknown input、missing / unknown / inactive / deleted / archived / その他のlifecycle状態は、resource内容・種別、target ID、Solo ID、owner ID、actor ID、lifecycle状態、拒否理由、存在確認情報を含まない同一のmetadata-freeな`NOT_FOUND`となる。removeは物理削除を意味せず、Completion、Public、Group移行、Asset共有、物理削除、retention、TST-034、actual RLSはこのtestに含めない。 |
 | TST-034 | Solo ownerはGroup member Approvalなしで、承認済みSolo Completion ruleに従って完了できる。Public化は別途TBDのまま無効とする。 |
 | TST-035 | Primary ThemeがProposal対象revisionに保存され、未選択ではCompletion Proposalを作成できない。 |
 | TST-036 | Theme Correctionは許可RoleだけがReviewでき、requester、target、reason、reviewer、結果をAuditへ残す。 |
@@ -268,3 +268,4 @@ PHASE 6またはβ開始には以下が必要。
 | 0.1.8 | 2026-07-31 | DEC-028 / DEC-030のVideo identity、worker再検証、二object promotion / cleanup GateをTST-026、052〜054へ反映 |
 | 0.1.9 | 2026-08-03 | DEC-031のproduction staging、hash / job順序、foreground retry、local cleanup、Video aggregate ownershipをTST-081〜085へ追加 |
 | 0.1.10 | 2026-08-03 | DEC-032に基づきTST-004のactive-only Private read、object差替え / 不存在のmetadata-free NOT_FOUND、Public OFF境界とPER-031追跡を明確化 |
+| 0.1.11 | 2026-08-03 | DEC-033に基づきTST-033の4resource、operation分離、owner evidence、active-only、metadata-free NOT_FOUND、ID差替えnegative caseを具体化 |

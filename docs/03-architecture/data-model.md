@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.8
+**Version:** 0.1.9
 **Last updated:** 2026-08-03
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-032
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-033
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -84,12 +84,23 @@ ProcessingJob ─ UploadAttempt ─ Clip / Thumbnail upload state
 
 ## Private authorization evidence
 
-DEC-032は新Entityや物理schemaを追加せず、既存関係をPrivate read authorizationの証拠として使う。
+DEC-032とDEC-033は新Entityや物理schemaを追加せず、論理関係をPrivate authorizationの証拠として使う。
+
+### DEC-032 Group authorization evidence
 
 - Groupは`groups.id`、Group Postは`posts.group_id`、Group ZINEは`zines.group_id`を権威ある対象Groupの帰属証拠とする。「Current ZINEの選定」と「指定されたPrivate ZINEのread authorization」は別責務とする。
 - Private Assetは、要求されたPost、またはZINE / Page / Placement / AssetReferenceから`assets`へ続く権威あるprivate parent reference pathから対象Groupを解決する。bare Asset ID、`assets.object_key`、`assets.owner_id`だけでは許可しない。
 - 同じAssetへの別参照が別Groupに存在しても、現在要求されたparent contextの権限を拡張しない。この境界から新しいAsset共有仕様を推測しない。
 - 解決した対象Groupに対する`memberships.status`が正確に`active`の場合だけreadを許可し、unauthenticated、Membership欠落、別Group、inactive、unknown、その他は拒否する。完全なMembership lifecycle vocabularyはここで追加しない。
+
+### DEC-033 Solo authorization evidence
+
+- 論理上のSoloWorkspaceは権威あるowner identityを持つ。Solo Workspaceはそのidentity、Solo Postは要求されたPostからSoloWorkspaceへのrelation、Solo ZINEは要求されたZINEからSoloWorkspaceへのrelationによってownerを解決する。
+- Solo Assetは、要求されたPost、またはZINE / Page / Placement / AssetReferenceから続くprivate parent contextを通じてSoloWorkspaceへ到達できる場合だけ判定する。bare Asset ID、object key、`assets.owner_id`、author IDだけではaccessを許可しない。
+- 同じAssetへの別参照が別Workspaceに存在しても、現在要求されたparent contextの権限を拡張しない。この境界からGroup移行やAsset共有仕様を推測しない。
+- readは既存resource、createはowner actorと新規resourceを対象SoloWorkspaceへ固定できる証拠、update / 通常表示からのremoveは既存resourceをSoloWorkspaceへ再解決した証拠を要求する。removeは物理削除を意味しない。
+- 解決したSoloWorkspaceが正確に`active`の場合だけaccessを許可する。これは論理authorization evidenceであり、完全なlifecycle vocabulary、物理table / field、SQL、schema、migration、RLS policyを確定しない。
+- Physical schema candidateの`posts.solo_id`、`zines.solo_id`、`assets.owner_id`、`author_id`その他の候補fieldは、それ単独ではaccess許可の権威ある証拠にしない。
 
 ## Physical schema candidate
 
@@ -240,3 +251,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.6 | 2026-07-22 | DEC-023に基づきPageDoodleLayerとSticker Assetを分離し、Photo切り抜き・同一Group grant候補を追加 |
 | 0.1.7 | 2026-08-03 | DEC-031に基づきVideo Asset aggregate、immutable Thumbnail derivative、二object ProcessingJob、UploadAttempt scopeを確定 |
 | 0.1.8 | 2026-08-03 | DEC-032に基づき既存group_idとprivate parent reference pathをPrivate readのauthorization evidenceとして明確化 |
+| 0.1.9 | 2026-08-03 | DEC-033に基づき物理schemaを増やさずSoloWorkspace owner relationとPost / ZINE / Assetの論理authorization evidenceを明確化 |
