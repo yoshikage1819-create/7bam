@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.11
+**Version:** 0.1.12
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
@@ -74,7 +74,10 @@ Local checkpoint status：
 - The final focused test passed 13/13; the full suite passed 163/163; typecheck and lint passed. M2 remains unpassed. Actual Auth, Supabase, Email OTP, Resend, DB, RLS, UI, and external communication remain unimplemented and unverified.
 - The read-only TST-004 preflight is complete. Its result was local authorization contract readiness `CANONICAL DECISION REQUIRED` for Group / object ownership resolution, Membership allow state, and denial-redaction semantics; actual Supabase RLS readiness was `NOT READY`.
 - `DEC-032` completes that canonical clarification: Group / Post / ZINE / Private Asset resolve through authoritative Group ownership evidence, only the target Group's exactly `active` Membership permits read, and unauthorized / nonexistent resources produce the same metadata-free `NOT_FOUND`.
-- The next candidate is only a dependency-free TST-004 local authorization contract and negative tests. Actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, and network remain excluded, unimplemented, and unverified. No formal new Work package ID or RLS policy is created here.
+- `03f7c397de95914561f7e5d14b7e32eb8ec93bb6` completed the dependency-free DEC-032／PER-031／TST-004 Private visibility contract and negative tests for Group、Group Post、指定Private ZINE、Private Asset. Exactly `active` target-Group Membership permits read; unauthorized、nonexistent、不正入力 return the same metadata-free `NOT_FOUND`; Private Asset requires authoritative private parent reference evidence.
+- Focused Private visibility test passed 12/12; Invite test passed 13/13; full suite passed 175/175; typecheck and lint passed. Commander independent re-audit repeated focused 12/12 and typecheck, with Critical / High findings 0.
+- Actual Server evidence、Supabase、RLS、DB、Storage、schema、migration、UI、network remain excluded, unimplemented, and unverified. Actual RLS remains `NOT READY`.
+- The next candidate is only a read-only preflight for TST-033 Solo owner boundary. No implementation, formal Work package ID, or inferred Solo policy is created here.
 
 Scope：
 
@@ -355,3 +358,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.9 | 2026-08-03 | `cab1f12` / `458c003`によるM5-VP-04e完了、未承認retry上限除去、11/11 commander audit、次の`M2-AUTH-01a` local contract候補を同期 |
 | 0.1.10 | 2026-08-03 | `d52db44` / `672c589`によるM2-AUTH-01a Invite claim local checkpoint完了と、TST-004読み取り専用preflight候補を同期 |
 | 0.1.11 | 2026-08-03 | TST-004読み取り専用preflightとDEC-032のcanonical clarification完了、次のbounded local contract候補、Public配布前準備 / Activation別Gateを同期 |
+| 0.1.12 | 2026-08-03 | `03f7c397`によるTST-004 Private visibility local contract完了、12/12 focused test、175/175 full suite、commander再監査、次のTST-033読み取り専用preflight候補を同期 |
