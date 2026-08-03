@@ -505,6 +505,32 @@ test('TST-085: only explicit foreground User retry is accepted and no object bec
   );
 });
 
+test('TST-085: 65 explicit foreground User retries keep the uncapped state valid', () => {
+  let state = inProgressState();
+
+  for (let index = 1; index <= 65; index += 1) {
+    const suffix = String(index).padStart(4, '0');
+    state = acceptedState(
+      state,
+      attemptEvent({
+        attemptIdentity: `upload_attempt_retry_${suffix}`,
+        idempotencyKey: `retry-foreground-sequence-${suffix}`,
+        occurredAtMs: startedAtMs + 400 + index,
+        operation: 'retry-upload',
+      }),
+    );
+    assert.equal(validateVideoProductionHandoffState(state), true);
+  }
+
+  assert.equal(state.uploadAttempts.length, 66);
+  assert.equal(state.replayReceipts.length, 69);
+  assert.equal(state.uploadAttempts[65].execution, 'foreground');
+  assert.equal(state.uploadAttempts[65].automatic, false);
+  assert.equal(state.assetReadiness, 'not-ready');
+  assert.equal(state.postCreated, false);
+  assert.equal(state.uploadPerformed, false);
+});
+
 test('exact schemas reject missing, extra, unknown, and contradictory fields', () => {
   const valid = acceptedState(null, stageEvent());
   const missing = structuredClone(valid);

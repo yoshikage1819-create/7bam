@@ -1057,7 +1057,7 @@ function validateAttempts(
   serverJob: VideoProductionServerJob | null,
   receipts: VideoProductionHandoffState['receipts'],
 ): value is readonly VideoProductionUploadAttempt[] {
-  if (!Array.isArray(value) || value.length > 32) return false;
+  if (!Array.isArray(value)) return false;
   if (value.length > 0 && serverJob === null) return false;
   const identities = new Set<string>();
   for (let index = 0; index < value.length; index += 1) {
@@ -1260,7 +1260,7 @@ function validateLocalPresence(
 function validateReplayReceipts(
   value: unknown,
 ): value is readonly IdempotencyReceipt[] {
-  if (!Array.isArray(value) || value.length === 0 || value.length > 64) {
+  if (!Array.isArray(value) || value.length === 0) {
     return false;
   }
   const keys = new Set<string>();
