@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.13
+**Version:** 0.1.14
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
@@ -79,7 +79,11 @@ Local checkpoint status：
 - Actual Server evidence、Supabase、RLS、DB、Storage、schema、migration、UI、network remain excluded, unimplemented, and unverified. Actual RLS remains `NOT READY`.
 - The read-only TST-033 Solo owner boundary preflight is complete. It separated a dependency-free local authorization contract from actual Supabase / RLS and returned local readiness `CANONICAL DECISION REQUIRED`; actual RLS readiness remains `NOT READY`.
 - `DEC-033` completes that canonical clarification for TST-033 only: authoritative requested-context SoloWorkspace owner evidence, separate read / create / update / remove operations, a shared metadata-free `NOT_FOUND`, and exactly `active` SoloWorkspace access. Solo Workspace as a whole remains PROVISIONAL, and TST-034 remains undecided.
-- The next candidate is only a dependency-free TST-033 local authorization contract and negative tests. No formal Work package ID is created, and actual Supabase / RLS、DB、Storage、schema、migration、Server、UI、network、Completion、Public、Group移行、Asset共有、物理削除、retention remain outside scope.
+- `5268625` completed the dependency-free DEC-033／PER-019／TST-033 Solo authorization contract and negative tests in exactly two files: `src/auth/soloAuthorization.ts` and `tests/solo-authorization.test.mjs`. It covers Solo Workspace、Solo Post、Solo ZINE、Solo Asset、read、create、update、通常表示からのremove、requested-context owner evidence、private Asset parent context、exact `active` lifecycle、metadata-free `NOT_FOUND`、exact schema、fail-closed、input immutability、determinism、frozen results, and no dependency/runtime integration.
+- Focused test passed 16/16; Invite／Private visibility／Solo regression passed 41/41; full suite passed 191/191; typecheck、lint、`git diff --check`、`git diff --cached --check` passed. Commander independent re-audit repeated focused 16/16 and typecheck with Critical / High findings 0.
+- The existing `MODULE_TYPELESS_PACKAGE_JSON` warning remains non-blocking and package configuration was not changed. Actual Supabase、RLS、DB、Storage、schema、migration、Server、UI、network remain unimplemented and unverified; actual RLS remains `NOT READY`.
+- M2 remains unpassed. Solo Workspace remains PROVISIONAL, TST-034 remains undecided, Public／Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, and M5 remains unpassed.
+- The next candidate is only a read-only preflight for TST-058, “全active Group MemberのInvite作成権限”. No TST-058 implementation, formal Work package ID, Invite creation schema, or token policy inference is created here.
 
 Scope：
 
@@ -362,3 +366,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.11 | 2026-08-03 | TST-004読み取り専用preflightとDEC-032のcanonical clarification完了、次のbounded local contract候補、Public配布前準備 / Activation別Gateを同期 |
 | 0.1.12 | 2026-08-03 | `03f7c397`によるTST-004 Private visibility local contract完了、12/12 focused test、175/175 full suite、commander再監査、次のTST-033読み取り専用preflight候補を同期 |
 | 0.1.13 | 2026-08-03 | TST-033読み取り専用preflightとDEC-033のcanonical clarification完了、次のdependency-free local authorization contract / negative tests候補を同期 |
+| 0.1.14 | 2026-08-03 | `5268625`によるTST-033 Solo authorization contract / negative tests完了、16/16 focused、41/41 regression、191/191 full suite、commander再監査、次のTST-058 read-only preflight候補を同期 |

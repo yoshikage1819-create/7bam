@@ -6,18 +6,19 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. `M2-AUTH-01a` is complete as a local checkpoint, but M2 remains unpassed. The `03f7c397` TST-004 Private visibility local contract is complete and independently re-audited. The TST-033 read-only preflight and `DEC-033` canonical clarification are complete; Solo Workspace as a whole remains PROVISIONAL, TST-034 remains undecided, and no Solo code or actual RLS has been implemented. Public remains OFF; its independent implementation preparation is required before distribution to 10〜20 friends, but Activation is not approved.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. `M2-AUTH-01a` is complete as a local checkpoint, but M2 remains unpassed. The `03f7c397` TST-004 Private visibility local contract is complete and independently re-audited. `5268625` completed the dependency-free TST-033 Solo authorization local contract and negative tests, with commander re-audit completed. Solo Workspace as a whole remains PROVISIONAL, TST-034 remains undecided, and actual RLS remains unimplemented and unverified. Public remains OFF; its independent implementation preparation is required before distribution to 10〜20 friends, but Activation is not approved.
 
 ## Current Objective
 
-Maintain the Product Owner's four approved TST-033 recommendations as the `DEC-033` canonical boundary without treating documentation as code or actual RLS. The next candidate is only a separately instructed dependency-free TST-033 local authorization contract and negative tests, without a formal Work package ID. Keep actual Server evidence, Supabase, RLS, DB, Storage, schema, migration, UI, network, Completion, Public, Group migration, Asset sharing, physical deletion, and retention outside scope. Keep M2 and M5 unpassed, Video and Public OFF, M4-DS-04 HOLD/unpassed, and M4-DS-05 not started.
+Close out the audited `5268625` dependency-free TST-033 Solo authorization contract in the current-state record, then prepare only a read-only preflight for TST-058 Invite creation authorization. Do not implement TST-058, create a formal Work package ID, or infer Invite creation schema or token policy. Keep actual Server evidence, Supabase, RLS, DB, Storage, schema, migration, UI, network, Completion, Public, Group migration, Asset sharing, physical deletion, and retention outside scope. Keep M2 and M5 unpassed, Video and Public OFF, M4-DS-04 HOLD/unpassed, and M4-DS-05 not started.
 
 ## Definition of Done
 
 - Product Ownerが2026-08-03に一括承認した4推奨案を、TST-033のPrivacy境界に限る`DEC-033`として正本化する。
-- PER-019とTST-033へ、Solo Workspace / Post / ZINE / Assetの権威あるowner evidence、read / create / update / remove分離、metadata-freeな`NOT_FOUND`、正確に`active`なSoloWorkspaceだけを許可するfail-closed境界を同期する。
-- Solo Workspace全体はPROVISIONAL、TST-034は未確定、actual Supabase / RLS readinessは`NOT READY`のままとし、物理schema、migration、RLS policy、コードを追加しない。
-- 次候補を、別の小さな指示によるdependency-free TST-033 local authorization contractとnegative testsだけに限定し、正式Work package IDを作らない。
+- `5268625`でDEC-033／PER-019／TST-033準拠のdependency-free Solo authorization contractとnegative testsを完了し、実装・検証結果をこのstateへ記録する。
+- Solo Workspace / Post / ZINE / Assetの4 resource、read / create / update / 通常表示からのremove、requested-context owner evidence、Asset private parent context、exact `active`、metadata-free `NOT_FOUND`を維持する。
+- Solo Workspace全体はPROVISIONAL、TST-034は未確定、actual Supabase / RLS readinessは`NOT READY`のままとし、物理schema、migration、RLS policyを追加しない。
+- 次候補をTST-058のread-only preflightだけに限定し、実装、正式Work package ID、Invite作成schema、token policyの推測を行わない。
 - M2未合格、M5未合格、Video OFF、Public OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
 
 ## Completed
@@ -72,8 +73,8 @@ Maintain the Product Owner's four approved TST-033 recommendations as the `DEC-0
 
 ## In Progress
 
-- No implementation mutation is active after the DEC-033 documentation checkpoint.
-- The next candidate is only a separately instructed dependency-free TST-033 local authorization contract and negative tests. It must not create a formal Work package ID or implement actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, network, Completion, Public derivative behavior, Group migration, Asset sharing, physical deletion, or retention.
+- No implementation mutation is active after the `5268625` TST-033 contract closeout.
+- The next candidate is only a separately instructed read-only preflight for TST-058, “全active Group MemberのInvite作成権限”. It must not implement TST-058, create a formal Work package ID, or infer Invite creation schema or token policy.
 - Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
@@ -91,8 +92,8 @@ Maintain the Product Owner's four approved TST-033 recommendations as the `DEC-0
 
 ## Next Actions
 
-1. If separately instructed, prepare only a dependency-free TST-033 local authorization contract and negative tests, without assigning a formal Work package ID.
-2. Preserve DEC-033 as a local-contract-only boundary; do not implement actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, network, Completion, Public derivative behavior, Group migration, Asset sharing, physical deletion, or retention.
+1. Prepare only a read-only preflight for TST-058, without implementing it or assigning a formal Work package ID.
+2. Do not infer Invite creation schema, token policy, actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, network, Completion, Public derivative behavior, Group migration, Asset sharing, physical deletion, or retention.
 3. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
 4. Before distributing the β to 10〜20 friends, keep Public implementation preparation as an independent future Gate without enabling Public. Activation requires a separate explicit Decision and the DEC-032 human Review Gates.
 5. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
@@ -128,13 +129,21 @@ TST-033 read-only preflight and DEC-033 recording on 2026-08-03:
 - This documentation-only checkpoint does not add or validate code, dependency, SQL, schema / migration, RLS policy, DB, Storage, Server, UI, network, external Service, account, Secret, cost, Completion, Public, Group migration, Asset sharing, physical deletion, or retention. Actual RLS remains `NOT READY`.
 - Solo Workspace remains PROVISIONAL, TST-034 remains undecided, M2 and M5 remain unpassed, Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, and M4-DS-05 remains not started.
 
+TST-033 Solo authorization local contract closeout on 2026-08-03:
+
+- `52686258977ddedea3d40ec121b00faa71a8d4bc` completed the dependency-free DEC-033／PER-019／TST-033 contract in exactly two files: `src/auth/soloAuthorization.ts` and `tests/solo-authorization.test.mjs`.
+- Solo Workspace、Solo Post、Solo ZINE、Solo Assetの4 resourceに対するread、create、update、通常表示からのremoveを分離し、requested-context SoloWorkspace owner evidence、Solo Asset private parent context、exact `active` lifecycle、metadata-free `NOT_FOUND`、exact schema、fail-closed、入力非破壊、決定性、frozen result、dependency-free境界を検証した。
+- Focused test passed 16/16、Invite／Private visibility／Solo regression passed 41/41、full suite passed 191/191、typecheckとlintがpassした。Commander独立再監査でfocused 16/16とtypecheckを再合格し、Critical / High findingは0だった。
+- `MODULE_TYPELESS_PACKAGE_JSON` warningは残るがpackage設定変更の理由にはしない。Actual Supabase、RLS、DB、Storage、schema、migration、Server、UI、networkは未実装・未検証で、actual RLSは`NOT READY`のままとする。
+- M2は未合格、Solo Workspace全体はPROVISIONAL、TST-034は未確定、Public／VideoはOFF、M4-DS-04はHOLD/unpassed、M4-DS-05は未開始、M5は未合格のままとする。
+
 TST-004 Private visibility local contract closeout on 2026-08-03:
 
 - `03f7c397de95914561f7e5d14b7e32eb8ec93bb6` completed the dependency-free DEC-032／PER-031／TST-004 contract for Group、Group Post、指定Private ZINE、Private Asset. Exactly `active` target-Group Membership is required; unauthorized、nonexistent、不正入力 return the same metadata-free `NOT_FOUND`; Private Asset requires authoritative private parent reference evidence.
 - Focused Private visibility test passed 12/12; Invite test passed 13/13; full suite passed 175/175; typecheck and lint passed. Commander independent re-audit repeated focused 12/12 and typecheck, with Critical / High findings 0.
 - Actual Server evidence、Supabase、RLS、DB、Storage、schema、migration、UI、network remain unimplemented and unverified. Actual RLS remains `NOT READY`.
 - M2 remains unpassed, Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, and M5 remains unpassed.
-- The next candidate is only a separately instructed dependency-free TST-033 local authorization contract and negative tests; no formal Work package ID or actual RLS implementation is authorized.
+- The next candidate is only a separately instructed read-only preflight for TST-058; no TST-058 implementation, formal Work package ID, Invite creation schema, or token policy inference is authorized.
 
 TST-004 read-only preflight and DEC-032 recording on 2026-08-03:
 
