@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.10
-**Last updated:** 2026-08-03
+**Version:** 0.1.11
+**Last updated:** 2026-08-04
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-034
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-035
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -110,6 +110,14 @@ DEC-032〜DEC-034は新Entityや物理schemaを追加せず、論理関係をPri
 - このrelationは論理authorization evidenceだけを確定し、完全なGroup lifecycle、状態遷移、soft delete、復旧、table、field、SQL、schema、migration、RLS policy、Server queryを確定しない。
 - DAT-005のinviter relationと、recipient、token、Invite recordに必要な物理fieldは未確定のままとする。DEC-034のlocal contractはtoken、Invite record、Email、Membershipを作成せず、Invite claim固有のtransition、receipt、idempotency、Membership作成を流用しない。
 
+### DEC-035 Invite record logical boundary
+
+- Inviteは意味上、一つのGroup、発行時点の権威ある`active`なinviter Membership evidence、一つのEmail recipient identityへ結び付く。
+- raw tokenは保存せず照合用hashだけを保存し、one-time claim、expiry、未使用時revocationを必須意味とする。unused、claimedまたはused、revoked、expiredを区別できるようにする。
+- Invite作成requestにはcreation idempotencyを要求し、同じrequestの再送で複数の有効Inviteを誤作成しない。
+- AuditはInvite identity、Group relation、inviter evidence、作成 / 取消 / claimのactor・時刻・結果へ最小化する。raw Email、raw token、Secretはlog、analytics、通常Audit payloadへ残さない。
+- Email正規化、token format / entropy、具体的expiry、hash algorithm、rate-limit、物理field / constraint名は後続技術選定とする。この論理境界はInvite発行、claim、Membership作成、物理schema、SQL、migration、RLS policy、Server functionを実装しない。
+
 ## Physical schema candidate
 
 名称はM0 / M2のschema reviewで確定する。ここでは責務と必須制約を示す。
@@ -129,7 +137,7 @@ DEC-032〜DEC-034は新Entityや物理schemaを追加せず、論理関係をPri
 | group_action_eligible_members | proposal_id、membership_id、eligible_at | proposal + membership unique、作成後immutable |
 | group_action_approvals | proposal_id、membership_id、decision、decided_at | eligible proposal memberだけ、proposal + membership unique |
 
-この`invites`行を含む物理schema候補はDEC-034によって確定しない。inviter、recipient / email binding、token format / entropy、有効期間、通常取消、hash方式、作成idempotency、Audit event、rate limit、timeoutのfieldとconstraintは後続判断へ残す。
+この`invites`行を含む物理schema候補はDEC-034またはDEC-035によって確定済みschemaへ格上げされない。DEC-035はGroup relation、active inviter evidence、Email recipient binding、one-time / expiry / revocation / used-state、creation idempotency、最小Auditの意味だけを確定する。Email正規化、token format / entropy、具体的有効期間、hash方式、rate limit、timeout、fieldとconstraint名は後続技術選定へ残す。
 
 ### Theme / Post / Media
 
@@ -264,3 +272,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.8 | 2026-08-03 | DEC-032に基づき既存group_idとprivate parent reference pathをPrivate readのauthorization evidenceとして明確化 |
 | 0.1.9 | 2026-08-03 | DEC-033に基づき物理schemaを増やさずSoloWorkspace owner relationとPost / ZINE / Assetの論理authorization evidenceを明確化 |
 | 0.1.10 | 2026-08-03 | DEC-034に基づきactor / target Group / active Membership / active Groupの論理Invite authorization evidenceと発行処理の分離を追加 |
+| 0.1.11 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteの論理relation、lifecycle、creation idempotency、最小Audit境界を追加し、物理schema候補を未確定のまま維持 |

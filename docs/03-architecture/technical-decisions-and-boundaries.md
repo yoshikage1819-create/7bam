@@ -1,13 +1,13 @@
 # Technical Decisions and Service Boundaries
 
 **Status:** DRAFT  
-**Version:** 0.1.4
-**Last updated:** 2026-07-31
+**Version:** 0.1.5
+**Last updated:** 2026-08-04
 **Owner:** Technical reviewer / Product Owner  
 **Canonical responsibility:** 技術構成、Service境界、環境、CI、Error・Idempotencyの技術原則  
 **Related documents:** [Data model](data-model.md)、[Security](access-privacy-security.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001、Expo / Supabase / Resend / OWASP / OpenAI公式資料  
-**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030
+**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035
 **Requirement IDs:** ARC-001〜ARC-014
 
 ## 推奨Stack
@@ -102,6 +102,14 @@
 
 関数追加は入力schema、auth、authorization、idempotency、audit、failure result、testを定義してから行う。
 
+### DEC-035 RLS / Server function responsibility
+
+- 単純なPrivate row readはRLSを必須防御とし、Group / Membership / resource relationをDB側で検証する。
+- Invite発行、claim、Membership作成等の複数row原子的変更は、認証済みServer function / DB transactionへ分離する。
+- Mobileへservice roleを置かず、UI / feature flagを権限の代替にしない。unauthorizedとnonexistentを不要に区別してresource存在情報を漏らさない。
+- RLSとServer functionの両方へnegative integration testを要求する。
+- SQL、policy名、function名、security definer / invoker設定は後続技術選定とする。Actual RLS、Server function、schema、dependencyは未実装である。
+
 ### Media validation worker
 
 Videoの実時間・codec・size・thumbnailを検証する境界。認証済みServer orchestrationがopaque object keyとidempotency scopeを発行し、isolated workerが保存済みClip / Thumbnail bytesからSHA-256・bytesを独立再計算して権威ある検証結果を作る。Client申告は暫定値としてだけ扱い、両objectの合格前に正規Assetへ昇格しない。採用ServiceはTBDで、新規Service・課金・secret・個人データ移転の承認が必要。
@@ -122,10 +130,21 @@ Rules：
 - Preview buildはstagingへだけ接続する。
 - environment名やURLをsource codeへ直書きしない。
 
+DEC-035の準備順序：
+
+1. 外部接続なしのlocal scaffoldとtest harnessを最初の候補とする。
+2. synthetic Test dataでlocalを検証してから、人間承認済みのisolated stagingでRLS、migration、restoreを検証する。
+3. schemaとRLS policyはGit管理されたmigrationだけで変更し、migration適用は毎回人間承認とする。environmentごとに承認を分ける。
+4. 初回releaseへdestructive drop / renameを入れず、staging適用前に検証項目と復旧手順を記録する。
+5. 安全に戻せる場合はrollbackし、data lossの恐れがある場合はforward-fixする。
+6. Production接続、Backup、費用、Secret、deployは別Gateとする。
+
+Account、Project、region、plan、billing、CLI version、具体的directory / file名は未確定である。DEC-035はSupabase / Resend接続、migration適用、外部書込みを承認しない。
+
 ## Authentication / Invite案
 
 1. active Group Memberが招待を作成する。Group Admin専用操作にしない。
-2. 一回限り・期限付きtokenを発行し、hashだけ保存する。
+2. 一つのEmail recipient identityへ固定した一回限り・期限付きtokenを発行し、raw tokenではなく照合用hashだけ保存する。未使用時のrevocationとcreation idempotencyを要求する。
 3. UserがSupabase AuthのEmail OTPで本人確認する。
 4. Server functionがinviteとidentityをtransactionで照合する。
 5. 同じrequestの再送は同一Membershipを返す。
@@ -244,3 +263,4 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 | 0.1.2 | 2026-07-21 | DEC-014〜017のEditor / Video / Resend / Group権限方針を反映 |
 | 0.1.3 | 2026-07-21 | DEC-018〜020のBackup境界、Group governance、Platform Roleを反映 |
 | 0.1.4 | 2026-07-31 | DEC-028 / DEC-030のVideo orchestration、worker再検証、二object quarantine境界を反映 |
+| 0.1.5 | 2026-08-04 | DEC-035のRLS / Server transaction責任分担と、外部接続なしlocalからisolated staging、別Gateのproductionへ進むmigration / environment境界を追加 |

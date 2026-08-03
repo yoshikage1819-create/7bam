@@ -1,13 +1,13 @@
 # User Flows and State Transitions
 
 **Status:** DRAFT  
-**Version:** 0.1.8
-**Last updated:** 2026-08-03
+**Version:** 0.1.9
+**Last updated:** 2026-08-04
 **Owner:** Product Owner / UX  
 **Canonical responsibility:** User flow、状態遷移、ユーザー可視Error、Retry、Discard  
 **Related documents:** [Screens](screens.md)、[Media](../03-architecture/media-publication-lifecycle.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-031
+**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-031、DEC-035
 **Requirement IDs:** FLW-001〜FLW-010、STA-001〜STA-013
 
 ## 中核Flow
@@ -202,6 +202,24 @@ Rules：
 - Completed後は通常Editorを開けない。
 - 最後の承認前はeligible memberがRequest changesできる。最後の承認後に通常取消し可能な猶予状態は作らない。
 
+### DEC-035 Private Solo Completion
+
+Private Solo CompletionはGroup Completionとは別の最小state境界とする。
+
+~~~text
+solo_editing
+→ owner_completion_requested
+→ solo_completed_locked
+~~~
+
+Rules：
+
+- 正確に`active`なSoloWorkspaceのowner本人による明示操作だけで遷移し、自動完了しない。
+- Group Member Approvalを要求せず、Group Completion ruleを自動流用しない。
+- 完了対象revisionを固定し、同じCompleted revisionを後から書き換えない。
+- Public化、Public Snapshot、Group移行、Asset共有を含めず、PublicはOFFのままとする。
+- ページ数、必須内容、Primary Theme、空ページ、active lock、完成後の再編集は後続判断とし、このstate名を物理schema名として確定しない。
+
 ## FLW-007 Public Snapshot
 
 初期クローズドβではPublic機能を無効にし、次の状態遷移を実装対象にしない。β途中で導入する場合もCompletionとPublic approvalは別状態として設計する。
@@ -387,3 +405,4 @@ submitted → cancelled
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker作成・配置Flowと再利用fail-closed stateを追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用Gateを反映 |
 | 0.1.8 | 2026-08-03 | DEC-031のVideo production staging、foreground retry、両receipt後cleanup、24時間期限をFLW-004 / STA-004へ反映 |
+| 0.1.9 | 2026-08-04 | DEC-035のowner明示操作、revision固定、Group Approval不要のPrivate Solo Completion境界とPublic分離を追加 |

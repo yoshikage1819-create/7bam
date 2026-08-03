@@ -1,17 +1,24 @@
 # M2 Supabase Boundary Decision Brief
 
-**Status:** PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED
+**Status:** APPROVED INPUT / RECORDED AS DEC-035 / NOT SOURCE OF TRUTH
 **Date:** 2026-08-04
 **Audience:** Product Owner
 **Purpose:** Supabase接続前に必要な4つのProduct判断を、実装とは分離して選択できるようにする
 
+## 承認記録
+
+- **Product Owner approval date:** 2026-08-04
+- **Product Owner approval text:** `4件すべて推奨案を承認する`
+- 正本は`DEC-035`であり、このbrief自体は正本ではない。
+- 下記4判断の推奨内容は承認入力として保持し、後から書き換えない。
+
 ## このbriefの位置づけ
 
-- このbriefは承認前の提案資料である。
+- このbriefは承認前に作成され、現在はDEC-035の承認入力として保持する提案資料である。
 - schema、migration、RLS、Server function、dependency、Supabase／Resend接続を実装・承認しない。
-- Product Ownerの回答後、別作業で正本へ記録するまでDecisionにはならない。
+- Product Ownerの回答は別作業でDEC-035へ記録され、このbrief自体はDecisionの正本にならない。
 - M2はunpassed、actual RLSは`NOT READY`のままである。
-- ここにある「推奨案」はCodexによる比較案であり、承認を意味しない。
+- ここにある「推奨案」はProduct Ownerが4件すべて承認した入力であり、実装や外部操作の承認を意味しない。
 
 ## 判断1: Solo Completion boundary / TST-034
 
@@ -377,11 +384,13 @@ schemaやRLSを安全に変更する仕組みも、local／staging／production�
 - M4-DS-04: HOLD / unpassed
 - M4-DS-05: not started
 - Solo: PROVISIONAL
-- TST-034: undecided
+- TST-034: DEC-035 minimum boundary approved; detailed conditions and implementation incomplete
 
 ## 次の最小作業候補
 
 Product Ownerの回答後、**回答内容だけを既存正本へ記録するdocs-only作業**を候補とする。新しい正式Work package IDは作らず、code、schema、SQL、migration、RLS、Server function、dependency、外部接続には進まない。判断1に修正がある場合は、先にその修正文だけを確認する。
+
+この候補はDEC-035の正本記録によって完了する。現在の次候補は`PROJECT_STATE.md`を参照し、このbriefから実装や外部操作を開始しない。
 
 ## Product Owner回答template
 
@@ -396,4 +405,4 @@ Product Ownerの回答後、**回答内容だけを既存正本へ記録するdo
 判断4だけ修正: ...
 ~~~
 
-回答はこのbriefだけでは正本上のDecisionにならない。別作業で正本へ記録し、関連文書との整合を確認した時点で初めてDecisionとして扱う。
+実際の回答は2026-08-04の`4件すべて推奨案を承認する`であり、正本はDEC-035である。この回答templateとbriefは承認経緯を保持する入力であり、正本ではない。

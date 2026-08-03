@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.12
-**Last updated:** 2026-08-03
+**Version:** 0.1.13
+**Last updated:** 2026-08-04
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-034
+**Decision references:** DEC-001〜DEC-035
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -41,9 +41,9 @@ PHASE 6またはβ開始には以下が必要。
 
 | ID | Given / When / Then |
 |---|---|
-| TST-001 | 有効な未使用Inviteで本人認証すると、Membershipが一つだけ作成される。 |
-| TST-002 | expired / revoked / used InviteではGroup情報を表示せず参加できない。 |
-| TST-003 | 同じInvite claimを再送しても二重Membershipを作らない。 |
+| TST-001 | 一つのGroup、発行時点の権威あるactive inviter Membership evidence、一つのEmail recipient identityへ結び付く有効な未使用Inviteを、同じEmail identityで本人認証してclaimすると、Membershipが一つだけ作成され、Inviteはclaimedまたはusedとなる。 |
+| TST-002 | expired / revoked / claimedまたはused Invite、recipient identity不一致ではGroup情報を表示せず参加できない。raw Email、raw token、Secretをfailure result、log、analytics、通常Audit payloadへ残さない。 |
+| TST-003 | 同じInvite作成requestを再送しても複数の有効Inviteを作らず、同じInvite claimを再送しても二重Membershipを作らない。 |
 | TST-004 | Group、Group Post、指定Private ZINE、Private Assetは、権威ある対象Group帰属を解決し、そのGroupのMembershipが正確に`active`の場合だけreadできる。unauthenticated、Membership欠落、別Groupのactive Member、inactive / unknown / その他のMembership、object ID差替え、resource不存在は、Group名、resource内容・種別、target ID、Group ID、Membership状態、拒否理由、存在確認情報を含まない同一のmetadata-freeな`NOT_FOUND`となる。Current ZINE選定は指定Private ZINEのread authorizationと分離し、Private Assetは要求されたprivate parent reference pathで判定する。Public OFF中はPublic derivative例外をこのtestへ含めない。 |
 | TST-039 | 有効なEmail OTPで認証でき、OTP・session tokenがlog / analytics / URLへ残らない。 |
 | TST-040 | incorrect / expired / used OTPを拒否し、AccountやInviteの存在を推測できる詳細Errorを返さない。 |
@@ -58,6 +58,8 @@ PHASE 6またはβ開始には以下が必要。
 | TST-065 | active Memberは本人だけを直接退出でき、退出時に進行中Completion / Group action proposalを取消・再計算する。最後のactive Member退出は再認証付きGroup soft deleteとして扱う。 |
 | TST-066 | 他Member除外はtarget以外の提案時active Member全員の承認なしに実行できず、Membership集合が変わると既存承認を無効化する。 |
 | TST-067 | Group削除は提案時active Member全員の承認と再認証なしに実行できず、soft delete後も参照中ZINE Assetを物理削除しない。 |
+
+DEC-035のactual integrationでは、Private row readを含むTST-004と、Invite発行 / claim / Membership作成を含むTST-001〜003・TST-058の該当境界について、RLSと認証済みServer functionの双方へnegative integration testを要求する。local contract合格をactual RLS / Server function合格の代替にしない。SQL、policy名、function名、security definer / invoker設定はこの追跡で確定しない。
 
 ### Theme / Other / Time
 
@@ -149,7 +151,7 @@ PHASE 6またはβ開始には以下が必要。
 |---|---|
 | TST-030 | Researcherは仮名化Analytics / Observation以外をreadできず、Email、Private Media、Secret、Member変更、公開、削除、role変更を拒否される。 |
 | TST-031 | 最後のPlatform Adminを削除・降格できず、role変更は15分以内の再認証とAuditを要求する。 |
-| TST-032 | 承認済みBackupからstagingへ復元し、検証後にRollback判断できる。 |
+| TST-032 | Git管理migrationをsynthetic Test dataで検証し、人間承認後にisolated stagingへ適用する。事前に検証項目と復旧手順を記録し、承認済みBackupから復元して、data lossなしに戻せる場合はrollback、恐れがある場合はforward-fixを判断できる。 |
 | TST-059 | Database Backupが毎日成功し、最終成功時刻・利用可能世代・pre-migration確認を記録できる。 |
 | TST-060 | Private Storage objectの日次暗号化copy、inventory / checksum、各copyの30日retention、Appとは別Access keyを検証し、Primary削除済みcopyが通常Appからreadできないことを確認する。 |
 | TST-061 | isolated stagingへDBとStorageを復元し、Asset照合、RLS negative test、Core readを実行してRPO / RTO各24時間以内を記録する。 |
@@ -161,11 +163,11 @@ PHASE 6またはβ開始には以下が必要。
 | ID | Given / When / Then |
 |---|---|
 | TST-033 | Solo Workspace、Solo Post、Solo ZINE、Solo Assetの各resourceでread / create / update / 通常表示からのremoveを分離する。readは既存resource、createはowner actorと対象SoloWorkspaceへの固定、update / removeは既存resourceから権威あるSoloWorkspace ownerを再解決し、Workspaceが正確に`active`の場合だけowner本人へ許可する。Solo Post / ZINEは要求resourceからのSoloWorkspace relation、Solo Assetは要求されたPostまたはZINE / Page / Placement / AssetReferenceから続くprivate parent contextを要求し、bare Asset ID、object key、`assets.owner_id`、author ID、別Workspaceの別参照だけでは許可しない。User AによるUser Bの各resource操作、unauthenticated、resource不存在、object ID差替え、owner evidence不足、unknown input、missing / unknown / inactive / deleted / archived / その他のlifecycle状態は、resource内容・種別、target ID、Solo ID、owner ID、actor ID、lifecycle状態、拒否理由、存在確認情報を含まない同一のmetadata-freeな`NOT_FOUND`となる。removeは物理削除を意味せず、Completion、Public、Group移行、Asset共有、物理削除、retention、TST-034、actual RLSはこのtestに含めない。 |
-| TST-034 | Solo ownerはGroup member Approvalなしで、承認済みSolo Completion ruleに従って完了できる。Public化は別途TBDのまま無効とする。 |
-| TST-035 | Primary ThemeがProposal対象revisionに保存され、未選択ではCompletion Proposalを作成できない。 |
+| TST-034 | DEC-035の最小Private Solo Completionとして、正確に`active`なSoloWorkspaceのowner本人による明示操作だけが、Group Member Approvalなしで対象revisionをCompletedへ固定でき、自動完了せず、同じCompleted revisionを後から書き換えられない。Public化、Public Snapshot、Group移行、Asset共有は行わずPublicをOFFに保ち、Group Completion ruleを自動流用しない。ページ数、必須内容、Primary Theme、空ページ、active lock、完成後の再編集は後続判断であり、このtestでは確定しない。 |
+| TST-035 | Group CompletionではPrimary ThemeがProposal対象revisionに保存され、未選択ではCompletion Proposalを作成できない。DEC-035のPrivate Solo Completionへこの条件を自動流用しない。 |
 | TST-036 | Theme Correctionは許可RoleだけがReviewでき、requester、target、reason、reviewer、結果をAuditへ残す。 |
 | TST-037 | InviteからPhoto Theme Post、Group progress、Page edit、全員Approval、Completed Readerまでを一つのE2Eで完了できる。 |
-| TST-038 | Analytics payloadにMedia内容、Comment本文、Email、Invite token、不要な位置情報が含まれない。 |
+| TST-038 | Analytics payloadにMedia内容、Comment本文、raw Email、Invite token、Secret、不要な位置情報が含まれず、通常Audit payloadもraw Email / raw token / Secretを含まない。 |
 
 ## Accessibility requirements
 
@@ -270,3 +272,4 @@ PHASE 6またはβ開始には以下が必要。
 | 0.1.10 | 2026-08-03 | DEC-032に基づきTST-004のactive-only Private read、object差替え / 不存在のmetadata-free NOT_FOUND、Public OFF境界とPER-031追跡を明確化 |
 | 0.1.11 | 2026-08-03 | DEC-033に基づきTST-033の4resource、operation分離、owner evidence、active-only、metadata-free NOT_FOUND、ID差替えnegative caseを具体化 |
 | 0.1.12 | 2026-08-03 | DEC-034に基づきTST-058のactor / target Group / active Membership / active Group allow case、固有NOT_FOUND negative cases、Invite発行除外を具体化 |
+| 0.1.13 | 2026-08-04 | DEC-035に基づきTST-034の最小Private Solo Completion、recipient-bound Invite lifecycle、RLS / Server negative integration、migration / rollback追跡を既存Test ID内で具体化 |

@@ -6,21 +6,21 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. `M2-AUTH-01a` is complete as a local checkpoint, but M2 remains unpassed. The `03f7c397` TST-004 Private visibility, `5268625` TST-033 Solo authorization, and `86d9331` TST-058 Invite creation authorization local contracts are complete and independently re-audited. TST-058 now has its completed dependency-free local authorization checkpoint; the next candidate is only an M2 remaining-work read-only prioritization preflight. Solo Workspace as a whole remains PROVISIONAL, TST-034 remains undecided, and actual RLS remains unimplemented and unverified. Public remains OFF; its independent implementation preparation is required before distribution to 10〜20 friends, but Activation is not approved.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains OFF. `M2-AUTH-01a`、`03f7c397` TST-004、`5268625` TST-033、`86d9331` TST-058 are completed local checkpoints, but M2 remains unpassed. The M2 remaining-work read-only prioritization preflight is complete; `40b6954` created the non-canonical M2 Supabase boundary brief, the Product Owner approved all four recommendations on 2026-08-04, and `DEC-035` is now the canonical local-preparation boundary. Solo Workspace remains PROVISIONAL. TST-034 now has only its minimum Private Solo Completion boundary approved; detailed Completion conditions and implementation remain incomplete. Actual RLS remains unimplemented, unverified, and `NOT READY`. The next candidate is only an external-connection-free local Supabase scaffold / RLS test-harness read-only preflight. Public remains OFF.
 
 ## Current Objective
 
-Maintain `DEC-034` as the canonical TST-058 local authorization boundary after the completed `86d9331` checkpoint. The contract accepts authenticated actor, requested target Group, exactly `active` Group evidence, and exactly `active` Membership evidence; role or creator attributes are not alternate evidence. All denials are the same metadata-free `NOT_FOUND`, with exact schema, fail-closed behavior, determinism, input immutability, and frozen results. The next candidate is only an M2 remaining-work read-only prioritization preflight. Do not create a formal Work package ID or implement token issuance, Invite records, Email, Membership creation, recipient binding, expiry, cancellation, hash policy, creation idempotency, Audit, rate limit, timeout, DB writes, or actual RLS. Keep M2 and M5 unpassed, Video and Public OFF, M4-DS-04 HOLD/unpassed, M4-DS-05 not started, Solo Workspace PROVISIONAL, and TST-034 undecided.
+Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Private Solo Completion, recipient-bound Invite lifecycle, RLS / authenticated Server transaction responsibility, and Git migration / environment progression. The next candidate is only an external-connection-free local Supabase scaffold / RLS test-harness read-only preflight. Do not create a formal Work package ID or implement schema、SQL、migration、RLS policy、Server function、dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy. Keep M2 and M5 unpassed, actual RLS `NOT READY`, Video and Public OFF, M4-DS-04 HOLD/unpassed, M4-DS-05 not started, Solo Workspace PROVISIONAL, and TST-034 limited to its approved minimum boundary while detailed conditions and implementation remain incomplete.
 
 ## Definition of Done
 
-- TST-058 read-only preflightの`CANONICAL DECISION REQUIRED`を、2026-08-03のProduct Ownerによる`4件すべての承認`と`DEC-034`で解決済みとして記録する。
-- `86d9331`でPER-002 / TST-058のdependency-free local authorization contractとnegative testsを完了し、認証済みactor、requested target Group、正確に`active`なMembership、正確に`active`なGroup、TST-058固有のmetadata-freeな`NOT_FOUND`を同期する。roleやcreatorは代替evidenceにしない。
-- TST-058 contractはexact schema、fail-closed、決定性、入力非破壊、frozen resultを検証済みで、authorizationをtoken、Invite record、Email、Membership作成から分離する。focused 13/13、Auth regression 54/54、full suite 204/204、typecheck、lint、diff checks、commander再監査54/54、Critical / High 0を記録する。
-- 次候補はM2残作業のread-only優先順位preflightだけとし、正式Work package IDは作らない。
-- Actual Supabase / RLS readinessは`NOT READY`、M2は未合格のままとし、schema、migration、RLS policy、Server、DB、Emailを追加しない。
-- Solo Workspace全体はPROVISIONAL、TST-034は未確定のままとする。
-- M2未合格、M5未合格、Video OFF、Public OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
+- M2残作業のread-only優先順位preflightを完了済みとして記録する。
+- `40b6954`のbrief、2026-08-04のProduct Owner回答`4件すべて推奨案を承認する`、`DEC-035`の正本化を同期する。
+- Private Solo Completion、Invite record / recipient / lifecycle、RLS / Server function責任分担、migration / rollback / environmentの4境界を関連正本へ同期する。
+- TST-034はowner明示操作、正確に`active`なSoloWorkspace、revision固定、Group Approval不要、Public分離の最小境界だけ承認済みとし、詳細条件と実装は未完了のままとする。
+- 次候補は外部接続なしのlocal Supabase scaffold / RLS test-harness read-only preflightだけとし、正式Work package IDは作らない。
+- Actual Supabase / RLS readinessは`NOT READY`、M2は未合格のままとし、schema、SQL、migration、RLS policy、Server function、dependency、外部接続を追加しない。
+- M2未合格、M5未合格、Video OFF、Public OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始、Solo Workspace PROVISIONALを維持する。
 
 ## Completed
 
@@ -68,6 +68,9 @@ Maintain `DEC-034` as the canonical TST-058 local authorization boundary after t
 - [`382ea819` TST-058 Invite authorization decision brief](TST058_INVITE_AUTHORIZATION_DECISION_BRIEF.md): created the four recommended decisions as a non-canonical proposed input. On 2026-08-03 the Product Owner responded `4件すべての承認`.
 - `DEC-034`: records all four approved TST-058 recommendations as a local-authorization-only boundary: authoritative requested Group / active Membership evidence, exactly `active` Group lifecycle, a TST-058-specific metadata-free `NOT_FOUND`, and separation from token / Invite record / Email / Membership creation. The brief is approved input but not a source of truth.
 - `86d9331`: TST-058 Invite creation authorization local contract and negative tests completed in exactly `src/auth/inviteCreationAuthorization.ts` and `tests/invite-creation-authorization.test.mjs`. It requires authenticated actor, requested target Group, exactly `active` Group, and exactly `active` Membership evidence; role / creator attributes are not alternate evidence. Denials share metadata-free `NOT_FOUND`; exact schema, fail-closed behavior, determinism, input immutability, and frozen results were verified. Focused 13/13, Auth regression 54/54, full suite 204/204, typecheck, lint, and diff checks passed; commander re-audit passed 54/54 with Critical / High findings 0. Actual Supabase, RLS, DB, Email, Invite issuance, and iOS build remain unimplemented and unverified.
+- M2 remaining-work read-only prioritization preflight: completed the acceptance inventory, repository readiness, completed-contract reuse boundary, Supabase connection readiness, approval matrix, and dependency order without changing files or contacting external services.
+- `40b6954`: added only `M2_SUPABASE_BOUNDARY_DECISION_BRIEF.md` as `PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED`. On 2026-08-04 the Product Owner responded `4件すべて推奨案を承認する`.
+- `DEC-035`: records the approved minimum Private Solo Completion, recipient-bound Invite lifecycle, RLS / authenticated Server transaction split, and Git migration / environment progression as `LOCAL PREPARATION ONLY / EXTERNAL SETUP DEFERRED`. The brief is approved input but not a source of truth. No schema、SQL、migration、RLS policy、Server function、dependency、Supabase / Resend connection was implemented or approved.
 - [`M5 production handoff decision brief`](M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md): Product Owner approved all five recommendations on 2026-08-03; the durable decision is recorded as `DEC-031` without adding code, schema, provider, Upload, or runtime behavior.
 - [`Plain-language project progress and implementation plan`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md): a non-technical snapshot now explains completed work, unfinished work, the implementation sequence, and the five useful visual-designer collaboration points. The first collaboration point is now, before the mock UI hardens.
 - [`2026-08-01 phase checkpoint`](../handoffs/2026-08-01-0006-project-handoff.md): a Repository-verified handoff records the current M4/M5 Gate state, decision blocker, designer timing, Git baseline, validation evidence, and next actions.
@@ -78,8 +81,8 @@ Maintain `DEC-034` as the canonical TST-058 local authorization boundary after t
 
 ## In Progress
 
-- No implementation mutation is active after the `86d9331` TST-058 local authorization closeout.
-- The next candidate is only an M2 remaining-work read-only prioritization preflight. It must not approve new code implementation, create a formal Work package ID, or implement token、Invite record、Email、Membership、recipient binding、expiry、cancellation、hash、creation idempotency、Audit、rate limit、timeout、DB write, schema、RLS、provider, or external operation.
+- No implementation mutation is active after the DEC-035 docs-only canonical checkpoint.
+- The next candidate is only an external-connection-free local Supabase scaffold / RLS test-harness read-only preflight. It must not create a formal Work package ID or implement schema、SQL、migration、RLS policy、Server function、dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
 - Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
@@ -92,13 +95,13 @@ Maintain `DEC-034` as the canonical TST-058 local authorization boundary after t
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 - `DEC-031` local production preparation and data-ownership boundary is implemented by `M5-VP-04e`, but this does not authorize runtime Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or measurement-harness wiring. The measurement harness remains cleanup-first and must not be connected to Upload.
 - The approved local contract does not authorize a hard `maxBytes` policy, provider protocol, Upload execution, Storage, physical schema / migration, Server / worker runtime, or external integration.
-- Actual Supabase RLS readiness is `NOT READY`: no RLS policy, schema / migration, DB / Storage environment, or Server enforcement has been implemented or verified. `DEC-033` and `DEC-034` authorize only local canonical boundaries and do not authorize actual RLS behavior.
+- Actual Supabase RLS readiness is `NOT READY`: no RLS policy, schema / migration, DB / Storage environment, or Server enforcement has been implemented or verified. `DEC-033`〜`DEC-035` define local canonical boundaries and do not implement or approve actual RLS behavior.
 - Public route, mutation, derivative generation, and feature remain OFF. Pre-distribution implementation preparation is required, but Activation and its concrete approver, revocation, takedown, UI, schema, and provider remain unapproved.
 
 ## Next Actions
 
-1. If separately instructed, perform only an M2 remaining-work read-only prioritization preflight; do not approve or implement a new code Work package.
-2. Preserve the completed DEC-034 authorization-only boundary; do not implement token、Invite record、Email、Membership、recipient binding、expiry、cancellation、hash、creation idempotency、Audit、rate limit、timeout、DB write, schema、actual Supabase / RLS, or claim behavior.
+1. If separately instructed, perform only an external-connection-free local Supabase scaffold / RLS test-harness read-only preflight; do not create a formal Work package ID or implementation.
+2. Preserve DEC-035 as local preparation only. Do not implement schema、SQL、migration、RLS policy、Server function、dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
 3. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
 4. Before distributing the β to 10〜20 friends, keep Public implementation preparation as an independent future Gate without enabling Public. Activation requires a separate explicit Decision and the DEC-032 human Review Gates.
 5. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
@@ -115,8 +118,9 @@ Maintain `DEC-034` as the canonical TST-058 local authorization boundary after t
 - `DEC-030` — authenticated Server orchestration issues opaque identity; isolated worker recomputation is authoritative; processed Clip and selected Thumbnail are separate immutable objects in one job and must both pass or be cleaned up as one set. External setup remains deferred.
 - `DEC-031` — measurement and production preparation are separate; production staging retains the two local files until both receipts, uses foreground retry and a 24-hour incomplete-job cleanup bound, computes provisional hashes before Server job issuance, and models one Video Asset aggregate with primary Clip and immutable Thumbnail derivative. External setup remains deferred.
 - `DEC-032` — Private Group content read uses authoritative requested-context Group ownership, exactly `active` target-Group Membership, and the same metadata-free `NOT_FOUND` for unauthorized and nonexistent resources. Public remains OFF; pre-distribution implementation preparation is required, while Activation is separately gated.
-- `DEC-033` — TST-033 Solo access uses authoritative requested-context SoloWorkspace owner evidence, separate read / create / update / remove operations, exactly `active` Workspace access, and the same metadata-free `NOT_FOUND` for unauthorized, nonexistent, and unknown inputs. Solo Workspace remains PROVISIONAL; TST-034 and actual RLS remain outside this Decision.
-- `DEC-034` — TST-058 Invite creation authorization uses authenticated actor, requested target Group, authoritative exactly `active` Membership, and exactly `active` Group evidence. Creator / Group Admin equivalent / Platform Role is not alternate evidence; all denials use the TST-058-specific metadata-free `NOT_FOUND`. Token、Invite record、Email、Membership creation and actual RLS remain outside this Decision.
+- `DEC-033` — TST-033 Solo access uses authoritative requested-context SoloWorkspace owner evidence, separate read / create / update / remove operations, exactly `active` Workspace access, and the same metadata-free `NOT_FOUND` for unauthorized, nonexistent, and unknown inputs. Solo Workspace remains PROVISIONAL; Completion was outside DEC-033 and now has only the separate DEC-035 minimum boundary.
+- `DEC-034` — TST-058 Invite creation authorization uses authenticated actor, requested target Group, authoritative exactly `active` Membership, and exactly `active` Group evidence. Creator / Group Admin equivalent / Platform Role is not alternate evidence; all denials use the TST-058-specific metadata-free `NOT_FOUND`. Invite issuance remains outside DEC-034 and now has only the separate DEC-035 logical lifecycle boundary.
+- `DEC-035` — Private Solo Completion requires the exact active owner’s explicit operation and a fixed immutable Completed revision without Group Approval or Public. Invite lifecycle is bound to one Group, active inviter evidence, and one Email recipient with hash-only token storage, one-time / expiry / revocation states, creation idempotency, and minimal Audit. Simple Private reads require RLS; atomic multi-row mutations require authenticated Server transactions. Git-managed migration proceeds from external-connection-free local preparation to synthetic-data isolated staging before separately gated production actions. Physical implementation and external setup remain deferred.
 
 ## Open Questions
 
@@ -125,8 +129,20 @@ Maintain `DEC-034` as the canonical TST-058 local authorization boundary after t
 - Which isolated worker provider and runtime will inspect duration, signature, bytes, codec, and malformed media, and what are its account, cost, Privacy, processor, and Secret requirements?
 - How should foreground retry and a cleanup deadline breach be surfaced to the User without creating a Post or READY Asset?
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
+- TST-034 detail remains open: page count、required content、Primary Theme、empty Page、active lock、post-completion editing.
+- Invite / Supabase technical choices remain open: Email normalization、token format / entropy、concrete expiry、hash algorithm、rate limit、physical fields、SQL / policy / function names、security mode、account / Project / region / plan / billing / CLI / directory names.
 
 ## Verification Status
+
+M2 Supabase boundary preflight and DEC-035 recording on 2026-08-04:
+
+- The read-only M2 remaining-work prioritization preflight completed without file mutation or external access. It found completed local contracts but no Supabase dependency、client、environment contract、schema、migration、RLS / Storage policy、Server function、integration harness、or external project connection.
+- `40b6954343b4267c0ca44e8e24a17e2c088b0430` added only `M2_SUPABASE_BOUNDARY_DECISION_BRIEF.md` as proposed non-canonical input. The Product Owner response on 2026-08-04 was exactly `4件すべて推奨案を承認する`.
+- `DEC-035` is the durable canonical record. The brief status is `APPROVED INPUT / RECORDED AS DEC-035 / NOT SOURCE OF TRUTH`.
+- The four approved boundaries are Private Solo Completion、Invite record / recipient / lifecycle、RLS / Server function responsibility、migration / rollback / environment. TST-034 has only its minimum boundary approved; detailed Completion conditions and implementation remain incomplete.
+- This docs-only checkpoint does not implement or validate code、test、dependency、schema、SQL、migration、RLS policy、Server function、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
+- M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video and Public remain OFF; M4-DS-04 remains HOLD/unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL.
+- The next candidate is only an external-connection-free local Supabase scaffold / RLS test-harness read-only preflight, without a formal Work package ID.
 
 TST-058 read-only preflight and DEC-034 recording on 2026-08-03:
 
@@ -134,7 +150,7 @@ TST-058 read-only preflight and DEC-034 recording on 2026-08-03:
 - `382ea8192bd129bcf776798b45807bc0c873f566` added only `TST058_INVITE_AUTHORIZATION_DECISION_BRIEF.md` as proposed, non-canonical decision input. On 2026-08-03 the Product Owner's actual response was `4件すべての承認`, approving all four recommendations.
 - `DEC-034` is the durable canonical record. Local TST-058 canonical readiness is resolved for a dependency-free authorization contract only: requested target Group / active Membership evidence, exactly `active` Group lifecycle, TST-058-specific metadata-free `NOT_FOUND`, and separation from Invite issuance.
 - This documentation-only checkpoint does not implement or validate code、test、token、Invite record、Email、Membership creation、recipient binding、expiry、cancellation、hash、creation idempotency、Audit、rate limit、timeout、DB、schema / migration、RLS policy、Server, or external operations. Actual RLS remains `NOT READY` and M2 remains unpassed.
-- Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, Solo Workspace remains PROVISIONAL, and TST-034 remains undecided.
+- Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Solo Workspace remains PROVISIONAL. TST-034 was undecided at this 2026-08-03 checkpoint; DEC-035 now approves only its minimum boundary.
 
 TST-058 Invite creation authorization local contract closeout on 2026-08-03:
 
@@ -142,14 +158,14 @@ TST-058 Invite creation authorization local contract closeout on 2026-08-03:
 - The contract requires authenticated actor, requested target Group, exactly `active` Group evidence, and exactly `active` Membership evidence. Role or creator attributes are not alternate evidence. All denials return the same metadata-free `NOT_FOUND`; exact schema, fail-closed behavior, determinism, input immutability, and frozen allow/deny results are covered.
 - CLI validation passed: focused 13/13, Auth regression 54/54, full suite 204/204, typecheck, lint, and diff checks. Commander independent re-audit passed Auth regression 54/54 and confirmed commit, scope, hunks, Git state, and DEC-034 boundaries with Critical / High findings 0.
 - `MODULE_TYPELESS_PACKAGE_JSON` remains a known non-blocking warning; package configuration was not changed. Actual Supabase, RLS, DB, Email, Invite issuance, and iOS build remain unimplemented and unverified.
-- M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video and Public remain OFF; M4-DS-04 remains HOLD/unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL; TST-034 remains undecided. The next candidate is only an M2 remaining-work read-only prioritization preflight.
+- M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video and Public remain OFF; M4-DS-04 remains HOLD/unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL. The M2 remaining-work preflight and DEC-035 recording are now complete; TST-034 has only its minimum boundary approved and its details / implementation remain incomplete.
 
 TST-033 read-only preflight and DEC-033 recording on 2026-08-03:
 
 - Product Owner approved all four recommendations in `TST033_SOLO_OWNER_DECISION_BRIEF.md`; `DEC-033` is the durable canonical record and the brief is not a source of truth.
 - Static documentation review traces `DEC-033` to `PER-019` and `TST-033`, covering Solo Workspace / Post / ZINE / Asset, read / create / update / remove, requested-context owner evidence, exactly `active` access, metadata-free `NOT_FOUND`, and object ID substitution negative cases.
 - This documentation-only checkpoint does not add or validate code, dependency, SQL, schema / migration, RLS policy, DB, Storage, Server, UI, network, external Service, account, Secret, cost, Completion, Public, Group migration, Asset sharing, physical deletion, or retention. Actual RLS remains `NOT READY`.
-- Solo Workspace remains PROVISIONAL, TST-034 remains undecided, M2 and M5 remain unpassed, Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, and M4-DS-05 remains not started.
+- Solo Workspace remains PROVISIONAL, M2 and M5 remain unpassed, Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, and M4-DS-05 remains not started. TST-034 was undecided at this DEC-033 checkpoint; DEC-035 now approves only its minimum boundary.
 
 TST-033 Solo authorization local contract closeout on 2026-08-03:
 
@@ -157,7 +173,7 @@ TST-033 Solo authorization local contract closeout on 2026-08-03:
 - Solo Workspace、Solo Post、Solo ZINE、Solo Assetの4 resourceに対するread、create、update、通常表示からのremoveを分離し、requested-context SoloWorkspace owner evidence、Solo Asset private parent context、exact `active` lifecycle、metadata-free `NOT_FOUND`、exact schema、fail-closed、入力非破壊、決定性、frozen result、dependency-free境界を検証した。
 - Focused test passed 16/16、Invite／Private visibility／Solo regression passed 41/41、full suite passed 191/191、typecheckとlintがpassした。Commander独立再監査でfocused 16/16とtypecheckを再合格し、Critical / High findingは0だった。
 - `MODULE_TYPELESS_PACKAGE_JSON` warningは残るがpackage設定変更の理由にはしない。Actual Supabase、RLS、DB、Storage、schema、migration、Server、UI、networkは未実装・未検証で、actual RLSは`NOT READY`のままとする。
-- M2は未合格、Solo Workspace全体はPROVISIONAL、TST-034は未確定、Public／VideoはOFF、M4-DS-04はHOLD/unpassed、M4-DS-05は未開始、M5は未合格のままとする。
+- M2は未合格、Solo Workspace全体はPROVISIONAL、Public／VideoはOFF、M4-DS-04はHOLD/unpassed、M4-DS-05は未開始、M5は未合格のままとする。この時点ではTST-034の判断がなかったが、DEC-035が現在は最小境界だけを承認し、詳細条件と実装は未完了のままとする。
 
 TST-004 Private visibility local contract closeout on 2026-08-03:
 
@@ -165,7 +181,7 @@ TST-004 Private visibility local contract closeout on 2026-08-03:
 - Focused Private visibility test passed 12/12; Invite test passed 13/13; full suite passed 175/175; typecheck and lint passed. Commander independent re-audit repeated focused 12/12 and typecheck, with Critical / High findings 0.
 - Actual Server evidence、Supabase、RLS、DB、Storage、schema、migration、UI、network remain unimplemented and unverified. Actual RLS remains `NOT READY`.
 - M2 remains unpassed, Public and Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, and M5 remains unpassed.
-- The TST-058 read-only preflight, DEC-034 canonical clarification, and `86d9331` local authorization contract closeout are complete. The next candidate is only an M2 remaining-work read-only prioritization preflight; no new code implementation, formal Work package ID, or Invite issuance / actual RLS behavior is authorized.
+- The TST-058 read-only preflight, DEC-034 canonical clarification, and `86d9331` local authorization contract closeout are complete. The later M2 remaining-work preflight and DEC-035 recording are also complete. The current next candidate is only an external-connection-free local Supabase scaffold / RLS test-harness read-only preflight; no formal Work package ID or implementation is authorized.
 
 TST-004 read-only preflight and DEC-032 recording on 2026-08-03:
 
@@ -295,7 +311,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-08-03 JST
+2026-08-04 JST
 
 ## Latest Handoff
 

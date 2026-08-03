@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.11
-**Last updated:** 2026-08-03
+**Version:** 0.1.12
+**Last updated:** 2026-08-04
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-034
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-035
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -24,7 +24,7 @@
 |---|---|
 | AUT-001 | βではSupabase AuthのEmail OTPを使い、認証済みidentityをServerで検証する。 |
 | AUT-002 | 招待されていないUserを自動作成しない。 |
-| AUT-003 | Inviteは一回限り、期限付き、取消可能、hash保存。 |
+| AUT-003 | Inviteは一つのEmail recipient identityへ固定し、一回限り、期限付き、未使用時に取消可能とし、raw tokenではなく照合用hashを保存する。 |
 | AUT-004 | Session tokenをlog、analytics、URLへ出さない。 |
 | AUT-005 | Mobileのsession保存はOSのsecure storageを使用する候補。 |
 | AUT-006 | Account停止・削除時にsession失効方針を持つ。 |
@@ -37,6 +37,8 @@ Email OTP / Resend / Session方針はDEC-008 / DEC-016で確定。外部登録�
 ## Authorization model
 
 RLSは公開schemaとStorage objectの両方で有効にし、policy未定義をdefault denyとして扱う。service role keyをMobileへ置かない。
+
+DEC-035では単純なPrivate row readにRLSを必須防御とし、Group / Membership / resource relationをDB側で検証する。Invite発行、claim、Membership作成等の複数row原子的変更は認証済みServer function / DB transactionへ分離する。UIやfeature flagを権限の代替にせず、unauthorizedとnonexistentを不要に区別しない。RLSとServer functionの両方へnegative integration testを要求するが、SQL、policy名、function名、security definer / invoker設定は未確定である。Actual RLSは未実装・未検証で`NOT READY`のままとする。
 
 | Role | Read | Write | Prohibited / TBD |
 |---|---|---|---|
@@ -93,9 +95,17 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 - Group作成者、Group Admin相当、Platform Admin、Researcherを代替authorization evidenceにしない。Platform Roleを持つUserもtarget Groupのactive Membershipがある場合だけMember根拠で許可する。Group作成者でもGroupまたはMembershipがactiveでなければ許可しない。
 - evidence欠落、別Group、identity不一致、重複・矛盾、unknown input、unauthenticated、非Member、inactive Membership、Group作成者という属性だけ、Platform Roleだけ、Group不存在、missing / unknown / inactive / deleted / archived / その他の非active Group、不正入力、内部例外は同一のmetadata-freeな`NOT_FOUND`へfail-closedで写像する。denialへGroup名、Group ID、actor ID、Membership状態、存在確認、拒否理由を含めない。
 - このdenialはDEC-032 / TST-004 read contractの自動流用ではなく、DEC-034によるTST-058固有のInvite write authorization判断である。HTTP status、TypeScript field名、UI文言、内部logは確定しない。
-- 次のdependency-free local contractはactorがtarget GroupでInvite作成を要求できるかだけを判定し、token、Invite record、Email、Membershipを作成しない。AUT-003 / SEC-001の一回限り、期限付き、取消可能、hash保存は維持するが、recipient / email binding、token format / entropy、有効期間、通常取消、hash方式、作成idempotency、Audit event、rate limit、timeout、DB書込み、Email送信は後続判断へ分離する。Invite claim固有のtransition、receipt、idempotency、Membership作成を流用しない。
+- 完了済みdependency-free local contractはactorがtarget GroupでInvite作成を要求できるかだけを判定し、token、Invite record、Email、Membershipを作成しない。DEC-035のrecipient-bound Invite lifecycleは別の論理境界であり、DEC-034 contractへtoken生成、発行、claim固有transition、receipt、Membership作成を流用しない。
 - Platform Adminの緊急Invite取消は通常Invite作成authorizationではない。運営RoleだけでInvite作成を許可せず、通常作成はPER-002のactive Membership evidenceを常に要求する。
 - DEC-034はlocal authorizationだけを確定する。Actual Supabase / RLS、DB、schema / migration、Server enforcementは未実装・未検証で、actual RLS readinessは`NOT READY`、M2は未合格のままとする。
+
+### DEC-035 Invite lifecycle / secret boundary
+
+- Inviteは一つのGroup、発行時点の権威ある`active`なinviter Membership evidence、一つのEmail recipient identityへ結び付ける。recipientと認証済みidentityを照合するが、Email正規化方法は後続技術選定とする。
+- raw tokenを保存せず照合用hashだけを保存し、one-time claim、expiry、未使用時revocation、unused / claimedまたはused / revoked / expiredの区別を要求する。
+- creation idempotencyを要求し、同じ作成requestの再送で複数の有効Inviteを作らない。
+- AuditはInvite identity、Group relation、inviter evidence、作成 / 取消 / claimのactor・時刻・結果へ最小化する。raw Email、raw token、Secretをlog / analytics / 通常Audit payloadへ残さない。
+- token format / entropy、具体的expiry、hash algorithm、rate-limit、物理field名、SQL、RLS policy、Server functionは未確定である。この境界はInvite発行、Email送信、DB書込み、Supabase / Resend接続を実装・承認しない。
 
 ### PER-019 Solo owner boundary
 
@@ -273,3 +283,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.9 | 2026-08-03 | DEC-032に基づきPER-031のPrivate帰属証拠、active-only read、metadata-free NOT_FOUNDとPublic準備 / Activation境界を追加 |
 | 0.1.10 | 2026-08-03 | DEC-033に基づきPER-019のSolo owner evidence、read / create / update / remove分離、metadata-free NOT_FOUND、active-only accessを追加 |
 | 0.1.11 | 2026-08-03 | DEC-034に基づきPER-002のrequested Group / active Membership evidence、active Group、TST-058固有NOT_FOUND、Invite発行との分離を追加 |
+| 0.1.12 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteのsecret / log境界、RLS / Server transaction責任分担、両層negative integration test要件を追加 |

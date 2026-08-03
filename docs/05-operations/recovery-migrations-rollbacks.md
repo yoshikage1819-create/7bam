@@ -1,13 +1,13 @@
 # Backup, Recovery, Migration, and Rollback
 
 **Status:** DRAFT  
-**Version:** 0.1.2  
-**Last updated:** 2026-07-21  
+**Version:** 0.1.3
+**Last updated:** 2026-08-04
 **Owner:** Technical / Operations / Product Owner  
 **Canonical responsibility:** Backup、Restore、Migration、Rollback、Production data保護  
 **Related documents:** [Technical decisions](../03-architecture/technical-decisions-and-boundaries.md)、[Data model](../03-architecture/data-model.md)、[Operations](beta-operations-admin-analytics.md)  
 **Source references:** Supabase公式Database Backup / Storage download資料、SRC-001  
-**Decision references:** DEC-001、DEC-018  
+**Decision references:** DEC-001、DEC-018、DEC-035
 **Requirement IDs:** OPS-BKP-001〜OPS-BKP-012、OPS-MIG-001〜OPS-MIG-010
 
 ## Objectives
@@ -104,6 +104,17 @@ OPS-BKP-012：RPO / RTO各24時間、Backup失敗alert、pre-migration確認、r
 | OPS-MIG-009 | rollbackまたはforward-fix手順なしに適用しない。 |
 | OPS-MIG-010 | App旧versionとの互換期間を定義する。 |
 
+### DEC-035 local preparation boundary
+
+- schemaとRLS policyはGit管理されたmigrationだけで変更する。
+- 最初の候補は外部接続なしのlocal scaffoldとtest harnessまでとし、最初からProductionへ接続しない。
+- synthetic Test dataでlocalを検証し、人間承認後のisolated stagingでmigration、RLS negative test、restore rehearsalを行う。
+- migration適用はenvironmentごとに毎回人間承認を必要とし、初回releaseへdestructive drop / renameを入れない。
+- staging適用前に検証項目と復旧手順を記録する。安全に戻せる場合はrollbackし、data lossの恐れがある場合はforward-fixする。
+- Production接続、Backup、費用、Secret、deployは別Gateとする。account、Project、region、plan、billing、CLI version、具体的directory / file名、production commandは未確定である。
+
+DEC-035はmigration file、schema、SQL、RLS policy、test harness、外部environmentを作成せず、migration適用、restore、Backup設定、deployを承認しない。
+
 ## Rollback strategy
 
 ### Application
@@ -196,3 +207,4 @@ PITRは費用とプラン条件を確認して別Decisionとする。10〜20人�
 | 0.1.0 | 2026-07-21 | Backup / recovery / migration初稿 |
 | 0.1.1 | 2026-07-21 | PHASE 5でBackup受け入れ要件を補強 |
 | 0.1.2 | 2026-07-21 | DEC-018に基づき日次DB / Storage Backup、30日保持、月次restore、RPO / RTO目標を確定 |
+| 0.1.3 | 2026-08-04 | DEC-035に基づきGit migration、外部接続なしlocal scaffold、synthetic data、isolated staging、人間承認、non-destructive初回release、rollback / forward-fix境界を追加 |
