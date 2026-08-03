@@ -14,20 +14,11 @@ Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free I
 
 ## Definition of Done
 
-- Keep the first Spike profile at H.264, source-audio-only AAC, MP4, display-oriented caps of 960 × 540 without upscaling, SDR BT.709, and an orientation-applied metadata-free JPEG Thumbnail capped at 512.
-- Accept only a file URL strictly under an explicit app-private fixture root; do not add Photo Picker or user-library access.
-- Return actual file inspection, timing, process-footprint, device-reference, cancellation, and coherent zero-residue cleanup evidence without returning the source path or filename.
-- Accept only authenticated-Server-issued `video-quarantine/<64 lowercase hex>` opaque object keys with lowercase SHA-256 and positive measured bytes; treat Client claims as provisional until isolated-worker recomputation.
-- Model processed Clip and selected device-generated Thumbnail as separate immutable quarantine objects linked by one job, requiring complete evidence for both before logical promotion of the same objects; never move, copy, or recompress them.
-- Deny access and queue idempotent deletion immediately on failure/discard, completing within one hour; treat 30 minutes without progress as orphan and complete deletion within 24 hours.
-- Treat output as measurement only. Keep runtime upload/promotion, Post creation, M5 passage, and Video entry points OFF.
-- Keep Video entry points and mutations OFF and preserve the invariant that original long Video never reaches the Server, logs, or crash reports.
-- Do not infer a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, worker provider/account/Secret/cost, or Server runtime implementation.
-- Continue to treat M4-DS-04 as HOLD/unpassed and M4-DS-05 as not started.
-- Keep measurement and production preparation separate. Production preparation stages only processed Clip and selected Thumbnail in one job-private app directory.
-- Require provisional SHA-256 / bytes for both files before requesting the Server-issued job; retain local staging until both Upload receipts.
-- Use foreground User retry only. Cleanup both local files and manifest immediately on discard or within 24 hours when incomplete.
-- Model one Video Asset aggregate with primary Clip, immutable Thumbnail derivative, one owning ProcessingJob, and UploadAttempt state for both objects.
+- dependency-freeなInvite claim / Membership local state contract。
+- TST-001〜003のnegative / idempotency test。
+- Supabase、Email OTP、Resend、RLS、schema / migration、UI、外部通信を含めない。
+- TST-004以降は後続packageとする。
+- M5未合格、Video OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
 
 ## Completed
 

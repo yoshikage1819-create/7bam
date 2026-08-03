@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.8
+**Version:** 0.1.9
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
