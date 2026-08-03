@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.9
+**Version:** 0.1.10
 **Last updated:** 2026-08-03
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-031
+**Decision references:** DEC-001〜DEC-032
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -44,7 +44,7 @@ PHASE 6またはβ開始には以下が必要。
 | TST-001 | 有効な未使用Inviteで本人認証すると、Membershipが一つだけ作成される。 |
 | TST-002 | expired / revoked / used InviteではGroup情報を表示せず参加できない。 |
 | TST-003 | 同じInvite claimを再送しても二重Membershipを作らない。 |
-| TST-004 | 非MemberはGroup、Post、Current ZINE、Private Assetの存在をreadできない。 |
+| TST-004 | Group、Group Post、指定Private ZINE、Private Assetは、権威ある対象Group帰属を解決し、そのGroupのMembershipが正確に`active`の場合だけreadできる。unauthenticated、Membership欠落、別Groupのactive Member、inactive / unknown / その他のMembership、object ID差替え、resource不存在は、Group名、resource内容・種別、target ID、Group ID、Membership状態、拒否理由、存在確認情報を含まない同一のmetadata-freeな`NOT_FOUND`となる。Current ZINE選定は指定Private ZINEのread authorizationと分離し、Private Assetは要求されたprivate parent reference pathで判定する。Public OFF中はPublic derivative例外をこのtestへ含めない。 |
 | TST-039 | 有効なEmail OTPで認証でき、OTP・session tokenがlog / analytics / URLへ残らない。 |
 | TST-040 | incorrect / expired / used OTPを拒否し、AccountやInviteの存在を推測できる詳細Errorを返さない。 |
 | TST-041 | OTP request / verifyの反復が承認済みServer rate limitで拒否され、無制限にEmail送信・試行できない。 |
@@ -206,7 +206,7 @@ PHASE 6またはβ開始には以下が必要。
 
 | Concern | Principle / Scope | Flow / Screen | State | Data | Permission / Security | Event | Test |
 |---|---|---|---|---|---|---|---|
-| Private Group | PRN-004、SCP-004 | FLW-001、FLW-009、SCR-GRP-001 | STA-001、STA-011〜012 | DAT-003〜006、DAT-029〜031 | PER-001〜002、PER-021〜024、SEC-001〜004、SEC-015 | ANL-GRP-001、ANL-GOV-001 | TST-001〜004、TST-039〜041、TST-055〜058、TST-062〜067 |
+| Private Group | PRN-004、SCP-004 | FLW-001、FLW-009、SCR-GRP-001 | STA-001、STA-011〜012 | DAT-003〜006、DAT-029〜031 | PER-001〜002、PER-021〜024、PER-031、SEC-001〜004、SEC-014〜015 | ANL-GRP-001、ANL-GOV-001 | TST-001〜004、TST-039〜041、TST-055〜058、TST-062〜067 |
 | Public ZINE | SCP-010 | FLW-007、SCR-RDR-001 | STA-007 | DAT-020〜021 | PER-013 | ANL-PUB-001 | TST-022〜024、TST-044 |
 | Group / Solo | SCP-006〜007 | SCR-GRP-001、SCR-SOLO-001 | STA-001、STA-006 | DAT-003、DAT-007 | PER-001、PER-019 | ANL-WSP-001 | TST-033〜034 |
 | Theme / Other / Free | PRN-003、SCP-006 | FLW-002、SCR-TOD-001〜002 | STA-002 | DAT-008〜009 | PER-003〜004 | ANL-PST-001 | TST-005〜009 |
@@ -267,3 +267,4 @@ PHASE 6またはβ開始には以下が必要。
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用GateのTST-070〜080を追加 |
 | 0.1.8 | 2026-07-31 | DEC-028 / DEC-030のVideo identity、worker再検証、二object promotion / cleanup GateをTST-026、052〜054へ反映 |
 | 0.1.9 | 2026-08-03 | DEC-031のproduction staging、hash / job順序、foreground retry、local cleanup、Video aggregate ownershipをTST-081〜085へ追加 |
+| 0.1.10 | 2026-08-03 | DEC-032に基づきTST-004のactive-only Private read、object差替え / 不存在のmetadata-free NOT_FOUND、Public OFF境界とPER-031追跡を明確化 |

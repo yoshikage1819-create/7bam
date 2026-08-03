@@ -1,13 +1,13 @@
 # Product Principles, Beta Scope, and Terms
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Product原則、β目的・範囲、用語・命名  
 **Related documents:** [Flows](../01-experience/flows-and-states.md)、[Screens](../01-experience/screens.md)、[Decisions](decisions-and-changes.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023
+**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-032
 **Requirement IDs:** PRN-001〜PRN-005、SCP-001〜SCP-011
 
 ## Product原則
@@ -52,7 +52,7 @@
 | SCP-007 | Creation | PROVISIONAL | Solo Workspace、Page-level Editor、Placement、Final Review、Completed ZINE、Reader |
 | SCP-008 | Media | BETA TEST | 最大5秒Video。M5通過後に限定有効化 |
 | SCP-009 | Discovery / Ops | PROVISIONAL | 最小Feed、最小Profile、最小Platform Admin、Analytics、Audit |
-| SCP-010 | Public | BETA TEST / INITIAL OFF | 初期クローズドβではPublic Snapshotを無効化。途中導入は別DecisionとReview Gate通過後だけ |
+| SCP-010 | Public | OFF / PRE-DISTRIBUTION PREPARATION / ACTIVATION GATED | Public route、mutation、derivative生成、Public featureは現在OFF。友人10〜20人へのβ配布前に独立Work packageで実装準備するが、準備は有効化承認ではない。Activationには別の明示DecisionとReview Gateを必要とする |
 | SCP-011 | Editor expression | CONFIRMED / TECH + REUSE GATE | DoodleはPageへ直接描画し、βは固定pen、Undo / Redo、layer全消去に限定する。Stickerは固定同梱setを配置する。自己所有Photo切り抜きStickerは技術Gate通過時だけ追加。他作者Sticker再利用は同一Private Group内、明示許可、username Credit、REV-004通過前はOFF |
 
 Should / Scope再確認：
@@ -119,7 +119,7 @@ Not in Beta：
 
 - 正式名称、読み。
 - SoloのPublic、Theme / Free、Group移行、Asset共有。
-- β途中でPublic ZINEを導入する場合の同意、取消し、削除、Takedown。導入判断までは実装しない。
+- Public Activationの具体的な承認者、取消し、Takedown、UI、schema、provider。実装準備とActivationを分離し、別の明示Decisionまでは有効化しない。
 - Friend / Reaction / Comment / Inspireの最終β Scope。
 - Photo切り抜きStickerの端末実装可否・対象端末・品質・処理時間・保存形式、他作者Sticker許可取消し後の既存Placement。
 
@@ -140,3 +140,4 @@ Not in Beta：
 | 0.1.5 | 2026-07-21 | DEC-021に基づきMewriを別の旧Projectとして現行7bamから除外 |
 | 0.1.6 | 2026-07-22 | DEC-022に基づきDoodle作成、Sticker配置、他作者再利用Gateをβ計画へ追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用を反映 |
+| 0.1.8 | 2026-08-03 | DEC-032に基づきPublic現在OFF、友人β配布前の独立実装準備、Activation別GateをSCP-010へ反映 |

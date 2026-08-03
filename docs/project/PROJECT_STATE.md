@@ -6,18 +6,18 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. `M2-AUTH-01a` is complete as a local checkpoint, but M2 remains unpassed. The next candidate is a read-only TST-004 Private Group visibility / authorization / RLS boundary preflight.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. `M2-AUTH-01a` is complete as a local checkpoint, but M2 remains unpassed. The read-only TST-004 preflight and `DEC-032` canonical clarification are complete. Public remains OFF; its independent implementation preparation is required before distribution to 10〜20 friends, but Activation is not approved.
 
 ## Current Objective
 
-Prepare one bounded read-only preflight for the TST-004 Private Group visibility / authorization / RLS boundary. Distinguish a future local authorization contract from actual Supabase RLS; do not implement code, schema, migration, external Service, account, Secret, or network operations. Keep M2 and M5 unpassed, Video OFF, M4-DS-04 HOLD/unpassed, and M4-DS-05 not started. Visual design review of the existing Today, Group, Editor, and Reader mocks may continue in parallel.
+Prepare one bounded implementation instruction for a dependency-free TST-004 local authorization contract and negative tests. The contract may model DEC-032's authoritative Group ownership evidence, exactly `active` target-Group Membership, and metadata-free `NOT_FOUND`, but must exclude actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, network, and Public derivative behavior. Do not assign a formal new Work package ID. Keep M2 and M5 unpassed, Video and Public OFF, M4-DS-04 HOLD/unpassed, and M4-DS-05 not started.
 
 ## Definition of Done
 
-- TST-004のPrivate Group visibility / authorization / RLS正本境界を読み取り専用で確認する。
-- future local authorization contractとactual Supabase RLSを区別し、未承認のRLS設計を追加しない。
-- code、schema、migration、外部Service、account、Secret、network操作を行わない。
-- M2未合格、M5未合格、Video OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
+- dependency-freeなTST-004 local authorization state contractとnegative testsだけを対象にする。
+- Group / Post / ZINE / Private Assetの権威あるGroup帰属、対象Groupの正確に`active`なMembership、unauthorized / nonexistentのmetadata-freeな`NOT_FOUND`をDEC-032どおり扱う。
+- actual Supabase、RLS、DB、Storage、schema、migration、Server、UI、network、Public derivative分岐を含めず、正式な新Work package IDを作らない。
+- M2未合格、M5未合格、Video OFF、Public OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始を維持する。
 
 ## Completed
 
@@ -55,6 +55,8 @@ Prepare one bounded read-only preflight for the TST-004 Private Group visibility
 - `458c003` / `M5-VP-04e` commander audit correction: removed the unapproved 32-attempt and 64-replay-receipt limits without replacing them with another fixed cap. The focused contract audit passed 11/11, including 65 sequential explicit foreground User retries with unique identities, idempotency keys, and non-regressing timestamps.
 - `d52db44` / `M2-AUTH-01a`: dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests are complete. The contract covers Invite expiry, revoked and invalid boundaries, redacted failure, duplicate Membership prevention, idempotency replay/conflict, exact schemas, timestamps, and input immutability.
 - `672c589` / `M2-AUTH-01a` commander audit correction: User or Invite identity mismatch is redacted and idempotent without invalidating a valid opened Invite; a later correct claim succeeds. Opaque identities are non-empty strings, and M4/M5 Gate state is not included in the Auth local state.
+- TST-004 read-only preflight: repository and canonical requirements were separated into bounded local-contract evidence versus actual Supabase / DB / Storage enforcement. The result was local authorization contract readiness `CANONICAL DECISION REQUIRED` and actual Supabase RLS readiness `NOT READY`; `DEC-032` resolves the canonical-decision requirement only.
+- `DEC-032`: Product Owner confirmed authoritative Group / Post / ZINE / Private Asset ownership evidence, exactly `active` target-Group Membership, and a shared metadata-free `NOT_FOUND` for unauthorized and nonexistent resources. Public remains OFF; implementation preparation is required before distribution to 10〜20 friends, while Activation requires a separate explicit Decision and human Review Gates.
 - [`M5 production handoff decision brief`](M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md): Product Owner approved all five recommendations on 2026-08-03; the durable decision is recorded as `DEC-031` without adding code, schema, provider, Upload, or runtime behavior.
 - [`Plain-language project progress and implementation plan`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md): a non-technical snapshot now explains completed work, unfinished work, the implementation sequence, and the five useful visual-designer collaboration points. The first collaboration point is now, before the mock UI hardens.
 - [`2026-08-01 phase checkpoint`](../handoffs/2026-08-01-0006-project-handoff.md): a Repository-verified handoff records the current M4/M5 Gate state, decision blocker, designer timing, Git baseline, validation evidence, and next actions.
@@ -65,8 +67,8 @@ Prepare one bounded read-only preflight for the TST-004 Private Group visibility
 
 ## In Progress
 
-- No implementation mutation is active after the `M2-AUTH-01a` closeout.
-- The next candidate is a read-only preflight for the TST-004 Private Group visibility / authorization / RLS boundary. It must distinguish a future local authorization contract from actual Supabase RLS and must not implement code, schema, migration, external Service, account, Secret, or network operations.
+- No implementation mutation is active after the TST-004 read-only preflight and `DEC-032` documentation update.
+- The next candidate is only a dependency-free TST-004 local authorization contract and negative tests. Actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, network, and Public derivative behavior remain outside this candidate.
 - Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
@@ -79,13 +81,15 @@ Prepare one bounded read-only preflight for the TST-004 Private Group visibility
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 - `DEC-031` local production preparation and data-ownership boundary is implemented by `M5-VP-04e`, but this does not authorize runtime Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or measurement-harness wiring. The measurement harness remains cleanup-first and must not be connected to Upload.
 - The approved local contract does not authorize a hard `maxBytes` policy, provider protocol, Upload execution, Storage, physical schema / migration, Server / worker runtime, or external integration.
+- Actual Supabase RLS readiness is `NOT READY`: no RLS policy, schema / migration, DB / Storage environment, or Server enforcement has been implemented or verified. This does not block the bounded local authorization contract candidate.
+- Public route, mutation, derivative generation, and feature remain OFF. Pre-distribution implementation preparation is required, but Activation and its concrete approver, revocation, takedown, UI, schema, and provider remain unapproved.
 
 ## Next Actions
 
-1. Write one bounded read-only preflight instruction for the TST-004 Private Group visibility / authorization / RLS boundary, without assigning a new Work package ID or designing RLS.
-2. Distinguish a future local authorization contract from actual Supabase RLS; do not implement code, schema, migration, external Service, account, Secret, or network operations.
+1. Write one bounded implementation instruction for a dependency-free TST-004 local authorization contract and negative tests, without assigning a formal new Work package ID.
+2. Preserve the boundary from actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, network, and Public derivative behavior.
 3. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
-4. Continue the Photo β foundation through separately scoped and approved later packages for TST-004以降, Supabase, Email OTP, Resend, RLS, schema / migration, UI, and external communication.
+4. Before distributing the β to 10〜20 friends, scope Public implementation preparation as an independent Work package without enabling Public. Activation requires a separate explicit Decision and the DEC-032 human Review Gates.
 5. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
 
 ## Active Decisions
@@ -99,6 +103,7 @@ Prepare one bounded read-only preflight for the TST-004 Private Group visibility
 - `DEC-029` — the commander writes a bounded implementation instruction, the Product Owner submits it to Codex CLI in a visible local terminal, and a compact result is followed by a thin independent Repository audit. `DEC-025` is superseded.
 - `DEC-030` — authenticated Server orchestration issues opaque identity; isolated worker recomputation is authoritative; processed Clip and selected Thumbnail are separate immutable objects in one job and must both pass or be cleaned up as one set. External setup remains deferred.
 - `DEC-031` — measurement and production preparation are separate; production staging retains the two local files until both receipts, uses foreground retry and a 24-hour incomplete-job cleanup bound, computes provisional hashes before Server job issuance, and models one Video Asset aggregate with primary Clip and immutable Thumbnail derivative. External setup remains deferred.
+- `DEC-032` — Private Group content read uses authoritative requested-context Group ownership, exactly `active` target-Group Membership, and the same metadata-free `NOT_FOUND` for unauthorized and nonexistent resources. Public remains OFF; pre-distribution implementation preparation is required, while Activation is separately gated.
 
 ## Open Questions
 
@@ -109,6 +114,13 @@ Prepare one bounded read-only preflight for the TST-004 Private Group visibility
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+TST-004 read-only preflight and DEC-032 recording on 2026-08-03:
+
+- The preflight distinguished a bounded dependency-free local authorization contract from actual Supabase RLS. `DEC-032` supplies the previously missing canonical ownership, Membership allow-state, and denial-redaction decisions.
+- Actual Supabase RLS readiness remains `NOT READY`; no code, dependency, SQL, schema / migration, RLS policy, DB, Storage, Server, UI, Public runtime, external Service, account, Secret, network, or cost operation was implemented or verified.
+- Public remains OFF. Implementation preparation is a required independent Gate before distribution to 10〜20 friends, not Activation approval.
+- M2 remains unpassed. M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains feature OFF.
 
 M2-AUTH-01a closeout on 2026-08-03:
 

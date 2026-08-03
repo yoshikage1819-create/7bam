@@ -1,14 +1,14 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.8
+**Version:** 0.1.9
 **Last updated:** 2026-08-03
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-031
-**Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-030、PRV-001〜PRV-015、SEC-001〜SEC-019
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-032
+**Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
 
@@ -60,14 +60,14 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | PER-003 | Post create | workspace access、daily gate、quotaを検証 |
 | PER-004 | OTHER create | 本人の当日completed THEME Post必須 |
 | PER-005 | Post delete | author。Platform Adminの緊急hideはIncident reason、再認証、Audit必須で物理削除不可 |
-| PER-006 | Asset read | Private reference accessまたはPublic derivative |
+| PER-006 | Asset read | PER-031の権威あるprivate parent reference path、または別Gateで有効化されたPublic derivative |
 | PER-007 | Page read | ZINE参加権限 |
 | PER-008 | Page lock acquire | participant、Page unlocked、ZINE editing |
 | PER-009 | Page save | lock owner、lease有効、expected revision一致 |
 | PER-010 | Completion propose | ZINE participant、revision valid、Primary Theme selected |
 | PER-011 | Completion approve | Proposal対象の本人Membershipだけ |
 | PER-012 | Complete | Proposal作成時のeligible Membership snapshot全員の承認。最後の承認で即時Completed。対象Memberが離脱・削除されたProposalは取消す |
-| PER-013 | Public snapshot | 初期βでは常に拒否。途中導入時だけCompleted revision + separate public approvalを新Decisionで定義 |
+| PER-013 | Public snapshot | 現在は常に拒否。友人10〜20人へのβ配布前に独立Work packageで実装準備するが、ActivationにはCompleted revisionのMember公開承認を含む別の明示Decisionと人間Review Gateが必要 |
 | PER-014 | Theme correction | requester rule + Platform Admin review + audit |
 | PER-015 | Platform role change | authorized Platform Admin + 15分以内再認証 + audit + last Admin保護 |
 | PER-016 | Observation note | Researcher自身、対象範囲限定 |
@@ -85,14 +85,25 @@ RLSは公開schemaとStorage objectの両方で有効にし、policy未定義を
 | PER-028 | Page Doodle write | 有効なPage lockを持つparticipant本人だけが、固定pen schemaのPage-local Doodle layerをexpected revision付きで作成・変更できる。Doodle Asset / Placement作成は拒否 |
 | PER-029 | Sticker place / reuse | 固定同梱Sticker、自作Photo切り抜きSticker、または同一Private Groupを対象とする作者の有効なreuse grantがあるStickerだけを新規配置できる。他作者のsource内容、author、Creditは変更不可 |
 | PER-030 | Photo cutout Sticker create | TECH GATE有効時もsource Photo owner本人だけ。端末処理を基準とし、他作者Photo、許可されていない外部送信、Gate未通過端末を拒否 |
+| PER-031 | Private Group content read | Group、Group Post、指定Private ZINE、Private Assetは、対象GroupのMembershipが正確に`active`で、要求対象から権威あるGroup帰属を解決できる場合だけ許可する。その他はresource不存在と同一のmetadata-freeな`NOT_FOUND`へfail-closedで写像する |
+
+### PER-031 Private visibility resolution
+
+- Groupは`groups.id`、Group Postは`posts.group_id`、Group ZINEは`zines.group_id`を権威ある対象Groupの証拠とする。「Current ZINEの選定」と「指定されたPrivate ZINEのread authorization」は別責務とする。
+- Private Assetは、アクセス対象となったPost、またはZINE / Page / Placement / AssetReferenceから続く権威あるprivate parent reference pathを要求する。bare Asset ID、object key、owner IDだけではreadを許可せず、別Groupに存在する別の参照は現在要求されたparent contextの権限を拡張しない。新しいAsset共有仕様は作らない。
+- 対象GroupのMembershipが正確に`active`の場合だけPrivate readを許可する。unauthenticated、Membership欠落、別Group Membership、inactive、unknown、その他すべてをfail-closedで拒否する。この要件は完全なMembership lifecycle vocabularyを追加せず、read許可条件だけを確定する。
+- unauthorizedとresource不存在は同一のmetadata-freeな`NOT_FOUND`とする。denialへGroup名、resource内容、resource種別、target ID、Group ID、Membership状態、拒否理由、存在確認情報を含めず、object ID差替えでも結果を変えない。TypeScript field名やHTTP mappingは、この意味を変えない範囲で後続local contract / Server packageが定義する。
 
 ## Public / Private boundary
 
-- 初期βではPublic route、publish mutation、public derivative生成をServer側でも無効にする。
+- Public route、publish mutation、public derivative生成、Public featureは現在OFFとし、現在のTST-004 local contractにPublic derivative分岐を含めない。
+- 友人10〜20人へのβ配布前にPublic実装準備を独立Work packageの必須対象とするが、準備はActivation承認ではない。
+- Activationには別の明示Decision、Completed ZINEに対するMemberの公開承認、Private制作データと分離したPublic Snapshot / derivative、取消し / takedown、法務・Privacy・Security・visual・Accessibilityの人間Reviewを必要とする。具体的な承認者、取消し、takedown、UI、schema、providerはTBDとする。
 - Client feature flagだけでPublicを有効化できないようにする。
 - Private production tableとPublic snapshot tableを分ける。
 - Public object keyからPrivate bucket pathを推測・取得できないようにする。
 - Public snapshot生成時に許可済みfield / derivativeだけcopyする。
+- Private Assetや元写真をPublic Readerへ直接公開しない。
 - Private signed URLをPublic HTMLやanalyticsへ保存しない。
 - Snapshot build失敗時に途中公開しない。
 - Takedown時はPublic routeをfail closedで隠す。
@@ -240,3 +251,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.6 | 2026-07-22 | DEC-022に基づきDoodle / Sticker作成・再利用Permission、Privacy、Threatを追加 |
 | 0.1.7 | 2026-07-22 | DEC-023に基づきPage Doodle、Photo切り抜き、同一Group Sticker再利用のPermission / Privacy境界を追加 |
 | 0.1.8 | 2026-08-03 | DEC-031に基づきVideo job-private staging、最小manifest、24時間local cleanupのPrivacy / Threat境界を追加 |
+| 0.1.9 | 2026-08-03 | DEC-032に基づきPER-031のPrivate帰属証拠、active-only read、metadata-free NOT_FOUNDとPublic準備 / Activation境界を追加 |

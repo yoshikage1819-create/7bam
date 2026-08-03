@@ -1,13 +1,13 @@
 # Decisions and Change Control
 
 **Status:** DRAFT  
-**Version:** 0.1.16
+**Version:** 0.1.17
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 重要意思決定、変更要求、承認履歴、変更手順  
 **Related documents:** [Product](product-scope-terms.md)、[Open items](open-items-risks-review.md)、[Index](../INDEX.md)  
 **Source references:** SRC-001〜SRC-003、外部公式調査  
-**Decision references:** DEC-001〜DEC-031
+**Decision references:** DEC-001〜DEC-032
 **Requirement IDs:** —（本書はDecision referenceとChange Requestを管理）
 
 ## Decision log
@@ -45,6 +45,7 @@
 | DEC-029 | 2026-07-30 | CONFIRMED | 新規コード実装では、指揮官Chatが一つの小さな指示文を作成し、Product Ownerが`C:\7bam`をRootとする可視Local terminalのCodex CLIへ投入する。CLIの全log・全Test出力・全diffはChatへ転送せず、結果、commit、変更file、検証、未確認事項、Risk、承認事項、Git状態だけを簡潔に返す。指揮官ChatはCLIを直接操作せず、CLI報告だけを信用せずにRepository、Git、変更hunk、対象Testを薄く独立再監査する。別Chat「コード」は使用しない | Ownerによる実行可視性とRepository検証型の安全性を維持しながら、CLI logの反復転送、正本文書の重複読取、全Test・巨大diffの重複処理による異常なtoken消費を抑えるため |
 | DEC-030 | 2026-07-31 | CONFIRMED / M5 GATE / EXTERNAL SETUP DEFERRED | 認証済みServer orchestrationがprocessed Clipと選択済みdevice-generated Thumbnailへopaqueなquarantine object keyとidempotency scopeを発行する。ClientのSHA-256・bytes申告は暫定値とし、isolated workerが保存済みbytesからSHA-256・bytesを独立再計算して権威ある検証結果を作る。ClipとThumbnailは一つのquarantine jobで結ぶ別々のimmutable objectとし、両方の合格後だけ各object key・SHA-256・bytesを維持して論理昇格する。どちらかの失敗、discard、orphan時は一組としてAccess拒否・冪等cleanupする。keyとevidenceへsource URI、filename、User / Group identifier、provider URLを含めない。provider、account、Secret、費用、upload、deployは承認しない | Client申告を信頼せず、選択済みThumbnailを保持し、検査済みobject identityとcleanupの一貫性を保ちながら、provider選定や外部設定を行わず次のlocal contract境界を確定するため |
 | DEC-031 | 2026-08-03 | CONFIRMED / M5 LOCAL CONTRACT / EXTERNAL SETUP DEFERRED | 測定専用harnessとproduction preparationを分離する。production preparationはprocessed Clipと選択済みThumbnailを一つのjob専用app-private stagingへ生成し、両fileのprovisional SHA-256・bytesを計算してから認証済みServerへjob発行を要求する。両Upload receipt確認後だけlocal stagingを削除し、discard時は即時、未完了時は最大24時間で一体cleanupする。初期βはforeground User retryだけとし、自動background Uploadを導入しない。Data ownershipは一つのVideo Asset aggregateを採用し、Clipをprimary object、Thumbnailをimmutable derivative、ProcessingJobをaggregateと両object identityのowner、UploadAttemptをactor・operation・Server発行idempotency scope・job・両Upload状態の結合点とする。両object合格前はPostを作らない。local contractとnegative testだけを次の実装範囲とし、provider、account、Secret、費用、Storage、Upload実行、DB migration、Server / worker runtime、deployは承認しない | cleanup-first測定責務を壊さず、片方だけの残存・重複retry・長期local保持・未承認schema推測を防ぎ、M5を外部操作前の安全なlocal境界で保留できるようにするため |
+| DEC-032 | 2026-08-03 | CONFIRMED / PRIVATE AUTHORIZATION / PUBLIC PREPARATION TARGET / ACTIVATION GATED | Private readの対象GroupはGroupでは`groups.id`、Group Postでは`posts.group_id`、Group ZINEでは`zines.group_id`を権威ある帰属証拠とする。Current ZINE選定と指定Private ZINEのread authorizationは別責務とする。Private Assetは、要求されたPost、またはZINE / Page / Placement / AssetReferenceから続く権威あるprivate parent reference pathで判定し、bare Asset ID、object key、owner IDだけでは許可しない。別Groupの別参照は現在要求されたparent contextの権限を拡張せず、新しいAsset共有仕様を作らない。Private readは対象GroupのMembershipが正確に`active`の場合だけ許可し、unauthenticated、Membership欠落、別Group、inactive、unknown、その他はfail-closedで拒否するが、完全なMembership lifecycle vocabularyは今回確定しない。unauthorizedとresource不存在は同一のmetadata-freeな`NOT_FOUND`へ写像し、Group名、resource内容・種別、target ID、Group ID、Membership状態、拒否理由、存在確認情報を含めず、object ID差替えでも同じ結果とする。TypeScript field名とHTTP mappingはこの意味を変えない範囲で後続packageに委ねる。現在のTST-004 local contractはPublic derivative分岐を扱わず、Public route、mutation、derivative生成、featureをOFFに保つ。友人10〜20人へのβ配布前にPublic実装準備を独立Work packageの必須対象とするが、準備はActivation承認ではない。Activationには別の明示Decision、Completed ZINEに対するMemberの公開承認、Private制作データと分離したPublic Snapshot / derivative、取消し / takedown、法務・Privacy・Security・visual・Accessibilityの人間Reviewを必要とし、Private Assetや元写真をPublic Readerへ直接公開しない。具体的な承認者、取消し、takedown、UI、schema、providerは今回確定しない | TST-004のGroup帰属、active Membership、existence-redaction境界を推測なしでlocal contractへ落とせるようにし、Private制作の安全性を維持したままPublic準備とActivationを分離するため |
 
 ## Decision対象
 
@@ -142,3 +143,4 @@ Decisionが撤回された場合は削除せずSUPERSEDEDにし、後継Decision
 | 0.1.14 | 2026-07-30 | DEC-029としてOwner投入型CLI handoff、簡潔な結果報告、薄い独立再監査を確定 |
 | 0.1.15 | 2026-07-31 | DEC-030としてServer発行identity、worker再計算、Clip / Thumbnailの二object一体Gateを確定 |
 | 0.1.16 | 2026-08-03 | DEC-031としてmeasurement / production分離、24時間local staging、foreground retry、hash / job順序、Video Asset aggregate ownershipを確定 |
+| 0.1.17 | 2026-08-03 | DEC-032としてPrivate readの帰属証拠、active-only Membership、metadata-free NOT_FOUND、Public配布前準備とActivation別Gateを確定 |

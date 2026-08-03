@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.10
+**Version:** 0.1.11
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-031
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-032
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -72,7 +72,9 @@ Local checkpoint status：
 
 - `M2-AUTH-01a` is complete at `d52db44`, with `672c589` as the commander audit correction: dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests only. It covers Invite expiry, revoked/invalid boundaries, redacted failure, duplicate Membership prevention, idempotency replay/conflict, mismatch-preserving later claim success, exact schemas, timestamps, immutability, and non-empty opaque identities without adding M4/M5 Gate state to Auth local state.
 - The final focused test passed 13/13; the full suite passed 163/163; typecheck and lint passed. M2 remains unpassed. Actual Auth, Supabase, Email OTP, Resend, DB, RLS, UI, and external communication remain unimplemented and unverified.
-- The next candidate is a read-only preflight for the TST-004 Private Group visibility / authorization / RLS boundary. It must distinguish a future local authorization contract from actual Supabase RLS; code, schema, migration, external Service, account, Secret, and network operations remain out of scope. No new Work package ID or RLS design is created here.
+- The read-only TST-004 preflight is complete. Its result was local authorization contract readiness `CANONICAL DECISION REQUIRED` for Group / object ownership resolution, Membership allow state, and denial-redaction semantics; actual Supabase RLS readiness was `NOT READY`.
+- `DEC-032` completes that canonical clarification: Group / Post / ZINE / Private Asset resolve through authoritative Group ownership evidence, only the target Group's exactly `active` Membership permits read, and unauthorized / nonexistent resources produce the same metadata-free `NOT_FOUND`.
+- The next candidate is only a dependency-free TST-004 local authorization contract and negative tests. Actual Supabase, RLS, DB, Storage, schema, migration, Server, UI, and network remain excluded, unimplemented, and unverified. No formal new Work package ID or RLS policy is created here.
 
 Scope：
 
@@ -179,14 +181,16 @@ Done when：
 Scope：
 
 - Private Completed Readerへの入口。
-- 初期βではPublic snapshot / Public Feedを無効化。
-- β進行中に別DecisionとReview Gateが通った場合だけPublicを追加。
+- Public snapshot / Public Feed、route、mutation、derivative生成、Public featureを現在OFFに維持。
+- 友人10〜20人へのβ配布前に、Public implementation preparationを独立Work packageの必須Gateとして扱う。準備はActivation承認ではない。
+- Activationには別の明示Decision、Completed ZINEに対するMemberの公開承認、Private制作データと分離したPublic Snapshot / derivative、取消し / takedown、法務・Privacy・Security・visual・Accessibilityの人間Reviewを必要とする。
 - 最小Profile。
 
 Done when：
 
-- 初期βではTST-044によりPublic UI / Server mutation / routeが無効。
-- 途中導入する場合はPublic approval / takedown / Privacy ReviewとTST-022〜024を追加Gateにする。
+- 現在はTST-044によりPublic UI / Server mutation / route / derivative生成が無効。
+- 配布前の独立Work packageで実装準備scopeを確定する。具体的な承認者、取消し、takedown、UI、schema、providerは推測しない。
+- Activation時はPublic approval / takedown / 法務・Privacy・Security・visual・Accessibility ReviewとTST-022〜024を追加Gateにし、Private Assetや元写真をPublic Readerへ直接公開しない。
 - Private最小Profileのvisual acceptance。
 - 個人Rankingなし。
 
@@ -350,3 +354,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.8 | 2026-08-03 | DEC-028〜031とM5-VP-04eの二object production handoff local contract Gateを反映 |
 | 0.1.9 | 2026-08-03 | `cab1f12` / `458c003`によるM5-VP-04e完了、未承認retry上限除去、11/11 commander audit、次の`M2-AUTH-01a` local contract候補を同期 |
 | 0.1.10 | 2026-08-03 | `d52db44` / `672c589`によるM2-AUTH-01a Invite claim local checkpoint完了と、TST-004読み取り専用preflight候補を同期 |
+| 0.1.11 | 2026-08-03 | TST-004読み取り専用preflightとDEC-032のcanonical clarification完了、次のbounded local contract候補、Public配布前準備 / Activation別Gateを同期 |

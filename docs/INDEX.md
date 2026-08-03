@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.13
+**Version:** 0.1.14
 **Last updated:** 2026-08-03
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-031
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-032
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -78,7 +78,8 @@
 - CONFIRMED：βログインはEmail OTP。
 - CONFIRMED：Group timezoneは作成時に設定し、β中は固定。
 - CONFIRMED：Completion Proposalの承認対象Memberは作成時snapshotで固定し、対象Member離脱時は取消す。
-- CONFIRMED：初期βはPublic OFF。途中導入は別DecisionとReview Gateが必要。
+- CONFIRMED / DEC-032：Private Group contentは権威あるGroup帰属と対象Groupの正確に`active`なMembershipだけでreadを許可し、unauthorized / nonexistentは同一のmetadata-freeな`NOT_FOUND`とする。
+- CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
 - CONFIRMED：Editorは60秒lease / 20秒heartbeat、切断時read-only。
@@ -134,3 +135,4 @@
 | 0.1.11 | 2026-07-31 | DEC-030に基づくVideo quarantine identityと二object一体Gateを重要Decisionへ追加 |
 | 0.1.12 | 2026-08-01 | M5 production handoff判断資料と非技術者向け進捗・実装計画への非正本ルートを追加 |
 | 0.1.13 | 2026-08-03 | DEC-031のM5 production preparation、local staging、foreground retry、Video Asset aggregate判断を反映 |
+| 0.1.14 | 2026-08-03 | DEC-032のPrivate visibility、metadata-free NOT_FOUND、Public配布前準備 / Activation別Gateを重要判断へ追加 |
