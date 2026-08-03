@@ -68,6 +68,10 @@ Done when：
 
 ## M-002 Auth・Invite・Group・Solo
 
+Current first local Photo β work package：
+
+- `M2-AUTH-01a`：dependency-freeなInvite claim / Membership local state contractとTST-001〜003のnegative / idempotency testだけを実装する。Supabase、Email OTP、Resend、RLS、schema / migration、UI、外部通信は含めない。TST-004以降は後続packageとする。
+
 Scope：
 
 - Supabase AuthのEmail OTP。
@@ -156,9 +160,10 @@ Scope：
 - job-private local staging、provisional SHA-256 / bytes、foreground retry、24時間local cleanup。
 - 一つのVideo Asset aggregate、二object ProcessingJob、UploadAttempt idempotency scope。
 
-Current next local work package：
+Local checkpoint status：
 
-- `M5-VP-04e`：dependency-freeなproduction handoff state contractとTST-081〜085相当のnegative testだけを実装する。Upload、Storage、schema / migration、Server、worker、provider、Secret、account、cost、deploy、measurement harness wiringは行わない。
+- `M5-VP-04e` is complete at `cab1f12`: dependency-free production handoff state contract and TST-081〜085 negative tests only. `458c003` removed the unapproved 32-attempt / 64-replay-receipt limits without replacing them with another fixed cap, and the commander focused audit passed 11/11 including 65 sequential explicit foreground User retries.
+- This local checkpoint does not pass M5 or enable Video. Upload、Storage、DB、Server、worker、provider、Secret、account、cost、deploy、measurement harness wiring remain unimplemented and unapproved.
 
 Done when：
 
@@ -341,3 +346,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle / StickerをM4 Scope、Work package、Acceptance Gateへ追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きfeasibility、同一Group再利用へM4を再分割 |
 | 0.1.8 | 2026-08-03 | DEC-028〜031とM5-VP-04eの二object production handoff local contract Gateを反映 |
+| 0.1.9 | 2026-08-03 | `cab1f12` / `458c003`によるM5-VP-04e完了、未承認retry上限除去、11/11 commander audit、次の`M2-AUTH-01a` local contract候補を同期 |

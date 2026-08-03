@@ -6,11 +6,11 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. Active work is the independent M-005 Video Gate. `M5-VP-01`, `M5-VP-02a`, `M5-VP-02b`, `M5-VP-03a`, `M5-VP-04a`, `M5-VP-04b`, `M5-VP-04c`, and the read-only `M5-VP-04d` audit are locally complete. The earlier seam preflight result `BLOCKED AS DESIGNED / SOURCE CONTRACT REQUIRED` led to `DEC-030` and the two-object local contract, but no runtime seam was added. `M5-VP-03a` remains a source-ready, fixture-only measurement harness pending native/device validation; `M5-VP-04c` remains a dependency-free quarantine job contract without Server, Upload, Storage, or worker runtime behavior.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility is on HOLD without being passed or rejected, and M4-DS-05 remains not started. The independent M-005 Video Gate local checkpoints through `M5-VP-04e` are complete, but M5 remains unpassed and Video remains OFF. `M5-VP-04e` is a dependency-free production handoff state contract without Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or runtime wiring. The next bounded Photo β candidate is `M2-AUTH-01a`.
 
 ## Current Objective
 
-Prepare one bounded Codex CLI instruction for `M5-VP-04e`, implementing only the dependency-free production handoff state contract and negative tests approved by `DEC-031`. Keep Video UI and M5 passage prohibited. Do not add Upload, Storage, schema / migration, Server, worker, provider, Secret, account, cost, deploy, or measurement-harness wiring. Visual design review of the existing Today, Group, Editor, and Reader mocks may continue in parallel.
+Prepare one bounded Codex CLI instruction for `M2-AUTH-01a`: a dependency-free Invite claim / Membership local state contract with only TST-001〜003 negative and idempotency tests. Do not add Supabase, Email OTP, Resend, RLS, schema / migration, UI, or external communication; TST-004以降 belong to later work packages. Keep M5 unpassed and Video OFF. Visual design review of the existing Today, Group, Editor, and Reader mocks may continue in parallel.
 
 ## Definition of Done
 
@@ -61,6 +61,8 @@ Prepare one bounded Codex CLI instruction for `M5-VP-04e`, implementing only the
 - `DEC-030`: Product Owner confirmed authenticated-Server-issued opaque quarantine identity, isolated-worker authoritative SHA-256 / byte recomputation, and a two-object Clip / selected-Thumbnail job that requires both objects to pass or be cleaned up atomically; no external setup was approved.
 - `16f9f82` / `M5-VP-04c`: the dependency-free quarantine lifecycle now models distinct Clip / Thumbnail object keys in one Server-issued job, provisional claims, authoritative worker recomputation, two-object promotion, atomic cleanup, deterministic idempotency, and exact fail-closed schemas while keeping M5 and all runtime operations OFF.
 - `M5-VP-04d` post-implementation seam audit: `M5-VP-02a`, `M5-VP-03a`, and `M5-VP-04c` remain deliberately unconnected; 37 focused tests pass and no App/runtime import exists. The result is `BLOCKED AS DESIGNED / PRODUCTION HANDOFF DECISION REQUIRED`.
+- `cab1f12` / `M5-VP-04e`: dependency-free production handoff state contract and TST-081〜085 negative tests now model production-only job-private Clip / Thumbnail / manifest staging, provisional claims, authenticated-Server job binding, foreground User retry, two receipts before cleanup, 24-hour retention, zero-residue evidence, exact schemas, and deterministic idempotency. M5 remains unpassed and Video remains OFF; no runtime or external operation was added.
+- `458c003` / `M5-VP-04e` commander audit correction: removed the unapproved 32-attempt and 64-replay-receipt limits without replacing them with another fixed cap. The focused contract audit passed 11/11, including 65 sequential explicit foreground User retries with unique identities, idempotency keys, and non-regressing timestamps.
 - [`M5 production handoff decision brief`](M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md): Product Owner approved all five recommendations on 2026-08-03; the durable decision is recorded as `DEC-031` without adding code, schema, provider, Upload, or runtime behavior.
 - [`Plain-language project progress and implementation plan`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md): a non-technical snapshot now explains completed work, unfinished work, the implementation sequence, and the five useful visual-designer collaboration points. The first collaboration point is now, before the mock UI hardens.
 - [`2026-08-01 phase checkpoint`](../handoffs/2026-08-01-0006-project-handoff.md): a Repository-verified handoff records the current M4/M5 Gate state, decision blocker, designer timing, Git baseline, validation evidence, and next actions.
@@ -71,8 +73,8 @@ Prepare one bounded Codex CLI instruction for `M5-VP-04e`, implementing only the
 
 ## In Progress
 
-- No implementation mutation is active after the commander audit of `M5-VP-04c`.
-- The next M5 action is one bounded `M5-VP-04e` Codex CLI instruction for the dependency-free production handoff state contract and TST-081〜085 negative boundaries.
+- No implementation mutation is active after the `M5-VP-04e` closeout.
+- The next bounded Photo β candidate is `M2-AUTH-01a`: a dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests only. Supabase, Email OTP, Resend, RLS, schema / migration, UI, and external communication remain out of scope; TST-004以降 are later work packages.
 - Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
@@ -83,17 +85,16 @@ Prepare one bounded Codex CLI instruction for `M5-VP-04e`, implementing only the
 - Human review remains required for cutout edge quality and final visual acceptance.
 - The first local Spike codec/container/resolution/color/Thumbnail target and quarantine cleanup deadlines are approved, but a hard byte ceiling, frame-rate allowlist, audio channel/sample-rate allowlist, deadline-breach handling, and several failure/retry details remain TBD.
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
-- `DEC-031` resolves the local production preparation and data-ownership boundary, but no production handoff state contract exists yet. The measurement harness remains cleanup-first and must not be connected to Upload.
+- `DEC-031` local production preparation and data-ownership boundary is implemented by `M5-VP-04e`, but this does not authorize runtime Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or measurement-harness wiring. The measurement harness remains cleanup-first and must not be connected to Upload.
 - The approved local contract does not authorize a hard `maxBytes` policy, provider protocol, Upload execution, Storage, physical schema / migration, Server / worker runtime, or external integration.
 
 ## Next Actions
 
-1. Commit the approved `DEC-031` checkpoint and governance documents without protected concurrent-work files.
-2. Write one bounded `M5-VP-04e` Codex CLI instruction for a dependency-free production-handoff state contract and TST-081〜085 negative tests. Do not add Upload, Storage, schema / migration, Server runtime, provider, Secret, account, cost, deploy, or measurement-harness wiring.
-3. Product Owner submits that instruction to Codex CLI in a visible local terminal and returns only the compact result. Commander performs a thin Repository, commit, hunk, focused-test, and Git audit.
-4. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
-5. After reaching the safe local M5 boundary, return active implementation to the Photo beta foundation: Auth, Private Group, daily Theme, Photo upload/Post, and permission/RLS boundaries.
-6. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
+1. Write one bounded `M2-AUTH-01a` Codex CLI instruction for a dependency-free Invite claim / Membership local state contract and TST-001〜003 negative/idempotency tests only.
+2. Product Owner submits that instruction to Codex CLI in a visible local terminal and returns only the compact result. Commander performs a thin Repository, commit, hunk, focused-test, and Git audit.
+3. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
+4. Continue the Photo β foundation after `M2-AUTH-01a` through later packages for TST-004以降, Supabase, Email OTP, Resend, RLS, schema / migration, UI, and external communication only when separately scoped and approved.
+5. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
 
 ## Active Decisions
 
@@ -116,6 +117,12 @@ Prepare one bounded Codex CLI instruction for `M5-VP-04e`, implementing only the
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 
 ## Verification Status
+
+M5-VP-04e closeout on 2026-08-03:
+
+- `cab1f12` added only `src/video/videoProductionHandoff.ts` and `tests/video-production-handoff.test.mjs`; `458c003` modified only those same files to remove unapproved retry/replay caps and add the 65-retry regression.
+- Commander focused audit of the final contract passed 11/11. The local state contract remains dependency-free and does not execute Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or external operations.
+- This documentation-only closeout does not rerun code tests. M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains feature OFF.
 
 Decision recording on 2026-08-03:
 
