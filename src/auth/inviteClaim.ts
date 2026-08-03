@@ -64,11 +64,7 @@ export type InviteClaimState = {
   claimReceipts: readonly ClaimReceipt[];
   invite: ResolvedInviteIdentity;
   lastEventAtMs: number;
-  m4Ds04Status: 'hold-unpassed';
-  m4Ds05Status: 'not-started';
-  m5Passed: false;
   memberships: readonly InviteMembership[];
-  videoFeatureEnabled: false;
 };
 
 export type InviteClaimEvent = {
@@ -128,11 +124,7 @@ const stateKeys = [
   'claimReceipts',
   'invite',
   'lastEventAtMs',
-  'm4Ds04Status',
-  'm4Ds05Status',
-  'm5Passed',
   'memberships',
-  'videoFeatureEnabled',
 ] as const;
 const eventKeys = [
   'authenticatedUserIdentity',
@@ -227,12 +219,7 @@ export function transitionInviteClaim(
       },
     );
   }
-  if (
-    current.invite.status !== 'opened' ||
-    event.inviteIdentity !== current.invite.identity ||
-    event.authenticatedUserIdentity !==
-      current.invite.invitedUserIdentity
-  ) {
+  if (current.invite.status !== 'opened') {
     return recordedFailure(
       current,
       event,
@@ -242,6 +229,18 @@ export function transitionInviteClaim(
         ...current.invite,
         status: 'invalid',
       },
+    );
+  }
+  if (
+    event.inviteIdentity !== current.invite.identity ||
+    event.authenticatedUserIdentity !==
+      current.invite.invitedUserIdentity
+  ) {
+    return recordedFailure(
+      current,
+      event,
+      fingerprint,
+      'invalid',
     );
   }
   if (
@@ -309,10 +308,6 @@ export function validateInviteClaimState(
     !validateResolvedInvite(value.invite) ||
     !isTimestamp(value.lastEventAtMs) ||
     value.lastEventAtMs < value.invite.issuedAtMs ||
-    value.m4Ds04Status !== 'hold-unpassed' ||
-    value.m4Ds05Status !== 'not-started' ||
-    value.m5Passed !== false ||
-    value.videoFeatureEnabled !== false ||
     !validateMemberships(value.memberships, value.lastEventAtMs) ||
     !validateClaimReceipts(value.claimReceipts)
   ) {
@@ -420,10 +415,16 @@ function validateInviteTimeline(
   invite: ResolvedInviteIdentity,
   lastEventAtMs: number,
 ): boolean {
-  const openedIsValid =
+  if (
     invite.openedAtMs !== null &&
-    invite.openedAtMs >= invite.issuedAtMs &&
-    invite.openedAtMs <= lastEventAtMs;
+    (invite.openedAtMs < invite.issuedAtMs ||
+      invite.openedAtMs > lastEventAtMs ||
+      invite.openedAtMs >= invite.expiresAtMs)
+  ) {
+    return false;
+  }
+  const openedIsValid =
+    invite.openedAtMs !== null;
   const hasNoClaim =
     invite.claimedAtMs === null &&
     invite.membershipIdentity === null;
@@ -480,7 +481,10 @@ function validateMemberships(
     ) {
       return false;
     }
-    const relation = `${membership.groupIdentity}\u0000${membership.userIdentity}`;
+    const relation = JSON.stringify([
+      membership.groupIdentity,
+      membership.userIdentity,
+    ]);
     if (
       identities.has(membership.identity) ||
       relations.has(relation)
@@ -625,13 +629,9 @@ function makeState(value: InviteClaimState): InviteClaimState {
     ),
     invite: { ...value.invite },
     lastEventAtMs: value.lastEventAtMs,
-    m4Ds04Status: 'hold-unpassed',
-    m4Ds05Status: 'not-started',
-    m5Passed: false,
     memberships: value.memberships.map((membership) => ({
       ...membership,
     })),
-    videoFeatureEnabled: false,
   });
 }
 
@@ -673,10 +673,7 @@ function canonicalize(
 }
 
 function isOpaqueIdentity(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(value)
-  );
+  return typeof value === 'string' && value.length > 0;
 }
 
 function isNullableOpaqueIdentity(

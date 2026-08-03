@@ -44,11 +44,7 @@ function openedState(overrides = {}) {
     claimReceipts: [],
     invite: invite(),
     lastEventAtMs: openedAtMs,
-    m4Ds04Status: 'hold-unpassed',
-    m4Ds05Status: 'not-started',
-    m5Passed: false,
     memberships: [],
-    videoFeatureEnabled: false,
     ...overrides,
   };
 }
@@ -137,10 +133,6 @@ test('TST-001: one valid opened Invite creates one active Membership for the aut
   });
   assert.equal('role' in transition.state.memberships[0], false);
   assert.equal('admin' in transition.state.memberships[0], false);
-  assert.equal(transition.state.m5Passed, false);
-  assert.equal(transition.state.videoFeatureEnabled, false);
-  assert.equal(transition.state.m4Ds04Status, 'hold-unpassed');
-  assert.equal(transition.state.m4Ds05Status, 'not-started');
   assert.equal(Object.isFrozen(transition.state), true);
   assert.equal(validateInviteClaimState(transition.state), true);
   assert.equal(validateInviteClaimEvent(event), true);
@@ -195,6 +187,73 @@ test('TST-002: the last instant before expiry is valid and the exact deadline is
   assertRedactedFailure(atDeadline.result, 'expired');
   assert.equal(atDeadline.state.invite.status, 'expired');
   assert.equal(atDeadline.state.memberships.length, 0);
+});
+
+test('TST-002: an authenticated User mismatch is redacted and idempotent without invalidating a later valid claim', () => {
+  const wrongUser = claimEvent({
+    authenticatedUserIdentity: 'user_wrong',
+    idempotencyKey: 'claim_wrong_user',
+    occurredAtMs: 1_300,
+  });
+  const rejected = transitionInviteClaim(openedState(), wrongUser);
+
+  assertRedactedFailure(rejected.result, 'invalid');
+  assert.equal(rejected.state.invite.status, 'opened');
+  assert.equal(rejected.state.memberships.length, 0);
+  assert.equal(rejected.state.claimReceipts.length, 1);
+
+  const replay = transitionInviteClaim(
+    rejected.state,
+    structuredClone(wrongUser),
+  );
+  assert.deepEqual(replay.result, rejected.result);
+  assert.strictEqual(replay.state, rejected.state);
+  assert.equal(replay.state.claimReceipts.length, 1);
+
+  const accepted = transitionInviteClaim(
+    rejected.state,
+    claimEvent({
+      idempotencyKey: 'claim_after_wrong_user',
+      occurredAtMs: 1_400,
+    }),
+  );
+  assert.equal(accepted.result.ok, true);
+  assert.equal(accepted.state.invite.status, 'claimed');
+  assert.equal(accepted.state.memberships.length, 1);
+  assert.equal(validateInviteClaimState(accepted.state), true);
+});
+
+test('TST-002: a wrong Invite identity leaves the opened Invite available for a later correct claim', () => {
+  const wrongInvite = claimEvent({
+    idempotencyKey: 'claim_wrong_invite',
+    inviteIdentity: 'invite_wrong',
+    occurredAtMs: 1_300,
+  });
+  const rejected = transitionInviteClaim(
+    openedState(),
+    wrongInvite,
+  );
+
+  assertRedactedFailure(rejected.result, 'invalid');
+  assert.equal(rejected.state.invite.status, 'opened');
+  assert.equal(rejected.state.memberships.length, 0);
+  const replay = transitionInviteClaim(
+    rejected.state,
+    structuredClone(wrongInvite),
+  );
+  assert.deepEqual(replay.result, rejected.result);
+  assert.strictEqual(replay.state, rejected.state);
+
+  const accepted = transitionInviteClaim(
+    rejected.state,
+    claimEvent({
+      idempotencyKey: 'claim_after_wrong_invite',
+      occurredAtMs: 1_400,
+    }),
+  );
+  assert.equal(accepted.result.ok, true);
+  assert.equal(accepted.state.memberships.length, 1);
+  assert.equal(validateInviteClaimState(accepted.state), true);
 });
 
 test('TST-003: exact replay returns the first result without adding a Membership, while changed content conflicts', () => {
@@ -310,10 +369,6 @@ test('state, event, and result schemas reject missing, extra, unknown, and contr
       ...validState,
       invite: { ...validState.invite, status: 'unknown' },
     },
-    { ...validState, m5Passed: true },
-    { ...validState, videoFeatureEnabled: true },
-    { ...validState, m4Ds04Status: 'passed' },
-    { ...validState, m4Ds05Status: 'started' },
   ]) {
     assert.equal(validateInviteClaimState(invalidState), false);
     assertRedactedFailure(
@@ -403,6 +458,72 @@ test('timestamps reject NaN, Infinity, negatives, and regression', () => {
     }),
   ]) {
     assert.equal(validateInviteClaimState(invalidState), false);
+  }
+});
+
+test('revoked and invalid states reject non-null opened timestamps outside the Invite timeline', () => {
+  for (const status of ['revoked', 'invalid']) {
+    for (const invalidOpenedAtMs of [
+      issuedAtMs - 1,
+      1_301,
+      expiresAtMs,
+    ]) {
+      const state = terminalState(status);
+      assert.equal(
+        validateInviteClaimState({
+          ...state,
+          invite: invite({
+            openedAtMs: invalidOpenedAtMs,
+            status,
+          }),
+        }),
+        false,
+      );
+    }
+  }
+});
+
+test('opaque identities and idempotency keys accept non-empty punctuation without a character allowlist', () => {
+  const state = openedState({
+    invite: invite({
+      groupIdentity: 'group:alpha/v1',
+      identity: 'invite.alpha?opaque=1',
+      invitedUserIdentity: 'user+invited@example.invalid',
+    }),
+  });
+  const event = claimEvent({
+    authenticatedUserIdentity: 'user+invited@example.invalid',
+    idempotencyKey: 'claim/request:alpha?retry=0',
+    inviteIdentity: 'invite.alpha?opaque=1',
+    membershipIdentity: 'membership#alpha@group',
+  });
+
+  assert.equal(validateInviteClaimState(state), true);
+  assert.equal(validateInviteClaimEvent(event), true);
+  const transition = transitionInviteClaim(state, event);
+  assert.equal(transition.result.ok, true);
+  assert.equal(
+    transition.result.groupIdentity,
+    'group:alpha/v1',
+  );
+  assert.equal(
+    transition.result.membershipIdentity,
+    'membership#alpha@group',
+  );
+
+  for (const field of [
+    'authenticatedUserIdentity',
+    'idempotencyKey',
+    'inviteIdentity',
+    'membershipIdentity',
+  ]) {
+    assert.equal(
+      validateInviteClaimEvent({
+        ...event,
+        [field]: '',
+      }),
+      false,
+    );
   }
 });
 
