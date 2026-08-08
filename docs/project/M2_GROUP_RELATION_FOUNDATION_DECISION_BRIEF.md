@@ -1,16 +1,30 @@
 # Group relation foundation technical decision brief
 
-**Status:** PROPOSED TECHNICAL DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED
+**Status:** PARTIALLY APPROVED INPUT / DECISIONS 1-6 RECORDED AS DEC-038 / DOCKER OPERATIONS SEPARATELY GATED / NOT SOURCE OF TRUTH
 
-**Authority:** このbriefは未承認の判断入力であり、正本ではありません
+**Authority:** このbriefは承認済み入力の説明資料であり、正本ではありません
 
 **Audience:** Product Owner
 
 **Official-source confirmation date:** 2026-08-08
 
-この文書は正式Decisionではなく、正式Work packageでもありません。schema／SQL／migration／RLS実装開始の承認ではなく、Dockerのinstall／起動／image download承認でも、Supabase接続承認でもありません。既存の`DEC-035`、`DEC-036`、`DEC-037`を変更・拡張しません。
+この文書は正式Decisionではなく、正式Work packageでもありません。判断1〜6の正式記録は`DEC-038`であり、本briefはそれを置き換えません。schema／SQL／migration／RLS実装開始の承認ではなく、Dockerのinstall／起動／image download承認でも、Supabase接続承認でもありません。`DEC-038`は既存の`DEC-035`、`DEC-036`、`DEC-037`を変更・拡張しません。
 
 actual RLSは`NOT READY`、M2はunpassedのままです。本briefは、relation foundation（User、Group、Membershipの関係をDatabaseへ置く最初の土台）を実装する前に必要な6技術判断と、別承認にするDocker-compatible local runtime境界を説明するだけです。
+
+## 2026-08-08の承認・確認記録
+
+Product Owner承認原文：`判断1〜6の推奨案を承認する。`
+
+判断1〜6は`DEC-038`として記録済みです。判断1〜6の下記推奨本文は、開始時HEAD `48510bb6fa2ac8c3e298e99629a1b88d2a6b8036`から変更していません。
+
+DockerについてのProduct Owner回答原文：`Dockerについてはinstalled-stateの読み取り専用確認だけを承認する。install、起動、image download、local container／volume作成は承認しない。`
+
+- 承認済みで完了：installed-stateの読み取り専用確認だけ。
+- 読み取り結果：Docker CLI、Docker Desktop実行ファイル、bundled CLI、Docker service／process／登録済みアプリは未検出。WSL commandは存在し、WSL詳細状態は権限制限で未確認。
+- 解釈：Dockerは未インストールの可能性が高いが、未検出だけで未インストールとは断定しない。
+- 未承認・未実行：権限昇格、install、起動、image download、local container／volume作成、cleanup。
+- 判断7は`DEC-038`へ含めません。Docker-compatible runtimeが利用可能になるまでrelation-foundation実装を開始しません。次の判断はDocker install可否であり、install、起動、image download、container作成は引き続き個別承認です。
 
 ## 短い用語説明
 
@@ -64,6 +78,8 @@ actual RLSは`NOT READY`、M2はunpassedのままです。本briefは、relation
 | 5. current status | current relationに最小active／nonactive marker | 完全なProduct status語彙を先に物理固定しない |
 | 6. local DB test／guard | 既存CLI＋pgTAP第一候補＋強制local guard | structural testにclient SDKを増やさず、remote誤実行を先に止める |
 | 7. Docker境界 | installed-state確認からcleanupまでを個別承認 | install、起動、network、disk、費用条件を一括承認にしない |
+
+判断7の推奨はDocker運用の説明として残しますが、正式Decisionへは含めません。2026-08-08に実施済みなのはinstalled-stateの読み取り専用確認だけであり、結果と未承認範囲は本brief冒頭の承認・確認記録を参照します。
 
 ## 判断1：physical ID type
 
@@ -472,6 +488,8 @@ Docker操作をまだ行わず、local-only guard仕様、test lifecycle、corru
 - [PostgreSQL 17: Transactions](https://www.postgresql.org/docs/17/tutorial-transactions.html)
 
 ## 判断7：Docker-compatible local runtime境界
+
+**記録状態（2026-08-08）：** 判断7は`DEC-038`へ含めません。installed-stateの読み取り専用確認だけが承認・完了済みで、Docker CLI、Docker Desktop実行ファイル、bundled CLI、Docker service／process／登録済みアプリは未検出でした。WSL commandは存在し、詳細状態は権限制限で未確認です。Dockerは未インストールの可能性が高いものの断定せず、install、起動、image download、container／volume作成、cleanup、権限昇格は未承認・未実行のままです。
 
 ### 1. 判断すること
 

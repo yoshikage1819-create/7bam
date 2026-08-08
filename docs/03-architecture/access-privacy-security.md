@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.14
+**Version:** 0.1.15
 **Last updated:** 2026-08-08
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-037
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-038
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -230,6 +230,12 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 - unauthorizedとnonexistentはDB / RLSでともに0 row相当とし、App / Serverで同一のmetadata-freeな`NOT_FOUND`へ変換する。service role等による存在確認fallbackを行わず、HTTP status / field名は未確定とする。
 - negative testはunauthenticated、非Member、別Group、inactive、missing、duplicate、contradiction、Auth mapping欠落、tombstone、object ID差替え等を含み、local contract合格をactual RLS合格の代替にしない。fixture / harnessは未確定で、actual RLSは`NOT READY`、M2は未合格のままとする。
 
+### DEC-038 relation foundation security boundary
+
+- Auth削除は認証済みServer workflowが明示detachを先に行い、Auth mapping→Auth identityの`SET NULL`相当を第二防御にする候補とする。mapping欠落はfail-closedであり、Email一致だけの自動relinkを行わない。既発行JWT、中途失敗、Audit、retry、recoveryの具体的実装は未確定である。
+- current Membership→domain User／Groupへの`RESTRICT`相当、domain dataへの`CASCADE`禁止、exact activeだけのauthorization、nonactive／missing／unknown／duplicate／contradictionのdenyを維持する。User／Group pairごとのcurrent一件、複数Group所属、User単独unique禁止、statusをunique keyへ含めない。
+- local DB testはlocal disposable DBだけを対象とし、remote／linked環境で実行不能なguardを必須にする第一候補である。local contractやDB structural testはactual RLSの証明ではなく、RLS、grant、helper、`SECURITY DEFINER`、service roleのMobile配置は今回実装しない。
+
 ## Secret management
 
 - env file、source、screenshot、issue、chatへproduction secretを貼らない。
@@ -304,3 +310,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.12 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteのsecret / log境界、RLS / Server transaction責任分担、両層negative integration test要件を追加 |
 | 0.1.13 | 2026-08-08 | DEC-036に基づきAccount削除時のdomain User tombstone、active-only現在Membership、重複・矛盾fail-closed、非active保持とcascade禁止を追加 |
 | 0.1.14 | 2026-08-08 | DEC-037に基づきAuth mapping、exact-one Group read、non-exposed helper、minimum grants、metadata-free denial、negative-test境界を追加 |
+| 0.1.15 | 2026-08-08 | DEC-038に基づきAuth detach二層防御、delete action候補、active-only marker、local-only test guard境界を追加 |

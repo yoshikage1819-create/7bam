@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.19
+**Version:** 0.1.20
 **Last updated:** 2026-08-08
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-037
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-038
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -47,6 +47,7 @@
 | M2 Supabase boundary | [M2 Supabase boundary decision brief](project/M2_SUPABASE_BOUNDARY_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-035 / NOT SOURCE OF TRUTH |
 | M2 Group membership safety boundary | [M2 Group RLS product decision brief](project/M2_GROUP_RLS_PRODUCT_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH |
 | M2 Group RLS technical boundary | [M2 Group RLS technical decision brief](project/M2_GROUP_RLS_TECHNICAL_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-037 / NOT SOURCE OF TRUTH |
+| M2 Group relation foundation | [M2 Group relation foundation technical decision brief](project/M2_GROUP_RELATION_FOUNDATION_DECISION_BRIEF.md) | PARTIALLY APPROVED INPUT / DECISIONS 1-6 RECORDED AS DEC-038 / DOCKER OPERATIONS SEPARATELY GATED / NOT SOURCE OF TRUTH |
 | 非技術者向け進捗・実装計画・デザイナー参加時期 | [Plain-language project progress](project/PROJECT_PROGRESS_PLAIN_LANGUAGE.md) | DERIVED SNAPSHOT / NOT SOURCE OF TRUTH |
 
 ## 作業別に読む順番
@@ -89,6 +90,7 @@
 - CONFIRMED / DEC-035 / LOCAL PREPARATION ONLY / EXTERNAL SETUP DEFERRED：Private Solo Completionのowner明示操作とrevision固定、Email recipient-bound one-time Invite lifecycle、Private row readのRLSと複数row mutationの認証済みServer transaction分担、Git migrationによるlocalからisolated stagingへの段階準備を確定する。物理schema、SQL、RLS policy、Server function、dependency、Supabase / Resend接続は未実装で、actual RLSは`NOT READY`、M2は未合格のままとする。
 - CONFIRMED / DEC-036 / GROUP MEMBERSHIP SAFETY BOUNDARY / IMPLEMENTATION DEFERRED：Auth削除時はLogin / Sessionを即時失効し、作品・Membership・Auditとの整合に必要なdomain Userを個人情報最小化tombstoneとして必要期間保持する。UserとGroupの現在Membershipは一つだけとし履歴と分離する。重複・矛盾を自動選択せず、正確に`active`な現在Membershipだけをauthorization evidenceとして許可する。物理schema、完全なlifecycle、修復実装は未確定で、`DEC-012`、`RSK-016`、M2とactual RLSのGateを変更しない。
 - CONFIRMED / DEC-037 / GROUP RLS TECHNICAL BOUNDARY / IMPLEMENTATION DEFERRED：stable domain Userとnullable unique Auth mapping、User／Group組合せごとのcurrent Membership一件と別history／Audit、write重複防止とread exact-one、non-exposed boolean helper第一候補、最小grantとinternal境界、metadata-free denial、既存Test IDでのnegative matrix、additive first migrationを技術境界とする。Userは複数Groupへ所属できる。物理field／relation／FK、helper security mode、SQL、RLS、migration、test harnessは未確定・未実装で、actual RLSは`NOT READY`、全Gateを維持する。
+- CONFIRMED / DEC-038 / GROUP RELATION FOUNDATION TECHNICAL BOUNDARY / IMPLEMENTATION DEFERRED：Database生成random UUID v4、domain User内nullable unique Auth mapping、認証済みServer detachと`SET NULL`相当の二層防御、Membership→domain User／Groupの`RESTRICT`相当とAuth mapping→Auth identityの`SET NULL`相当、最小active／nonactive marker、existing Supabase CLI＋pgTAP第一候補とremote／linkedで実行不能なlocal-only guardを確定する。User／Group組合せごとのcurrent一件、複数Group所属、User単独unique禁止、statusをunique keyへ含めない境界を維持し、物理名、SQL、migration、RLS、function、pgTAP file、commandは未実装とする。Dockerのinstalled-state読み取り確認は完了したがDocker未検出は未installの可能性を示すだけで断定せず、install／起動／image download／container・volume作成／cleanupは別承認のままとする。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -151,3 +153,4 @@
 | 0.1.17 | 2026-08-04 | DEC-035のPrivate Solo Completion、Invite lifecycle、RLS / Server責任、migration / environment境界を重要判断とbrief routeへ追加 |
 | 0.1.18 | 2026-08-08 | DEC-036のdomain User tombstone、現在Membership / 履歴分離、重複・矛盾fail-closed、active-only lifecycle境界とbrief routeを追加 |
 | 0.1.19 | 2026-08-08 | DEC-037のGroup RLS technical boundary、承認済みbrief route、implementation-deferred Gateを追加 |
+| 0.1.20 | 2026-08-08 | DEC-038のGroup relation foundation技術境界、Docker読み取り確認結果と別操作Gate、partial-approved brief routeを追加 |

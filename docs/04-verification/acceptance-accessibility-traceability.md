@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.15
+**Version:** 0.1.16
 **Last updated:** 2026-08-08
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-037
+**Decision references:** DEC-001〜DEC-038
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -173,6 +173,8 @@ DEC-036は新しいTest IDを作らず、TST-003で現在Membership一件・履�
 
 DEC-037は新しいTest IDを作らず、TST-003でUser / Group組合せごとのcurrent一件、複数Group所属、write重複防止を追跡し、TST-004でexact-one active read、unauthenticated、非Member、別Group、inactive、missing、duplicate、contradiction、Auth mapping欠落、tombstone、object ID差替え、unauthorized / nonexistentの同一外部結果を追跡する。TST-046でAuth mapping切離しとdomain User保持、TST-061でgrant、RLS、non-exposed helper、synthetic data、isolated staging、migration / forward-fix境界を追跡する。helperのcross-Group misuse、`anon` / `PUBLIC`直接呼出し、service roleによる存在確認fallback禁止もnegative integration対象とする。Production constraintを弱めないfixture、pgTAP / 別harness、HTTP status / field名は未確定で、local contract合格をactual RLS合格の代替にしない。
 
+DEC-038は新しいTest IDを作らず、TST-003でDatabase生成opaque identity、User / Group組合せごとのcurrent一件、User単独uniqueを使わない複数Group所属、statusをunique keyへ含めないwrite境界を追跡する。TST-004でexact active以外のdeny、TST-046でAuth detach、mapping欠落、tombstone、domain dataへのcascade禁止、TST-061でlocal disposable DB、remote／linked実行不能guard、corruption fixture cleanupを追跡する。既存Test IDの追跡は実装・pgTAP file・commandを作成せず、local contract合格をactual RLS合格の代替にしない。
+
 ## Accessibility requirements
 
 基準：WCAG 2.2 AAを最低目標とする。https://www.w3.org/TR/WCAG22/
@@ -279,3 +281,4 @@ DEC-037は新しいTest IDを作らず、TST-003でUser / Group組合せごと�
 | 0.1.13 | 2026-08-04 | DEC-035に基づきTST-034の最小Private Solo Completion、recipient-bound Invite lifecycle、RLS / Server negative integration、migration / rollback追跡を既存Test ID内で具体化 |
 | 0.1.14 | 2026-08-08 | DEC-036の現在Membership一件・履歴分離、重複・矛盾fail-closed、domain User tombstone、active-only / nonactive保持境界を既存Test IDへ同期 |
 | 0.1.15 | 2026-08-08 | DEC-037の複数Group所属、exact-one、Auth mapping、helper / grant / denial、negative matrix、additive migration境界を既存Test IDへ同期 |
+| 0.1.16 | 2026-08-08 | DEC-038のidentity、Auth detach、delete action、active-only、local-only guard境界を既存Test IDへ同期 |

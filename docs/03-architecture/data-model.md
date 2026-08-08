@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.13
+**Version:** 0.1.14
 **Last updated:** 2026-08-08
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-037
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-038
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -245,6 +245,13 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - 正常writeでは同じUser / Groupのcurrent重複を作らせず、authorization readでも該当current evidenceがexact-oneで、その一件だけが正確に`active`であることを要求する。duplicate active、active＋nonactive contradiction、mapping欠落、tombstoned Userはfail-closedとする。
 - constraint / index、current / historyの物理relation、mapping表現、status vocabulary、再参加transition、corruption fixtureは未確定であり、既存Physical schema candidateを確定済みに格上げしない。actual RLSは`NOT READY`のままとする。
 
+### DEC-038 relation foundation physical-candidate boundary
+
+- User、Group、Membershipのphysical IDはDatabase生成random UUID v4を第一候補とし、Auth identityと同じidentityにしない。具体的な型名、生成式、field名、constraint名、migrationは未確定である。
+- 最小βはdomain User内のnullable unique Auth mappingを第一候補とする。mapping欠落、duplicate、tombstoneはfail-closedであり、Email一致だけの自動relinkを行わない。独立mapping relationはmulti-identity、複数provider、mapping履歴が必要になった場合だけ再判断する将来候補である。
+- current Membership→domain User／Groupは`RESTRICT`相当、Auth mapping→Auth identityは`SET NULL`相当を第一候補とし、domain User、Membership、Group、作品、Auditへの`CASCADE`を使わない。物理FK、delete action、完全削除lifecycleは未実装である。
+- current Membershipはauthorization用の最小active／nonactive markerを第一候補とし、exact activeだけを許可する。User／Group組合せごとのcurrent一件、User単独unique禁止、一つのUserの複数Group所属、statusをunique keyへ含めない境界を維持する。完全status vocabulary、enum、history event、再参加transition、retentionは未確定である。
+
 ## Index candidate
 
 - memberships(group_id, user_id, status)。
@@ -290,3 +297,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.11 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteの論理relation、lifecycle、creation idempotency、最小Audit境界を追加し、物理schema候補を未確定のまま維持 |
 | 0.1.12 | 2026-08-08 | DEC-036に基づきdomain User tombstone、現在Membership / 履歴分離、重複・矛盾拒否、active-only authorizationと非active保持の論理境界を追加 |
 | 0.1.13 | 2026-08-08 | DEC-037に基づきstable domain User / nullable unique Auth mapping、User / Group組合せごとのcurrent一件、read exact-oneの論理境界を追加 |
+| 0.1.14 | 2026-08-08 | DEC-038に基づきUUID v4、nullable unique mapping、FK delete action、最小active／nonactive markerのphysical-candidate境界を追加 |

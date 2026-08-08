@@ -1,13 +1,13 @@
 # Technical Decisions and Service Boundaries
 
 **Status:** DRAFT  
-**Version:** 0.1.6
+**Version:** 0.1.7
 **Last updated:** 2026-08-08
 **Owner:** Technical reviewer / Product Owner  
 **Canonical responsibility:** 技術構成、Service境界、環境、CI、Error・Idempotencyの技術原則  
 **Related documents:** [Data model](data-model.md)、[Security](access-privacy-security.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001、Expo / Supabase / Resend / OWASP / OpenAI公式資料  
-**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037
+**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037〜DEC-038
 **Requirement IDs:** ARC-001〜ARC-014
 
 ## 推奨Stack
@@ -154,6 +154,17 @@ Account、Project、region、plan、billing、CLI version、具体的directory /
 
 DEC-037はschema、table、column、field、constraint、index、SQL、migration file、RLS policy、function、pgTAP、runtime、外部接続を実装・承認しない。Actual RLSは`NOT READY`、M2は未合格のままとする。
 
+### DEC-038 Group relation foundation technical boundary
+
+1. User、Group、Membershipのphysical IDはDatabase生成random UUID v4を第一候補とし、Auth identityとは別にする。型名、生成式、物理名、migrationは未確定である。
+2. 最小βはdomain User内のnullable unique Auth mappingを第一候補とし、独立mapping relationはmulti-identity、複数provider、mapping履歴が必要になった場合の将来候補とする。Auth IDをdomain User IDへ直接使用せず、mapping欠落、duplicate、tombstoneはfail-closedとし、Email一致だけの自動relinkを行わない。
+3. Auth削除は認証済みServer workflowによる明示detachを第一防御、`SET NULL`相当を第二防御とする候補であり、domain User、Membership、Group、作品、Auditへ`CASCADE`しない。
+4. current Membership→domain User／Groupは`RESTRICT`相当、Auth mapping→Auth identityは`SET NULL`相当を第一候補とする。User／Group組合せごとのcurrent一件、User単独unique禁止、複数Group所属、statusをunique keyへ含めない境界を維持する。
+5. current Membershipはauthorization用の最小active／nonactive markerを第一候補とし、exact activeだけを許可する。完全status vocabulary、enum、再参加transition、retentionは未確定である。
+6. local DB testは既存Supabase CLI＋pgTAPを第一候補とし、remote／linked環境で実行不能なlocal-only guardを必須にする。最初のstructural packageへ`@supabase/supabase-js`を追加せず、corruption fixtureはProduction constraintを恒久的に弱めない。Docker-compatible runtimeが利用可能になるまでrelation-foundation実装を開始しない。
+
+Dockerのinstalled-state読み取り確認は2026-08-08に完了した。Docker CLI、Docker Desktop実行ファイル、bundled CLI、Docker service／process／登録済みアプリは未検出であり、WSL commandは存在するが詳細状態は権限制限で未確認である。Docker未installの可能性が高いが断定しない。install、起動、image download、container／volume作成、cleanup、権限昇格は未実行・未承認のままとする。DEC-038はschema、SQL、migration、RLS、function、pgTAP file、command、runtime、外部接続を実装・承認しない。actual RLSは`NOT READY`、M2は未合格のままとする。
+
 ## Authentication / Invite案
 
 1. active Group Memberが招待を作成する。Group Admin専用操作にしない。
@@ -278,3 +289,4 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 | 0.1.4 | 2026-07-31 | DEC-028 / DEC-030のVideo orchestration、worker再検証、二object quarantine境界を反映 |
 | 0.1.5 | 2026-08-04 | DEC-035のRLS / Server transaction責任分担と、外部接続なしlocalからisolated staging、別Gateのproductionへ進むmigration / environment境界を追加 |
 | 0.1.6 | 2026-08-08 | DEC-037のGroup RLS identity、Membership、exact-one、helper、grant、denial、negative test、additive migration技術境界を追加 |
+| 0.1.7 | 2026-08-08 | DEC-038のGroup relation foundation 6判断、Docker読み取り確認結果、runtime個別承認境界を追加 |

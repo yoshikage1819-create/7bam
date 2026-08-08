@@ -1,13 +1,13 @@
 # Backup, Recovery, Migration, and Rollback
 
 **Status:** DRAFT  
-**Version:** 0.1.4
+**Version:** 0.1.5
 **Last updated:** 2026-08-08
 **Owner:** Technical / Operations / Product Owner  
 **Canonical responsibility:** Backup、Restore、Migration、Rollback、Production data保護  
 **Related documents:** [Technical decisions](../03-architecture/technical-decisions-and-boundaries.md)、[Data model](../03-architecture/data-model.md)、[Operations](beta-operations-admin-analytics.md)  
 **Source references:** Supabase公式Database Backup / Storage download資料、SRC-001  
-**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037
+**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037〜DEC-038
 **Requirement IDs:** OPS-BKP-001〜OPS-BKP-012、OPS-MIG-001〜OPS-MIG-010
 
 ## Objectives
@@ -140,6 +140,12 @@ DEC-035はmigration file、schema、SQL、RLS policy、test harness、外部envi
 
 DEC-037はmigration file、SQL、schema、constraint、index、RLS policy、function、pgTAP、test harness、外部environmentを作成せず、migration適用、restore、Backup設定、deployを承認しない。
 
+### DEC-038 relation-foundation local test boundary
+
+- relation foundationのlocal DB structural testは、Docker-compatible runtimeが利用可能になり、別途承認された場合だけlocal disposable DBを候補にできる。remote／linked／staging／Productionを対象にせず、local-only guardが一つでも確認できなければ実行しない。
+- corruption fixtureはtest transactionまたは一時local状態へ限定し、rollbackまたはlocal DB再作成で消す候補とする。Production constraintを恒久的に弱めず、migration、SQL、pgTAP file、command、Docker操作はこのDecisionで作成・承認しない。
+- Docker installed-stateの読み取り確認だけは完了したが、Docker未検出は未installの可能性を示すだけである。install、起動、image download、container／volume作成、cleanupは未承認であり、runtime利用前に個別承認を要する。
+
 ### Public snapshot
 
 - 新snapshotをhiddenにし、前versionへrouteを戻せる構造候補。
@@ -219,3 +225,4 @@ PITRは費用とプラン条件を確認して別Decisionとする。10〜20人�
 | 0.1.2 | 2026-07-21 | DEC-018に基づき日次DB / Storage Backup、30日保持、月次restore、RPO / RTO目標を確定 |
 | 0.1.3 | 2026-08-04 | DEC-035に基づきGit migration、外部接続なしlocal scaffold、synthetic data、isolated staging、人間承認、non-destructive初回release、rollback / forward-fix境界を追加 |
 | 0.1.4 | 2026-08-08 | DEC-037に基づきGroup RLS初回migrationのadditive段階化、synthetic local、environment別承認、forward-fix境界を追加 |
+| 0.1.5 | 2026-08-08 | DEC-038に基づきrelation-foundation local-only test、corruption cleanup、Docker別操作Gateを追加 |

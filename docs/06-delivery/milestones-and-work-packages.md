@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.20
+**Version:** 0.1.21
 **Last updated:** 2026-08-08
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-037
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-038
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -129,7 +129,14 @@ DEC-037 canonical checkpoint：
 - `DEC-037` confirms eight implementation-deferred technical boundaries: stable domain User plus nullable unique Auth mapping; one current Membership per User / Group pair plus separate history / Audit without limiting a User to one Group; write duplicate prevention plus read exact-one; a non-exposed boolean helper as the first Group-read RLS candidate; explicit minimum grants and internal boundaries; DB 0-row plus App / Server metadata-free `NOT_FOUND` without privileged existence fallback; the minimum negative-test matrix using existing Test IDs; and an additive first migration with synthetic local verification, separately approved isolated staging, environment-specific human approval, and forward-fix for data-loss Risk.
 - Auth ID direct use is not adopted. An independent mapping relation is a future candidate only if multi-identity, multiple providers, or mapping history becomes necessary. Physical field / relation / FK, `SECURITY INVOKER` / `DEFINER`, owner, `search_path`, schema、constraint、index、SQL、migration file、RLS policy、function、pgTAP、fixture / harness remain unconfirmed and unimplemented. `SECURITY DEFINER` would require a separate Security Review.
 - DEC-037 does not create a formal Work package or authorize implementation, Docker、Database、Supabase connection、Secret、staging / Production operation、dependency、deploy. M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video / Public remain OFF; M4-DS-04 remains HOLD / unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL; TST-034 still has only the DEC-035 minimum boundary; DEC-012 remains `PROVISIONAL / EXPERT REVIEW`; RSK-016 and Member removal / Group deletion feature OFF remain in force.
-- The next candidate is limited to an external-connection-free, no-change `physical schema / minimum Group-read RLS implementation-boundary read-only preflight`. It may compare implementation boundaries but must not create a formal Work package or implement schema、SQL、migration、RLS policy、function、pgTAP、runtime dependency、or external connection.
+
+DEC-038 canonical checkpoint：
+
+- `48510bb6fa2ac8c3e298e99629a1b88d2a6b8036` added only `M2_GROUP_RELATION_FOUNDATION_DECISION_BRIEF.md` as proposed non-canonical input. On 2026-08-08 the Product Owner responded exactly `判断1〜6の推奨案を承認する。`; the brief is now `PARTIALLY APPROVED INPUT / DECISIONS 1-6 RECORDED AS DEC-038 / DOCKER OPERATIONS SEPARATELY GATED / NOT SOURCE OF TRUTH`.
+- `DEC-038` confirms six implementation-deferred technical boundaries: Database-generated random UUID v4 separate from Auth identity; domain User nullable unique Auth mapping with a future independent relation only for multi-identity / provider / history need; authenticated Server detach plus `SET NULL` equivalent; Membership→domain User / Group `RESTRICT` equivalent, Auth mapping→Auth `SET NULL` equivalent, and no domain-data `CASCADE`; a minimal active / nonactive marker with exact-active authorization; and existing Supabase CLI plus pgTAP as first local DB test candidates with a mandatory local-only guard and no initial `@supabase/supabase-js`.
+- User / Group pair current uniqueness, multiple Group membership, no User-only unique, no status in the unique key, and the distinction between local contracts and actual RLS remain unchanged. Physical names、schema、SQL、migration、RLS、function、pgTAP file、command、runtime dependency are not implemented or approved.
+- Docker installed-state read-only confirmation is complete: Docker CLI, Docker Desktop executable, bundled CLI, Docker service / process / registered app were not detected; the WSL command exists but its detailed state was not checked because of permission restriction. This makes Docker not installed likely, but does not prove it. Privilege elevation、install、start、image download、container / volume creation、cleanup remain unapproved and unexecuted.
+- Docker-compatible runtime availability is a prerequisite before relation-foundation implementation can start. The next decision is whether to approve Docker install; install, start, image download, and container creation remain separate approvals. M2 remains unpassed; actual RLS remains `NOT READY`; all other Gates remain unchanged.
 
 ## M-003 Photo・Theme・Other
 
@@ -401,3 +408,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.18 | 2026-08-04 | `87cf2af`の外部接続なしSupabase CLI local scaffold完了、CLI検証と指揮官独立再監査を記録し、次のphysical schema / minimum Group-read RLS design read-only preflightへ更新 |
 | 0.1.19 | 2026-08-08 | `f539fff` brief、Product Owner承認原文、DEC-036のGroup Membership safety boundary、未実装範囲、次のtechnical decision read-only preflightを同期 |
 | 0.1.20 | 2026-08-08 | `2775c32` / `3be80d0` technical brief、Product Ownerの8件承認原文、DEC-037 Group RLS technical boundary、次のimplementation-boundary read-only preflightを同期 |
+| 0.1.21 | 2026-08-08 | `48510bb` brief、Product Ownerの判断1〜6承認原文、DEC-038 Group relation foundation技術境界、Docker読み取り確認とinstall別Gateを同期 |
