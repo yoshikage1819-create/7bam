@@ -1,12 +1,19 @@
 # Group-read RLS前のProduct判断brief
 
-**Status:** PROPOSED DECISION INPUT
+**Status:** APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH
 
-**Authority:** NOT SOURCE OF TRUTH / NOT APPROVED
+**Authority:** NOT SOURCE OF TRUTH
 
 **Document type:** 正式Decisionではない / 正式Work packageではない
 
-この文書は、Product Ownerが4件のProduct判断へ回答するための未承認資料です。既存Decisionを変更・拡張したと主張せず、新しいDecision IDやWork package IDも作りません。承認回答だけで正本は変わらず、必要なら別の承認済みdocs作業で正本へ記録します。
+この文書は、Product Ownerが4件のProduct判断へ回答するために使用した承認済み入力です。正式な記録は`DEC-036`であり、このbrief自体は正本へ昇格しません。
+
+## 承認記録
+
+- Date：2026-08-08
+- Product Owner回答原文：`4件すべての推奨案を承認する`
+- Canonical record：`DEC-036`
+- Authority：`APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH`
 
 ## 先に知っておく言葉
 

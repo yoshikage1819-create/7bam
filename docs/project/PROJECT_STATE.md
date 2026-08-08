@@ -6,21 +6,21 @@
 
 ## Current Phase
 
-PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains OFF. `M2-AUTH-01a`、`03f7c397` TST-004、`5268625` TST-033、`86d9331` TST-058 are completed local checkpoints, but M2 remains unpassed. The M2 remaining-work read-only prioritization preflight and the external-connection-free local Supabase scaffold preflight are complete; `40b6954` created the non-canonical M2 Supabase boundary brief, the Product Owner approved all four recommendations on 2026-08-04, and `DEC-035` is now the canonical local-preparation boundary. `87cf2af` records the separately approved CLI-only scaffold. Solo Workspace remains PROVISIONAL. TST-034 now has only its minimum Private Solo Completion boundary approved; detailed Completion conditions and implementation remain incomplete. Actual RLS remains unimplemented, unverified, and `NOT READY`. The next candidate is only an external-connection-free physical schema / minimum Group-read RLS design read-only preflight. Public remains OFF.
+PHASE 6 implementation is active. M4-DS-04 Photo cutout feasibility remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Video remains OFF. `M2-AUTH-01a`、`03f7c397` TST-004、`5268625` TST-033、`86d9331` TST-058 are completed local checkpoints, but M2 remains unpassed. The M2 remaining-work read-only prioritization preflight and external-connection-free local Supabase scaffold are complete. `f539fff` created the non-canonical Group membership decision brief; on 2026-08-08 the Product Owner answered `4件すべての推奨案を承認する`, and `DEC-036` now records the canonical Group Membership safety boundary with implementation deferred. `DEC-012` remains `PROVISIONAL / EXPERT REVIEW`, `RSK-016` remains in force, and Member removal / Group deletion remain feature OFF. Solo Workspace remains PROVISIONAL. TST-034 still has only the DEC-035 minimum Private Solo Completion boundary approved. Actual RLS remains unimplemented, unverified, and `NOT READY`. The next candidate is only an external-connection-free, no-change physical schema / minimum Group-read RLS technical decision read-only preflight. Public remains OFF.
 
 ## Current Objective
 
-Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Private Solo Completion, recipient-bound Invite lifecycle, RLS / authenticated Server transaction responsibility, and Git migration / environment progression. The external-connection-free local Supabase scaffold preflight and CLI-only implementation are complete. The next candidate is only an external-connection-free physical schema / minimum Group-read RLS design read-only preflight. Do not create a formal Work package ID or implement physical schema、SQL、migration、RLS policy、pgTAP、Server function、runtime dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy. Keep M2 and M5 unpassed, actual RLS `NOT READY`, Video and Public OFF, M4-DS-04 HOLD/unpassed, M4-DS-05 not started, Solo Workspace PROVISIONAL, and TST-034 limited to its approved minimum boundary while detailed conditions and implementation remain incomplete.
+Maintain `DEC-035` as the canonical Supabase pre-connection boundary and `DEC-036` as the canonical Group Membership safety Product boundary. DEC-036 fixes minimized domain User tombstone retention without unconditional Auth cascade, one current Membership per User / Group separated from history / Audit, duplicate / contradiction fail-closed with an auditable repair entry, and exactly `active` current Membership as the only allow evidence while implementation remains deferred. The next candidate is only an external-connection-free, no-change physical schema / minimum Group-read RLS technical decision read-only preflight. Do not create a formal Work package ID or implement physical schema、SQL、migration、RLS policy、pgTAP、Server function、runtime dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy. Keep M2 and M5 unpassed, actual RLS `NOT READY`, Video and Public OFF, M4-DS-04 HOLD/unpassed, M4-DS-05 not started, Solo Workspace PROVISIONAL, TST-034 limited to its DEC-035 minimum boundary, DEC-012 provisional, and RSK-016 / Member removal / Group deletion feature OFF.
 
 ## Definition of Done
 
-- M2残作業のread-only優先順位preflightを完了済みとして記録する。
-- `40b6954`のbrief、2026-08-04のProduct Owner回答`4件すべて推奨案を承認する`、`DEC-035`の正本化を同期する。
-- Private Solo Completion、Invite record / recipient / lifecycle、RLS / Server function責任分担、migration / rollback / environmentの4境界を関連正本へ同期する。
-- TST-034はowner明示操作、正確に`active`なSoloWorkspace、revision固定、Group Approval不要、Public分離の最小境界だけ承認済みとし、詳細条件と実装は未完了のままとする。
-- 外部接続なしのlocal Supabase scaffold preflightと、Product Ownerが承認したCLI-only実装`87cf2af`を完了済みとして記録する。次候補は外部接続なしのphysical schema / minimum Group-read RLS design read-only preflightだけとし、正式Work package IDは作らない。
-- Actual Supabase / RLS readinessは`NOT READY`、M2は未合格のままとし、physical schema、SQL、migration、RLS policy、Server function、runtime dependency、外部接続を追加しない。CLI-only scaffoldのdev dependencyは`87cf2af`で完了済みとする。
-- M2未合格、M5未合格、Video OFF、Public OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始、Solo Workspace PROVISIONALを維持する。
+- `f539fff`のbriefを非正本の判断入力として記録する。
+- 2026-08-08のProduct Owner回答原文`4件すべての推奨案を承認する`と`DEC-036`の正本化を同期する。
+- domain User tombstone、現在Membership / 履歴分離、重複・矛盾fail-closed、active-only / 非active保持の4境界を関連正本へ同期し、未確定事項を確定しない。
+- TST-034はDEC-035の最小境界だけ承認済みとし、詳細条件と実装は未完了のままとする。
+- 外部接続なしlocal Supabase scaffoldを完了済みとし、次候補を変更なしのphysical schema / minimum Group-read RLS technical decision read-only preflightだけに限定して正式Work package IDを作らない。
+- Actual Supabase / RLS readinessは`NOT READY`、M2は未合格のままとし、physical schema、SQL、migration、RLS policy、Server function、pgTAP、runtime dependency、外部接続を追加しない。
+- M2 / M5未合格、Video / Public OFF、M4-DS-04 HOLD/unpassed、M4-DS-05未開始、Solo Workspace PROVISIONAL、DEC-012 PROVISIONAL / EXPERT REVIEW、RSK-016とMember除外 / Group削除feature OFFを維持する。
 
 ## Completed
 
@@ -72,6 +72,8 @@ Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Pr
 - `40b6954`: added only `M2_SUPABASE_BOUNDARY_DECISION_BRIEF.md` as `PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED`. On 2026-08-04 the Product Owner responded `4件すべて推奨案を承認する`.
 - `DEC-035`: records the approved minimum Private Solo Completion, recipient-bound Invite lifecycle, RLS / authenticated Server transaction split, and Git migration / environment progression as `LOCAL PREPARATION ONLY / EXTERNAL SETUP DEFERRED`. The brief is approved input but not a source of truth. No schema、SQL、migration、RLS policy、Server function、dependency、Supabase / Resend connection was implemented or approved.
 - `87cf2af657de922333b585ab39d7ef2c2eb33e58` (`chore: scaffold local Supabase tooling`, parent `e58f3c2a7434f9eb72270743098c5122b8efac0d`) records the separately approved external-connection-free CLI scaffold. Product Owner approval covered the exact CLI dev dependency, npm registry download, and six-file local change only; Docker、schema、migration、RLS、external connection、Secret、`@supabase/supabase-js` were outside approval. The six changed files were `.gitignore`、`.easignore`、`package.json`、`package-lock.json`、`supabase/config.toml`、`tests/repository.test.mjs`.
+- `f539fff8667c411ed49b5b102669ef0462185f71`: added only `M2_GROUP_RLS_PRODUCT_DECISION_BRIEF.md` as a proposed non-canonical input. On 2026-08-08 the Product Owner responded exactly `4件すべての推奨案を承認する`.
+- `DEC-036`: records all four Group Membership safety recommendations as `CONFIRMED / GROUP MEMBERSHIP SAFETY BOUNDARY / IMPLEMENTATION DEFERRED`. The brief is `APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH`; no schema、SQL、migration、RLS policy、Server function、pgTAP、dependency、DB、or external connection is implemented or approved.
 - [`M5 production handoff decision brief`](M5_PRODUCTION_HANDOFF_DECISION_BRIEF.md): Product Owner approved all five recommendations on 2026-08-03; the durable decision is recorded as `DEC-031` without adding code, schema, provider, Upload, or runtime behavior.
 - [`Plain-language project progress and implementation plan`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md): a non-technical snapshot now explains completed work, unfinished work, the implementation sequence, and the five useful visual-designer collaboration points. The first collaboration point is now, before the mock UI hardens.
 - [`2026-08-01 phase checkpoint`](../handoffs/2026-08-01-0006-project-handoff.md): a Repository-verified handoff records the current M4/M5 Gate state, decision blocker, designer timing, Git baseline, validation evidence, and next actions.
@@ -82,8 +84,8 @@ Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Pr
 
 ## In Progress
 
-- No implementation mutation is active after the `87cf2af` local scaffold checkpoint.
-- The next candidate is only an external-connection-free physical schema / minimum Group-read RLS design read-only preflight. It must not create a formal Work package ID, change files, or implement schema、SQL、migration、RLS policy、pgTAP、Server function、runtime dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
+- No implementation mutation is active after the `DEC-036` docs-only canonical checkpoint.
+- The next candidate is only an external-connection-free, no-change physical schema / minimum Group-read RLS technical decision read-only preflight. It may compare technical candidates but must not create a formal Work package ID, change files, or implement schema、SQL、migration、RLS policy、pgTAP、Server function、runtime dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
 - Visual design review can start now against the existing Today, Group, Editor, and Reader mocks, design tokens, resilient states, Doodle, and bundled Sticker interactions. This review does not approve final UI or any gated Photo/Video quality.
 - The current code is source-ready evidence and a pure state contract only. It does not pass M5 or validate Swift compilation, device execution, actual codec/color/metadata output, visual quality, playback, upload, Server inspection, physical promotion/deletion, or accessibility behavior.
 
@@ -96,13 +98,13 @@ Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Pr
 - The Edge Function / isolated-worker responsibility split is approved, but worker provider, account, cost, Privacy/processor terms, Secret, deployment, and external-service setup are not. Server-side implementation and upload/runtime proof cannot start from local assumptions.
 - `DEC-031` local production preparation and data-ownership boundary is implemented by `M5-VP-04e`, but this does not authorize runtime Upload, Storage, DB, Server, worker, provider, Secret, account, cost, deploy, or measurement-harness wiring. The measurement harness remains cleanup-first and must not be connected to Upload.
 - The approved local contract does not authorize a hard `maxBytes` policy, provider protocol, Upload execution, Storage, physical schema / migration, Server / worker runtime, or external integration.
-- Actual Supabase RLS readiness is `NOT READY`: no RLS policy, schema / migration, DB / Storage environment, or Server enforcement has been implemented or verified. `DEC-033`〜`DEC-035` define local canonical boundaries and do not implement or approve actual RLS behavior.
+- Actual Supabase RLS readiness is `NOT READY`: no RLS policy, schema / migration, DB / Storage environment, or Server enforcement has been implemented or verified. `DEC-033`〜`DEC-036` define canonical Product / local boundaries and do not implement or approve actual RLS behavior.
 - Public route, mutation, derivative generation, and feature remain OFF. Pre-distribution implementation preparation is required, but Activation and its concrete approver, revocation, takedown, UI, schema, and provider remain unapproved.
 
 ## Next Actions
 
-1. If separately instructed, perform only an external-connection-free physical schema / minimum Group-read RLS design read-only preflight; do not create a formal Work package ID, change files, or implement schema、SQL、migration、RLS policy、pgTAP、Server function.
-2. Preserve DEC-035 as local preparation only. The CLI-only scaffold is complete; do not implement physical schema、SQL、migration、RLS policy、runtime dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
+1. If separately instructed, perform only an external-connection-free, no-change physical schema / minimum Group-read RLS technical decision read-only preflight; compare candidates without creating a formal Work package ID、schema、SQL、migration、RLS、or pgTAP.
+2. Preserve DEC-035 as local preparation only and DEC-036 as implementation deferred; do not implement physical schema、SQL、migration、RLS policy、runtime dependency、Supabase / Resend connection、account、Project、Secret、cost、Backup、deploy.
 3. Begin or continue visual-designer review using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
 4. Before distributing the β to 10〜20 friends, keep Public implementation preparation as an independent future Gate without enabling Public. Activation requires a separate explicit Decision and the DEC-032 human Review Gates.
 5. Validate Swift compilation and actual Apple Vision / AVFoundation output only in a later explicitly approved Apple/iOS environment. Keep Video OFF and preserve the M4 HOLD.
@@ -122,6 +124,7 @@ Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Pr
 - `DEC-033` — TST-033 Solo access uses authoritative requested-context SoloWorkspace owner evidence, separate read / create / update / remove operations, exactly `active` Workspace access, and the same metadata-free `NOT_FOUND` for unauthorized, nonexistent, and unknown inputs. Solo Workspace remains PROVISIONAL; Completion was outside DEC-033 and now has only the separate DEC-035 minimum boundary.
 - `DEC-034` — TST-058 Invite creation authorization uses authenticated actor, requested target Group, authoritative exactly `active` Membership, and exactly `active` Group evidence. Creator / Group Admin equivalent / Platform Role is not alternate evidence; all denials use the TST-058-specific metadata-free `NOT_FOUND`. Invite issuance remains outside DEC-034 and now has only the separate DEC-035 logical lifecycle boundary.
 - `DEC-035` — Private Solo Completion requires the exact active owner’s explicit operation and a fixed immutable Completed revision without Group Approval or Public. Invite lifecycle is bound to one Group, active inviter evidence, and one Email recipient with hash-only token storage, one-time / expiry / revocation states, creation idempotency, and minimal Audit. Simple Private reads require RLS; atomic multi-row mutations require authenticated Server transactions. Git-managed migration proceeds from external-connection-free local preparation to synthetic-data isolated staging before separately gated production actions. Physical implementation and external setup remain deferred.
+- `DEC-036` — Auth deletion immediately revokes Login / Session while a minimized domain User tombstone preserves required work / Membership / Audit integrity without unconditional cascade. Each User / Group has one current Membership separated from history / Audit; duplicate or contradictory current evidence is never auto-selected and fails closed for read / create / update with an auditable repair entry. Only exactly `active` current Membership allows authorization; nonactive records are not immediately physically deleted. Physical implementation, complete lifecycle, retention, repair, and recovery details remain deferred; DEC-012 and RSK-016 remain unchanged.
 
 ## Open Questions
 
@@ -132,8 +135,19 @@ Maintain `DEC-035` as the canonical Supabase pre-connection boundary: minimum Pr
 - M4 questions remain open: native Swift compile, eligible iOS 17+ device, paid Apple enrollment/build approval, device measurements, and human cutout-quality review.
 - TST-034 detail remains open: page count、required content、Primary Theme、empty Page、active lock、post-completion editing.
 - Invite / Supabase technical choices remain open: Email normalization、token format / entropy、concrete expiry、hash algorithm、rate limit、physical fields、SQL / policy / function names、security mode、account / Project / region / plan / billing / CLI / directory names.
+- DEC-036 technical and operational details remain open: concrete domain User tombstone content / retention / complete deletion / Backup erasure / legal and Privacy conditions、physical current-Membership / history representation、table / field / constraint、event schema、status enum、rejoin transition、repair actor / UI / notice / deadline / automation、complete lifecycle、retention、recovery deadline / procedure.
 
 ## Verification Status
+
+Group Membership Product boundary and DEC-036 recording on 2026-08-08:
+
+- `f539fff8667c411ed49b5b102669ef0462185f71` added only `M2_GROUP_RLS_PRODUCT_DECISION_BRIEF.md` as `PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED`.
+- The Product Owner response on 2026-08-08 was exactly `4件すべての推奨案を承認する`; `DEC-036` is the durable canonical record and the brief is `APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH`.
+- The four approved boundaries are immediate Login / Session revocation plus minimized domain User tombstone without unconditional Auth cascade; one current Membership per User / Group separated from history / Audit; duplicate / contradiction fail-closed with no automatic priority and an auditable repair entry; and exactly `active` current Membership as the only allow evidence with nonactive records not immediately physically deleted.
+- This docs-only checkpoint does not implement or validate schema、table / field / constraint、status enum、SQL、migration、RLS policy、Server function、pgTAP、dependency、code、test、DB、Docker、Supabase CLI runtime、or external connection.
+- DEC-012 remains `PROVISIONAL / EXPERT REVIEW`; RSK-016 and Member removal / Group deletion feature OFF remain unchanged. Existing Post / Asset handling is not inferred.
+- M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video and Public remain OFF; M4-DS-04 remains HOLD/unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL; TST-034 has only the DEC-035 minimum boundary approved.
+- The next candidate is only an external-connection-free, no-change physical schema / minimum Group-read RLS technical decision read-only preflight. It may compare technical candidates but creates no formal Work package、schema、SQL、migration、RLS、or pgTAP.
 
 M2 Supabase boundary preflight and DEC-035 recording on 2026-08-04:
 
@@ -153,7 +167,7 @@ Supabase local scaffold closeout on 2026-08-04:
 - Supabase CLI `2.111.0` is an exact dev dependency; `@supabase/supabase-js` is absent. The 15 added lockfile resolved URLs are all under `registry.npmjs.org`. `project_id` is `7bam`; no actual Secret、service role、remote Project、or external public host is configured. Supabase local state is excluded from Git and EAS upload. No schema、SQL、migration、seed、RLS、Storage policy、or Function exists.
 - CLI validation passed: repository test 33/33, EAS upload boundary test 1/1, full suite 205/205, typecheck, lint, and diff checks. Commander independently confirmed commit、parent、six-file scope、Git state、dependency/version/registry boundaries, reran repository 33/33 and EAS 1/1, confirmed CLI 2.111.0, and found Critical / High 0. The commander did not rerun full suite、typecheck、or lint; those remain the CLI implementation validation results.
 - M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video and Public remain OFF; M4-DS-04 remains HOLD/unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL; TST-034 has only its approved minimum boundary, with detailed conditions and implementation incomplete. Supabase account、Project、Secret、staging、and Production remain unapproved and unconnected.
-- The next candidate is only an external-connection-free physical schema / minimum Group-read RLS design read-only preflight. It must not change files, create a formal Work package ID, or create schema、SQL、migration、RLS policy、pgTAP、or Server function. It should separate Product decisions, technical decisions, and external approvals, and must not infer a physical schema.
+- The next candidate is now narrowed by DEC-036 to only an external-connection-free, no-change physical schema / minimum Group-read RLS technical decision read-only preflight. It may compare technical candidates but must not change files, create a formal Work package ID, or create schema、SQL、migration、RLS policy、pgTAP、or Server function.
 
 TST-058 read-only preflight and DEC-034 recording on 2026-08-03:
 
@@ -322,7 +336,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-08-04 JST
+2026-08-08 JST
 
 ## Latest Handoff
 

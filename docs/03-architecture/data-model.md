@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.11
-**Last updated:** 2026-08-04
+**Version:** 0.1.12
+**Last updated:** 2026-08-08
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-035
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-036
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -230,6 +230,14 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - 参照中AssetはAccount / Post削除だけでcascade deleteしない。最後の参照終了後に30日期間を開始する。
 - Public snapshotは初期βでは作成しない。法的例外とprovider backup残存はEXPERT REVIEW。
 
+### DEC-036 Group Membership safety logical boundary
+
+- Authアカウント削除時はLogin権限とSessionを直ちに失効する一方、作品、Membership、Auditとの整合に必要なdomain User記録を個人情報最小化tombstoneとして必要期間保持し、Auth削除起点の無条件cascade物理削除を行わない。具体的保持日数、tombstone内容、完全削除、Backup消去、法務・Privacy条件は未確定で、`DEC-012`は`PROVISIONAL / EXPERT REVIEW`のままとする。
+- 同じUserとGroupの組合せに対する現在Membershipは一つだけとし、過去の参加・退出・停止・再参加等の履歴とDAT-026 AuditRecordを現在のauthorization evidenceから分離する。
+- 重複・矛盾する現在Membershipを自動選択・優先せず、read許可へ使わない。作成・更新もfail-closedで拒否し、監査可能な修復入口を必要とする。
+- authorizationでは正確に`active`な現在Membershipだけを許可し、非active、missing、unknown、重複、矛盾を拒否する。退出・除外・停止等の非active記録は監査と承認済み復旧のため直ちに物理削除しない。
+- 物理table / field / constraint、event schema、status enum、再参加transition、完全なlifecycle語彙、保持期間、復旧期限・手順、修復者、UI、通知、自動修復は未確定である。既存Physical schema candidateを確定済みに格上げせず、`RSK-016`とMember除外 / Group削除feature OFFを維持し、既存Post / Assetの扱いを推測しない。
+
 ## Index candidate
 
 - memberships(group_id, user_id, status)。
@@ -273,3 +281,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.9 | 2026-08-03 | DEC-033に基づき物理schemaを増やさずSoloWorkspace owner relationとPost / ZINE / Assetの論理authorization evidenceを明確化 |
 | 0.1.10 | 2026-08-03 | DEC-034に基づきactor / target Group / active Membership / active Groupの論理Invite authorization evidenceと発行処理の分離を追加 |
 | 0.1.11 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteの論理relation、lifecycle、creation idempotency、最小Audit境界を追加し、物理schema候補を未確定のまま維持 |
+| 0.1.12 | 2026-08-08 | DEC-036に基づきdomain User tombstone、現在Membership / 履歴分離、重複・矛盾拒否、active-only authorizationと非active保持の論理境界を追加 |

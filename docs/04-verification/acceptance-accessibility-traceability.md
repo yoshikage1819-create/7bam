@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.13
-**Last updated:** 2026-08-04
+**Version:** 0.1.14
+**Last updated:** 2026-08-08
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-035
+**Decision references:** DEC-001〜DEC-036
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -43,8 +43,8 @@ PHASE 6またはβ開始には以下が必要。
 |---|---|
 | TST-001 | 一つのGroup、発行時点の権威あるactive inviter Membership evidence、一つのEmail recipient identityへ結び付く有効な未使用Inviteを、同じEmail identityで本人認証してclaimすると、Membershipが一つだけ作成され、Inviteはclaimedまたはusedとなる。 |
 | TST-002 | expired / revoked / claimedまたはused Invite、recipient identity不一致ではGroup情報を表示せず参加できない。raw Email、raw token、Secretをfailure result、log、analytics、通常Audit payloadへ残さない。 |
-| TST-003 | 同じInvite作成requestを再送しても複数の有効Inviteを作らず、同じInvite claimを再送しても二重Membershipを作らない。 |
-| TST-004 | Group、Group Post、指定Private ZINE、Private Assetは、権威ある対象Group帰属を解決し、そのGroupのMembershipが正確に`active`の場合だけreadできる。unauthenticated、Membership欠落、別Groupのactive Member、inactive / unknown / その他のMembership、object ID差替え、resource不存在は、Group名、resource内容・種別、target ID、Group ID、Membership状態、拒否理由、存在確認情報を含まない同一のmetadata-freeな`NOT_FOUND`となる。Current ZINE選定は指定Private ZINEのread authorizationと分離し、Private Assetは要求されたprivate parent reference pathで判定する。Public OFF中はPublic derivative例外をこのtestへ含めない。 |
+| TST-003 | 同じInvite作成requestを再送しても複数の有効Inviteを作らず、同じInvite claimを再送しても二重Membershipを作らない。同じUserとGroupの現在Membershipは一つだけとし、過去の履歴 / Auditを現在のauthorization evidenceへ混在させない。重複・矛盾する現在Membershipは自動選択せず、作成・更新をfail-closedで拒否する。 |
+| TST-004 | Group、Group Post、指定Private ZINE、Private Assetは、権威ある対象Group帰属を解決し、そのGroupの現在Membershipが一つだけ存在して正確に`active`な場合だけreadできる。unauthenticated、Membership欠落、別Groupのactive Member、inactive / unknown / その他のMembership、重複・矛盾する現在Membership、object ID差替え、resource不存在は、Group名、resource内容・種別、target ID、Group ID、Membership状態、拒否理由、存在確認情報を含まない同一のmetadata-freeな`NOT_FOUND`となる。Current ZINE選定は指定Private ZINEのread authorizationと分離し、Private Assetは要求されたprivate parent reference pathで判定する。Public OFF中はPublic derivative例外をこのtestへ含めない。 |
 | TST-039 | 有効なEmail OTPで認証でき、OTP・session tokenがlog / analytics / URLへ残らない。 |
 | TST-040 | incorrect / expired / used OTPを拒否し、AccountやInviteの存在を推測できる詳細Errorを返さない。 |
 | TST-041 | OTP request / verifyの反復が承認済みServer rate limitで拒否され、無制限にEmail送信・試行できない。 |
@@ -81,7 +81,7 @@ DEC-035のactual integrationでは、Private row readを含むTST-004と、Invit
 | TST-012 | 削除PostのAssetがCompleted ZINEから参照中ならReaderで維持される。 |
 | TST-013 | 未参照Assetだけが削除起点から30日後に物理削除候補になる。参照中は削除候補にしない。 |
 | TST-045 | 未参照Assetを30日未満では物理削除せず、30日経過後のapproved jobだけが削除できる。 |
-| TST-046 | Account停止でsessionを即時失効し、Profileを非表示にする。30日以内の削除・匿名化後も参照中ZINE Assetを壊さない。 |
+| TST-046 | Authアカウント停止・削除でLogin権限とSessionを即時失効し、Profileを非表示にする。作品、Membership、Auditとの整合に必要なdomain User記録は個人情報最小化tombstoneとして必要期間保持し、Auth削除起点の無条件cascade物理削除を行わない。DEC-012の30日以内のProfile削除・匿名化境界後も参照中ZINE Assetを壊さず、具体的保持日数、tombstone内容、完全削除、Backup消去、法務・Privacy条件は未確定とする。 |
 
 ### Editor / Completion
 
@@ -168,6 +168,8 @@ DEC-035のactual integrationでは、Private row readを含むTST-004と、Invit
 | TST-036 | Theme Correctionは許可RoleだけがReviewでき、requester、target、reason、reviewer、結果をAuditへ残す。 |
 | TST-037 | InviteからPhoto Theme Post、Group progress、Page edit、全員Approval、Completed Readerまでを一つのE2Eで完了できる。 |
 | TST-038 | Analytics payloadにMedia内容、Comment本文、raw Email、Invite token、Secret、不要な位置情報が含まれず、通常Audit payloadもraw Email / raw token / Secretを含まない。 |
+
+DEC-036は新しいTest IDを作らず、TST-003で現在Membership一件・履歴分離・重複作成 / 更新拒否、TST-004でactive-only readと重複・矛盾拒否、TST-046でSession即時失効・domain User tombstone・cascade禁止、TST-058で重複・矛盾Invite authorization拒否、TST-065〜067で非active化・soft delete・参照保持を追跡する。重複・矛盾の監査可能な修復入口は必要条件だが、修復者、UI、通知、期限、自動修復、物理constraintは未確定である。`RSK-016`が解決するまでMember除外 / Group削除はfeature OFFで、TST-065〜067の追跡はActivationを意味しない。local docs / contract合格をactual RLS合格の代替にしない。
 
 ## Accessibility requirements
 
@@ -273,3 +275,4 @@ DEC-035のactual integrationでは、Private row readを含むTST-004と、Invit
 | 0.1.11 | 2026-08-03 | DEC-033に基づきTST-033の4resource、operation分離、owner evidence、active-only、metadata-free NOT_FOUND、ID差替えnegative caseを具体化 |
 | 0.1.12 | 2026-08-03 | DEC-034に基づきTST-058のactor / target Group / active Membership / active Group allow case、固有NOT_FOUND negative cases、Invite発行除外を具体化 |
 | 0.1.13 | 2026-08-04 | DEC-035に基づきTST-034の最小Private Solo Completion、recipient-bound Invite lifecycle、RLS / Server negative integration、migration / rollback追跡を既存Test ID内で具体化 |
+| 0.1.14 | 2026-08-08 | DEC-036の現在Membership一件・履歴分離、重複・矛盾fail-closed、domain User tombstone、active-only / nonactive保持境界を既存Test IDへ同期 |

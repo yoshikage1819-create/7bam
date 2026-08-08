@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.12
-**Last updated:** 2026-08-04
+**Version:** 0.1.13
+**Last updated:** 2026-08-08
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-035
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-036
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -152,7 +152,7 @@ DEC-035では単純なPrivate row readにRLSを必須防御とし、Group / Memb
 | SEC-009 | Admin誤操作 | Critical / High | least privilege、reconfirmation、audit、backup |
 | SEC-010 | Analyticsへの個人情報 | High | allowlist properties、content禁止、retention |
 | SEC-011 | 二重Post / 二重公開 | High | idempotency、unique constraints、state machine |
-| SEC-012 | Account deletionで作品破損 | High | post / asset / reference分離、review |
+| SEC-012 | Account deletionで作品破損 | High | Login / Session即時失効、個人情報最小化domain User tombstone、post / asset / reference分離、無条件cascade禁止、review |
 | SEC-013 | Public生成途中の露出 | Critical | fail closed、全Page成功後にatomic publish |
 | SEC-014 | Feature flagによる権限代替 | High | RLS / Server permissionを常時適用 |
 | SEC-015 | 一人によるMember除外・Group削除 | Critical / High | member snapshot承認、soft delete、revision、audit |
@@ -211,6 +211,15 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 6. Audit / legal retention。
 
 一括cascade deleteを実装しない。
+
+### DEC-036 Group Membership safety boundary
+
+- Authアカウント削除時はLogin権限と全Sessionを直ちに失効する。作品、Membership、Auditとの整合に必要なdomain User記録は、個人情報を最小化したtombstoneとして必要期間保持し、Auth削除を起点とする無条件cascade物理削除を行わない。
+- 同じUserとGroupの組合せに対する現在Membershipは一つだけとし、参加・退出・停止・再参加等の履歴とAuditを現在のauthorization evidenceから分離する。
+- Group readを含むauthorizationは正確に`active`な現在Membershipだけを許可する。非active、missing、unknown、重複、矛盾を拒否し、重複・矛盾する現在Membershipを自動選択・優先しない。
+- 重複・矛盾時はreadへ使わず、作成・更新もfail-closedで拒否し、監査可能な修復入口へ送る。denialからGroupの存在やMembership状態を漏らさない。
+- 退出・除外・停止等の非active記録は監査と承認済み復旧のため直ちに物理削除しない。修復者、UI、通知、期限、自動修復、完全なstatus語彙、保持期間、復旧期限・手順、物理constraintは未確定である。
+- `DEC-012`は`PROVISIONAL / EXPERT REVIEW`、`RSK-016`とMember除外 / Group削除feature OFFは維持する。既存Post / Assetの扱いを推測せず、actual RLSは`NOT READY`、M2は未合格のままとする。
 
 ## Secret management
 
@@ -284,3 +293,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.10 | 2026-08-03 | DEC-033に基づきPER-019のSolo owner evidence、read / create / update / remove分離、metadata-free NOT_FOUND、active-only accessを追加 |
 | 0.1.11 | 2026-08-03 | DEC-034に基づきPER-002のrequested Group / active Membership evidence、active Group、TST-058固有NOT_FOUND、Invite発行との分離を追加 |
 | 0.1.12 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteのsecret / log境界、RLS / Server transaction責任分担、両層negative integration test要件を追加 |
+| 0.1.13 | 2026-08-08 | DEC-036に基づきAccount削除時のdomain User tombstone、active-only現在Membership、重複・矛盾fail-closed、非active保持とcascade禁止を追加 |
