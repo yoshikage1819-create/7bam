@@ -52,7 +52,7 @@ High findings：
 
 | 判断 | 推奨候補 | 主な安全理由 |
 |---|---|---|
-| 1. Auth identity mapping | 長期安定domain User＋一意で切離し可能な独立mapping | Auth削除と作品・Membership・Audit保持を分離できる |
+| 1. Auth identity mapping | stable domain User＋nullable unique Auth mapping | Auth削除時にmappingだけを切り離し、作品・Membership・Auditを保持できる |
 | 2. Current Membershipとhistory | current一件＋別history／Audit | 認可証拠を単純にし、過去を失わない |
 | 3. Duplicate／contradiction防御 | write一意性＋read exact-one | 正常時と破損時の両方を守る |
 | 4. Group-read RLS topology | non-exposed boolean helperを第一候補 | 判定を一か所に閉じ、返す情報を最小化できる |
@@ -74,32 +74,35 @@ Loginを識別するAuth identityと、作品やMembershipに長く結び付くd
 ### 推奨案
 
 - Auth identityとは別に、長期間安定するopaqueなdomain User identityを持ちます。
-- domain UserとAuth identityの対応は一意で、Auth削除時に切り離せる独立mapping relationを第一候補にします。
-- Auth削除を理由にdomain User、作品、Membership、Auditを連鎖的に物理削除しません。
+- domain UserからAuth identityへのmappingは、論理上nullableかつuniqueとし、Auth削除時に切り離せるようにします。
+- Auth削除を理由にdomain User、作品、Membership、AuditをCASCADE物理削除しません。
 - Email一致だけで、再登録したAuth identityを過去のdomain Userへ自動的に結び直しません。
 
-これは候補の推奨であり、物理relationやfieldを確定するものではありません。
+これは論理境界の推奨であり、mappingをdomain User内のfieldで表すか、別relationで表すか、どのFK方式にするかは確定しません。
 
 ### 代替案
 
-| 候補 | 概要 | 主な弱点 |
+| 候補 | 位置づけ | 概要／Risk |
 |---|---|---|
-| Auth IDをdomain Userの主identityとして直接使用 | 対応relationを減らす | Auth削除とdomain保持が強く結合し、再登録やtombstoneの境界が難しい |
-| domain User内のnullable unique mapping | domain User側に任意のAuth対応を置く | 簡単だが、Auth固有情報と長期domain記録の責務が混ざりやすい |
-| 独立Auth mapping relation | Authとdomainを別責務にして一意に対応させる | relationが一つ増え、一意性・切離し・再linkの設計が必要 |
+| Auth IDをdomain Userの主identityとして直接使用 | 非推奨 | Auth削除とdomain保持が強く結合し、再登録やtombstoneの境界が難しい |
+| stable domain User＋nullable unique Auth mapping | 今回の推奨案 | Auth削除時にmappingを切り離しながらdomain Userを保持できる。物理表現は未確定 |
+| 独立Auth mapping relation | 将来候補 | multi-identity、複数provider、mapping履歴が必要になった場合に再検討する。現時点ではrelationと運用責務が増える |
 
 ### 推奨案の利点
 
 - Auth削除とdomain User tombstone保持を別々に扱えます。
 - Auth providerのidentity寿命を、作品やAuditの寿命へ直接伝播させません。
-- Emailなどの個人情報をdomain関係へ広く複製せずに済みます。
+- Auth mappingが存在しない状態を表しながら、domain Userと作品・Membershipの整合を維持できます。
+- 一つのAuth identityが複数のdomain Userへ対応する状態を一意性で防ぐ候補にできます。
+- 最小βでは独立mapping relationの追加責務を前提にせず、将来必要になった場合だけ再検討できます。
 - 将来の再登録で、過去のUserを誤って別人へ渡すAccount takeover Riskを抑えられます。
 
 ### Security／Privacy／運用Risk
 
-- mappingが二重になると、一つのAuth identityが複数Userを名乗る、または逆の状態になり得ます。一意性とread時の拒否が必要です。
-- Auth削除後もmappingを残しすぎると、tombstoneのPII最小化を損ないます。
-- nullableな対応を許す場合、mapping欠落とtombstoned Userを同じ「読ませない」側へ扱う必要があります。
+- unique境界が壊れると、一つのAuth identityが複数のdomain Userを名乗り得ます。一意性とread時のfail-closedが必要です。
+- Auth削除時にmappingを正しく切り離せないと、tombstoneのPII最小化を損ないます。
+- nullableなmappingが欠落している場合、そのdomain Userを現在のLogin identityとして自動選択せず、readを拒否する必要があります。
+- 将来multi-identity、複数provider、mapping履歴が必要になった場合、今回の最小mapping境界だけでは責務が不足する可能性があります。
 - Auth identityの再利用やEmail一致を本人確認の代わりにすると、過去の作品・Membershipを別人へ渡すおそれがあります。
 - FK削除動作を誤ると、無条件cascadeまたは孤児記録を生みます。
 - Auth user削除後も既発行JWTが期限まで有効な場合があるため、即時Session失効の実装は別途検証が必要です。
@@ -107,14 +110,16 @@ Loginを識別するAuth identityと、作品やMembershipに長く結び付くd
 ### 今回確定しないこと
 
 - 物理table／field名
+- mappingをdomain User内のfieldまたは独立relationのどちらで表すか
 - FK delete action
 - relink時の本人確認方法
 - tombstoneへ保持する内容と期間
 - Account再登録transition
+- multi-identity、複数provider、mapping履歴を導入する条件
 
 ### 承認後に可能になる次工程
 
-物理名やSQLをまだ決めずに、identity、mapping、tombstoneの責務と、欠落・削除・再登録を含むfixture要件をtechnical designへ落とせます。
+物理名やSQLをまだ決めずに、stable domain User、nullable unique mapping、tombstoneの責務と、mapping欠落・Auth削除・再登録を含むfixture要件をtechnical designへ落とせます。独立mapping relationは将来要件が生じた場合の比較候補として残します。
 
 ### 正本根拠のfile:line
 
