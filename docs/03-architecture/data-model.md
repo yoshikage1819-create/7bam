@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.12
+**Version:** 0.1.13
 **Last updated:** 2026-08-08
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-036
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-037
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -238,6 +238,13 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - authorizationでは正確に`active`な現在Membershipだけを許可し、非active、missing、unknown、重複、矛盾を拒否する。退出・除外・停止等の非active記録は監査と承認済み復旧のため直ちに物理削除しない。
 - 物理table / field / constraint、event schema、status enum、再参加transition、完全なlifecycle語彙、保持期間、復旧期限・手順、修復者、UI、通知、自動修復は未確定である。既存Physical schema candidateを確定済みに格上げせず、`RSK-016`とMember除外 / Group削除feature OFFを維持し、既存Post / Assetの扱いを推測しない。
 
+### DEC-037 Group RLS technical logical boundary
+
+- Auth identityとは別にstableでopaqueなdomain User identityを持ち、domain UserからAuth identityへのmappingを論理上nullableかつuniqueとする。Auth IDをdomain User IDとして直接使用しない。独立Auth mapping relationはmulti-identity、複数provider、mapping履歴が必要になった場合の将来候補とし、mappingの物理field / relation / FK方式は未確定とする。
+- current Membershipは同じUserとGroupの組合せごとに一件だけとし、history / Auditを別責務にする。一つのUserは複数Groupへ同時所属でき、この境界はUser全体を一Groupへ制限しない。
+- 正常writeでは同じUser / Groupのcurrent重複を作らせず、authorization readでも該当current evidenceがexact-oneで、その一件だけが正確に`active`であることを要求する。duplicate active、active＋nonactive contradiction、mapping欠落、tombstoned Userはfail-closedとする。
+- constraint / index、current / historyの物理relation、mapping表現、status vocabulary、再参加transition、corruption fixtureは未確定であり、既存Physical schema candidateを確定済みに格上げしない。actual RLSは`NOT READY`のままとする。
+
 ## Index candidate
 
 - memberships(group_id, user_id, status)。
@@ -282,3 +289,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.10 | 2026-08-03 | DEC-034に基づきactor / target Group / active Membership / active Groupの論理Invite authorization evidenceと発行処理の分離を追加 |
 | 0.1.11 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteの論理relation、lifecycle、creation idempotency、最小Audit境界を追加し、物理schema候補を未確定のまま維持 |
 | 0.1.12 | 2026-08-08 | DEC-036に基づきdomain User tombstone、現在Membership / 履歴分離、重複・矛盾拒否、active-only authorizationと非active保持の論理境界を追加 |
+| 0.1.13 | 2026-08-08 | DEC-037に基づきstable domain User / nullable unique Auth mapping、User / Group組合せごとのcurrent一件、read exact-oneの論理境界を追加 |

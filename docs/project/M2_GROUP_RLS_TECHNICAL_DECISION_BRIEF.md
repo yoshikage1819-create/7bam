@@ -1,13 +1,13 @@
 # Minimum Group-read RLS technical decision brief
 
-**Status:** PROPOSED TECHNICAL DECISION INPUT
+**Status:** APPROVED INPUT / RECORDED AS DEC-037 / NOT SOURCE OF TRUTH
 
-**Authority:** NOT SOURCE OF TRUTH / NOT APPROVED
+**Authority:** DEC-037 is the canonical record; this brief is not a source of truth
 
 **Audience:** Product Owner
 **Official-source confirmation date:** 2026-08-08
 
-この文書は正式Decisionではありません。正式Work packageではありません。schema／RLS／migration実装開始の承認でもありません。既存の`DEC-032`、`DEC-035`、`DEC-036`を変更・拡張せず、その境界内で次の技術候補をProduct Ownerが選ぶための未承認入力です。
+この文書は、2026-08-08のProduct Owner回答原文`8件すべての推奨案を承認する`に使用された承認済み入力です。正式な記録は`DEC-037`であり、このbrief自体は正本ではありません。正式Work packageではなく、schema／RLS／migration実装開始の承認でもありません。既存の`DEC-032`、`DEC-035`、`DEC-036`を変更・拡張しません。
 
 ## このbriefで分かること
 

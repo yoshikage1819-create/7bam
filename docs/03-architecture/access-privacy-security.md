@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.13
+**Version:** 0.1.14
 **Last updated:** 2026-08-08
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-036
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-037
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -221,6 +221,15 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 - 退出・除外・停止等の非active記録は監査と承認済み復旧のため直ちに物理削除しない。修復者、UI、通知、期限、自動修復、完全なstatus語彙、保持期間、復旧期限・手順、物理constraintは未確定である。
 - `DEC-012`は`PROVISIONAL / EXPERT REVIEW`、`RSK-016`とMember除外 / Group削除feature OFFは維持する。既存Post / Assetの扱いを推測せず、actual RLSは`NOT READY`、M2は未合格のままとする。
 
+### DEC-037 minimum Group-read RLS security boundary
+
+- 認証identityはstable domain Userへのnullable unique Auth mappingを介して解決し、mapping欠落、tombstoned User、duplicate / contradictionを自動選択せずfail-closedとする。Auth IDをdomain User IDへ直接使用せず、物理mapping方式は未確定とする。
+- Group readは同じUser / target Groupのcurrent Membershipがexact-oneで、その一件だけが正確に`active`の場合だけ許可する。一つのUserが複数Groupへ同時所属することは許され、各User / Group組合せを独立して判定する。
+- RLS topologyはData APIへexposeしないboolean authorization helperを第一候補とする。helperはcallerからUser IDを受けず認証identityを内部解決し、target Groupだけを入力候補としてbooleanだけを返す。`SECURITY INVOKER` / `DEFINER`、owner、`search_path`等は未確定で、`DEFINER`採用時は別Security Reviewを必要とする。
+- explicit minimum grantsを要求し、`anon` / `PUBLIC`へPrivate Group関連の不要な権限を与えない。internal identity、current Membership、history、Audit、helperをData APIへ直接公開せず、Mobileへservice roleを置かない。grantとRLSを別々に検証する。
+- unauthorizedとnonexistentはDB / RLSでともに0 row相当とし、App / Serverで同一のmetadata-freeな`NOT_FOUND`へ変換する。service role等による存在確認fallbackを行わず、HTTP status / field名は未確定とする。
+- negative testはunauthenticated、非Member、別Group、inactive、missing、duplicate、contradiction、Auth mapping欠落、tombstone、object ID差替え等を含み、local contract合格をactual RLS合格の代替にしない。fixture / harnessは未確定で、actual RLSは`NOT READY`、M2は未合格のままとする。
+
 ## Secret management
 
 - env file、source、screenshot、issue、chatへproduction secretを貼らない。
@@ -294,3 +303,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.11 | 2026-08-03 | DEC-034に基づきPER-002のrequested Group / active Membership evidence、active Group、TST-058固有NOT_FOUND、Invite発行との分離を追加 |
 | 0.1.12 | 2026-08-04 | DEC-035に基づきrecipient-bound Inviteのsecret / log境界、RLS / Server transaction責任分担、両層negative integration test要件を追加 |
 | 0.1.13 | 2026-08-08 | DEC-036に基づきAccount削除時のdomain User tombstone、active-only現在Membership、重複・矛盾fail-closed、非active保持とcascade禁止を追加 |
+| 0.1.14 | 2026-08-08 | DEC-037に基づきAuth mapping、exact-one Group read、non-exposed helper、minimum grants、metadata-free denial、negative-test境界を追加 |

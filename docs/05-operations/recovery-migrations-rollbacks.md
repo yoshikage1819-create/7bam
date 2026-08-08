@@ -1,13 +1,13 @@
 # Backup, Recovery, Migration, and Rollback
 
 **Status:** DRAFT  
-**Version:** 0.1.3
-**Last updated:** 2026-08-04
+**Version:** 0.1.4
+**Last updated:** 2026-08-08
 **Owner:** Technical / Operations / Product Owner  
 **Canonical responsibility:** Backup、Restore、Migration、Rollback、Production data保護  
 **Related documents:** [Technical decisions](../03-architecture/technical-decisions-and-boundaries.md)、[Data model](../03-architecture/data-model.md)、[Operations](beta-operations-admin-analytics.md)  
 **Source references:** Supabase公式Database Backup / Storage download資料、SRC-001  
-**Decision references:** DEC-001、DEC-018、DEC-035
+**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037
 **Requirement IDs:** OPS-BKP-001〜OPS-BKP-012、OPS-MIG-001〜OPS-MIG-010
 
 ## Objectives
@@ -130,6 +130,16 @@ DEC-035はmigration file、schema、SQL、RLS policy、test harness、外部envi
 - Data lossを伴うdown migrationを実行しない。
 - 実行前Backupとrestore pathを確認。
 
+### DEC-037 additive first-migration boundary
+
+- 初回のGroup RLS migrationはadditiveに段階化し、destructive drop / renameを行わない。
+- relation準備、identity / FK / uniqueness、helper hardening、RLS default-deny、minimum grantsは具体的適用順序を別のimplementation-boundary preflightで比較し、このDecisionでは物理schemaやmigration fileを確定しない。
+- synthetic dataによるlocal negative test合格後だけ、別途人間承認されたisolated stagingを候補にできる。local contract合格はactual RLS合格の代替にしない。
+- migration適用はenvironmentごとに毎回人間承認を必要とし、staging / Production操作、Backup / restore command、account / Project / Secretは別Gateとする。
+- data loss Riskがある場合は無理なrollbackよりforward-fixを優先し、Production constraintを弱めるcorruption fixtureを使用しない。
+
+DEC-037はmigration file、SQL、schema、constraint、index、RLS policy、function、pgTAP、test harness、外部environmentを作成せず、migration適用、restore、Backup設定、deployを承認しない。
+
 ### Public snapshot
 
 - 新snapshotをhiddenにし、前versionへrouteを戻せる構造候補。
@@ -208,3 +218,4 @@ PITRは費用とプラン条件を確認して別Decisionとする。10〜20人�
 | 0.1.1 | 2026-07-21 | PHASE 5でBackup受け入れ要件を補強 |
 | 0.1.2 | 2026-07-21 | DEC-018に基づき日次DB / Storage Backup、30日保持、月次restore、RPO / RTO目標を確定 |
 | 0.1.3 | 2026-08-04 | DEC-035に基づきGit migration、外部接続なしlocal scaffold、synthetic data、isolated staging、人間承認、non-destructive初回release、rollback / forward-fix境界を追加 |
+| 0.1.4 | 2026-08-08 | DEC-037に基づきGroup RLS初回migrationのadditive段階化、synthetic local、environment別承認、forward-fix境界を追加 |

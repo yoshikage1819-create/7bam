@@ -1,13 +1,13 @@
 # Technical Decisions and Service Boundaries
 
 **Status:** DRAFT  
-**Version:** 0.1.5
-**Last updated:** 2026-08-04
+**Version:** 0.1.6
+**Last updated:** 2026-08-08
 **Owner:** Technical reviewer / Product Owner  
 **Canonical responsibility:** 技術構成、Service境界、環境、CI、Error・Idempotencyの技術原則  
 **Related documents:** [Data model](data-model.md)、[Security](access-privacy-security.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001、Expo / Supabase / Resend / OWASP / OpenAI公式資料  
-**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035
+**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037
 **Requirement IDs:** ARC-001〜ARC-014
 
 ## 推奨Stack
@@ -141,6 +141,19 @@ DEC-035の準備順序：
 
 Account、Project、region、plan、billing、CLI version、具体的directory / file名は未確定である。DEC-035はSupabase / Resend接続、migration適用、外部書込みを承認しない。
 
+### DEC-037 Group RLS technical boundary
+
+1. Auth identityとは別のstableでopaqueなdomain Userを持ち、Auth mappingはnullableかつuniqueとしてAuth削除時に切り離せるようにする。Auth IDのdomain User IDへの直接使用は採用せず、独立mapping relationはmulti-identity等が必要になった場合の将来候補とする。物理field / relation / FK方式は未確定である。
+2. current MembershipはUserとGroupの組合せごとに一件だけとし、history / Auditを分離する。一つのUserは複数Groupへ同時所属でき、User全体を一Groupへ制限しない。
+3. 正常writeでは重複を作らせず、readでもcurrent evidenceのexact-oneと、その一件だけが正確に`active`であることを要求する。duplicate / contradiction時はfail-closedとし、constraintだけまたは単純なactive存在確認だけへ依存しない。
+4. Group-read RLSはnon-exposed boolean authorization helperを第一候補とする。helperは認証identityを内部解決し、target Groupだけを入力候補としてbooleanだけを返す。`SECURITY INVOKER` / `DEFINER`、owner、`search_path`等は未確定で、`DEFINER`採用時は別Security Reviewを必要とする。
+5. explicit minimum grantsとinternal境界を採用し、`anon` / `PUBLIC`へ不要な権限を与えず、internal identity、Membership、history、Audit、helperをData APIへ直接公開しない。Mobileへservice roleを置かず、grantとRLSを別々にtestする。
+6. DB / RLSはunauthorizedとnonexistentをともに0 row相当とし、App / Serverは同一のmetadata-freeな`NOT_FOUND`へ変換する。service role等による存在確認fallbackを行わず、HTTP status / field名は未確定とする。
+7. minimum negative-test matrixにはunauthenticated、非Member、別Group、inactive、missing、duplicate、contradiction、Auth mapping欠落、tombstone、object ID差替え等を含める。local contract合格をactual RLSの証明にせず、fixture、pgTAP / 別harnessは未確定とする。
+8. 初回migrationはadditiveに段階化し、destructive drop / renameを行わない。synthetic local検証後だけ別途承認されたisolated stagingへ進み、environmentごとのmigration適用に毎回人間承認を要求する。data loss Risk時は無理なrollbackよりforward-fixを優先する。
+
+DEC-037はschema、table、column、field、constraint、index、SQL、migration file、RLS policy、function、pgTAP、runtime、外部接続を実装・承認しない。Actual RLSは`NOT READY`、M2は未合格のままとする。
+
 ## Authentication / Invite案
 
 1. active Group Memberが招待を作成する。Group Admin専用操作にしない。
@@ -264,3 +277,4 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 | 0.1.3 | 2026-07-21 | DEC-018〜020のBackup境界、Group governance、Platform Roleを反映 |
 | 0.1.4 | 2026-07-31 | DEC-028 / DEC-030のVideo orchestration、worker再検証、二object quarantine境界を反映 |
 | 0.1.5 | 2026-08-04 | DEC-035のRLS / Server transaction責任分担と、外部接続なしlocalからisolated staging、別Gateのproductionへ進むmigration / environment境界を追加 |
+| 0.1.6 | 2026-08-08 | DEC-037のGroup RLS identity、Membership、exact-one、helper、grant、denial、negative test、additive migration技術境界を追加 |

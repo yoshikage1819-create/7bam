@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.19
+**Version:** 0.1.20
 **Last updated:** 2026-08-08
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-036
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-037
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -121,7 +121,15 @@ DEC-036 canonical checkpoint：
 - `f539fff8667c411ed49b5b102669ef0462185f71` added only `M2_GROUP_RLS_PRODUCT_DECISION_BRIEF.md` as `PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED`. On 2026-08-08 the Product Owner responded exactly `4件すべての推奨案を承認する`; the brief is now `APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH`.
 - `DEC-036` confirms four Product boundaries only: immediate Login / Session revocation with a minimized domain User tombstone and no unconditional Auth cascade; one current Membership per User / Group with history / Audit separated from authorization evidence; no automatic priority for duplicate / contradictory current Membership and fail-closed read / create / update with an auditable repair entry; and exactly `active` current Membership as the only allow evidence while nonactive records are not immediately physically deleted.
 - Concrete retention、tombstone content、complete deletion、Backup erasure、legal / Privacy conditions、physical table / field / constraint、event schema、status enum、rejoin transition、repair actor / UI / notice / deadline / automation、complete lifecycle、retention、recovery deadline / procedure remain TBD. DEC-012 remains `PROVISIONAL / EXPERT REVIEW`; RSK-016 and Member removal / Group deletion feature OFF remain unchanged, and existing Post / Asset handling is not inferred.
-- DEC-036 does not implement or approve schema、SQL、migration、RLS policy、Server function、pgTAP、dependency、DB、or external connection. The next candidate is only an external-connection-free, no-change `physical schema / minimum Group-read RLS technical decision read-only preflight`; it may compare technical candidates but creates no formal Work package、schema、SQL、migration、RLS、or pgTAP.
+- DEC-036 does not implement or approve schema、SQL、migration、RLS policy、Server function、pgTAP、dependency、DB、or external connection. The external-connection-free, no-change `physical schema / minimum Group-read RLS technical decision read-only preflight` is complete; its approved technical boundary is now recorded by DEC-037.
+
+DEC-037 canonical checkpoint：
+
+- `2775c32a58f1a71b0cc8337d24b02c0bcef21a1e` added only `M2_GROUP_RLS_TECHNICAL_DECISION_BRIEF.md` as proposed non-canonical input, and `3be80d096f5a96a073de0210466fdd4e488d1473` aligned its Auth mapping recommendation with the completed preflight. On 2026-08-08 the Product Owner responded exactly `8件すべての推奨案を承認する`; the brief is now `APPROVED INPUT / RECORDED AS DEC-037 / NOT SOURCE OF TRUTH`.
+- `DEC-037` confirms eight implementation-deferred technical boundaries: stable domain User plus nullable unique Auth mapping; one current Membership per User / Group pair plus separate history / Audit without limiting a User to one Group; write duplicate prevention plus read exact-one; a non-exposed boolean helper as the first Group-read RLS candidate; explicit minimum grants and internal boundaries; DB 0-row plus App / Server metadata-free `NOT_FOUND` without privileged existence fallback; the minimum negative-test matrix using existing Test IDs; and an additive first migration with synthetic local verification, separately approved isolated staging, environment-specific human approval, and forward-fix for data-loss Risk.
+- Auth ID direct use is not adopted. An independent mapping relation is a future candidate only if multi-identity, multiple providers, or mapping history becomes necessary. Physical field / relation / FK, `SECURITY INVOKER` / `DEFINER`, owner, `search_path`, schema、constraint、index、SQL、migration file、RLS policy、function、pgTAP、fixture / harness remain unconfirmed and unimplemented. `SECURITY DEFINER` would require a separate Security Review.
+- DEC-037 does not create a formal Work package or authorize implementation, Docker、Database、Supabase connection、Secret、staging / Production operation、dependency、deploy. M2 remains unpassed; actual RLS remains `NOT READY`; M5 remains unpassed; Video / Public remain OFF; M4-DS-04 remains HOLD / unpassed; M4-DS-05 remains not started; Solo Workspace remains PROVISIONAL; TST-034 still has only the DEC-035 minimum boundary; DEC-012 remains `PROVISIONAL / EXPERT REVIEW`; RSK-016 and Member removal / Group deletion feature OFF remain in force.
+- The next candidate is limited to an external-connection-free, no-change `physical schema / minimum Group-read RLS implementation-boundary read-only preflight`. It may compare implementation boundaries but must not create a formal Work package or implement schema、SQL、migration、RLS policy、function、pgTAP、runtime dependency、or external connection.
 
 ## M-003 Photo・Theme・Other
 
@@ -392,3 +400,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.17 | 2026-08-04 | M2残作業read-only preflight、`40b6954` decision brief、Product Ownerの4件承認、DEC-035正本化、次の外部接続なしlocal Supabase scaffold / RLS test-harness read-only preflight候補を同期 |
 | 0.1.18 | 2026-08-04 | `87cf2af`の外部接続なしSupabase CLI local scaffold完了、CLI検証と指揮官独立再監査を記録し、次のphysical schema / minimum Group-read RLS design read-only preflightへ更新 |
 | 0.1.19 | 2026-08-08 | `f539fff` brief、Product Owner承認原文、DEC-036のGroup Membership safety boundary、未実装範囲、次のtechnical decision read-only preflightを同期 |
+| 0.1.20 | 2026-08-08 | `2775c32` / `3be80d0` technical brief、Product Ownerの8件承認原文、DEC-037 Group RLS technical boundary、次のimplementation-boundary read-only preflightを同期 |

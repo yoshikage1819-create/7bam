@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.18
+**Version:** 0.1.19
 **Last updated:** 2026-08-08
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-036
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-037
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -46,6 +46,7 @@
 | TST-058 Invite authorization boundary | [TST-058 Invite authorization decision brief](project/TST058_INVITE_AUTHORIZATION_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-034 / NOT SOURCE OF TRUTH |
 | M2 Supabase boundary | [M2 Supabase boundary decision brief](project/M2_SUPABASE_BOUNDARY_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-035 / NOT SOURCE OF TRUTH |
 | M2 Group membership safety boundary | [M2 Group RLS product decision brief](project/M2_GROUP_RLS_PRODUCT_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-036 / NOT SOURCE OF TRUTH |
+| M2 Group RLS technical boundary | [M2 Group RLS technical decision brief](project/M2_GROUP_RLS_TECHNICAL_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-037 / NOT SOURCE OF TRUTH |
 | 非技術者向け進捗・実装計画・デザイナー参加時期 | [Plain-language project progress](project/PROJECT_PROGRESS_PLAIN_LANGUAGE.md) | DERIVED SNAPSHOT / NOT SOURCE OF TRUTH |
 
 ## 作業別に読む順番
@@ -87,6 +88,7 @@
 - CONFIRMED / DEC-034 / LOCAL AUTHORIZATION ONLY：TST-058のInvite作成要求は、認証済みactor、requested target Group、両者を結ぶ正確に`active`なMembershipと正確に`active`なGroupだけで許可する。作成者 / Group Admin相当 / Platform Roleは代替evidenceにせず、unauthorized / nonexistent / invalid / internal exceptionはTST-058固有のmetadata-freeな`NOT_FOUND`とする。token、Invite record、Email、Membership作成とactual RLSは対象外で、M2は未合格のままとする。
 - CONFIRMED / DEC-035 / LOCAL PREPARATION ONLY / EXTERNAL SETUP DEFERRED：Private Solo Completionのowner明示操作とrevision固定、Email recipient-bound one-time Invite lifecycle、Private row readのRLSと複数row mutationの認証済みServer transaction分担、Git migrationによるlocalからisolated stagingへの段階準備を確定する。物理schema、SQL、RLS policy、Server function、dependency、Supabase / Resend接続は未実装で、actual RLSは`NOT READY`、M2は未合格のままとする。
 - CONFIRMED / DEC-036 / GROUP MEMBERSHIP SAFETY BOUNDARY / IMPLEMENTATION DEFERRED：Auth削除時はLogin / Sessionを即時失効し、作品・Membership・Auditとの整合に必要なdomain Userを個人情報最小化tombstoneとして必要期間保持する。UserとGroupの現在Membershipは一つだけとし履歴と分離する。重複・矛盾を自動選択せず、正確に`active`な現在Membershipだけをauthorization evidenceとして許可する。物理schema、完全なlifecycle、修復実装は未確定で、`DEC-012`、`RSK-016`、M2とactual RLSのGateを変更しない。
+- CONFIRMED / DEC-037 / GROUP RLS TECHNICAL BOUNDARY / IMPLEMENTATION DEFERRED：stable domain Userとnullable unique Auth mapping、User／Group組合せごとのcurrent Membership一件と別history／Audit、write重複防止とread exact-one、non-exposed boolean helper第一候補、最小grantとinternal境界、metadata-free denial、既存Test IDでのnegative matrix、additive first migrationを技術境界とする。Userは複数Groupへ所属できる。物理field／relation／FK、helper security mode、SQL、RLS、migration、test harnessは未確定・未実装で、actual RLSは`NOT READY`、全Gateを維持する。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -148,3 +150,4 @@
 | 0.1.16 | 2026-08-03 | DEC-034のTST-058 Group / Membership evidence、active-only Group、固有NOT_FOUND、Invite発行分離を重要判断とbrief routeへ追加 |
 | 0.1.17 | 2026-08-04 | DEC-035のPrivate Solo Completion、Invite lifecycle、RLS / Server責任、migration / environment境界を重要判断とbrief routeへ追加 |
 | 0.1.18 | 2026-08-08 | DEC-036のdomain User tombstone、現在Membership / 履歴分離、重複・矛盾fail-closed、active-only lifecycle境界とbrief routeを追加 |
+| 0.1.19 | 2026-08-08 | DEC-037のGroup RLS technical boundary、承認済みbrief route、implementation-deferred Gateを追加 |
