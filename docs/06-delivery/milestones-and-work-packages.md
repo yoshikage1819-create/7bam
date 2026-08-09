@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.21
-**Last updated:** 2026-08-08
+**Version:** 0.1.22
+**Last updated:** 2026-08-09
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-038
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-039
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -137,6 +137,14 @@ DEC-038 canonical checkpoint：
 - User / Group pair current uniqueness, multiple Group membership, no User-only unique, no status in the unique key, and the distinction between local contracts and actual RLS remain unchanged. Physical names、schema、SQL、migration、RLS、function、pgTAP file、command、runtime dependency are not implemented or approved.
 - Docker installed-state read-only confirmation is complete: Docker CLI, Docker Desktop executable, bundled CLI, Docker service / process / registered app were not detected; the WSL command exists but its detailed state was not checked because of permission restriction. This makes Docker not installed likely, but does not prove it. Privilege elevation、install、start、image download、container / volume creation、cleanup remain unapproved and unexecuted.
 - Docker-compatible runtime availability is a prerequisite before relation-foundation implementation can start. The next decision is whether to approve Docker install; install, start, image download, and container creation remain separate approvals. M2 remains unpassed; actual RLS remains `NOT READY`; all other Gates remain unchanged.
+
+DEC-039 canonical checkpoint：
+
+- `0992d5f7cf8a4782b5b22436d0506c78ee3e5425` added only `M2_CLOUD_DEV_FALLBACK_DECISION_BRIEF.md` as proposed non-canonical input. On 2026-08-09 the Product Owner responded exactly `5件すべての推奨案を承認する。`; the brief is now `APPROVED INPUT / RECORDED AS DEC-039 / NOT SOURCE OF TRUTH`.
+- `DEC-039` classifies Product Owner-reported `7bam-dev` as disposable isolated development only, separate from Production、formal staging、and friend beta, with synthetic data only. It creates a narrow exception to DEC-038's Docker-compatible runtime prerequisite for additive relation-foundation structural verification only.
+- RLS、helper、grant、history / Audit、Invite、Post、ZINE、Asset、Solo、Public、Video are outside the exception. CLI login and link are separately approved operations; connection never implies Database-change approval. Migration creation、static audit、target confirmation、preview、and apply are separated, and each cloud apply needs explicit Product Owner approval.
+- Destructive operations、automatic seed、cloud corruption fixtures、Dashboard schema edits、real friend data are prohibited. Cloud results are supplemental evidence only; local reproducibility、corruption、rollback / rebuild、restore remain verification debt, and M2 / actual RLS remain unpassed / `NOT READY`.
+- The next candidate is a read-only cloud connection preflight. It must not perform login、link、Secret access、schema / SQL / migration、RLS、Docker、or external Project mutation, and it creates no new Work package or Test ID.
 
 ## M-003 Photo・Theme・Other
 
@@ -409,3 +417,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.19 | 2026-08-08 | `f539fff` brief、Product Owner承認原文、DEC-036のGroup Membership safety boundary、未実装範囲、次のtechnical decision read-only preflightを同期 |
 | 0.1.20 | 2026-08-08 | `2775c32` / `3be80d0` technical brief、Product Ownerの8件承認原文、DEC-037 Group RLS technical boundary、次のimplementation-boundary read-only preflightを同期 |
 | 0.1.21 | 2026-08-08 | `48510bb` brief、Product Ownerの判断1〜6承認原文、DEC-038 Group relation foundation技術境界、Docker読み取り確認とinstall別Gateを同期 |
+| 0.1.22 | 2026-08-09 | `0992d5f` brief、Product Ownerの5件承認原文、DEC-039 cloud development fallback、接続・migration別Gate、検証負債を同期 |

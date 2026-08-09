@@ -1,13 +1,13 @@
 # Backup, Recovery, Migration, and Rollback
 
 **Status:** DRAFT  
-**Version:** 0.1.5
-**Last updated:** 2026-08-08
+**Version:** 0.1.6
+**Last updated:** 2026-08-09
 **Owner:** Technical / Operations / Product Owner  
 **Canonical responsibility:** Backup、Restore、Migration、Rollback、Production data保護  
 **Related documents:** [Technical decisions](../03-architecture/technical-decisions-and-boundaries.md)、[Data model](../03-architecture/data-model.md)、[Operations](beta-operations-admin-analytics.md)  
 **Source references:** Supabase公式Database Backup / Storage download資料、SRC-001  
-**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037〜DEC-038
+**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037〜DEC-039
 **Requirement IDs:** OPS-BKP-001〜OPS-BKP-012、OPS-MIG-001〜OPS-MIG-010
 
 ## Objectives
@@ -146,6 +146,16 @@ DEC-037はmigration file、SQL、schema、constraint、index、RLS policy、func
 - corruption fixtureはtest transactionまたは一時local状態へ限定し、rollbackまたはlocal DB再作成で消す候補とする。Production constraintを恒久的に弱めず、migration、SQL、pgTAP file、command、Docker操作はこのDecisionで作成・承認しない。
 - Docker installed-stateの読み取り確認だけは完了したが、Docker未検出は未installの可能性を示すだけである。install、起動、image download、container／volume作成、cleanupは未承認であり、runtime利用前に個別承認を要する。
 
+### DEC-039 cloud development fallback boundary
+
+- Product Owner報告の既存`7bam-dev`は、Production、正式staging、友人βと兼用しないdisposableなisolated development専用環境とする。synthetic Test dataだけを候補にし、実在する友人Dataを入れない。
+- DEC-038のlocal runtime先行停止条件はrelation foundationのadditive構造検証に限り例外化するが、local disposable DB再現、empty DB migration、corruption fixture、remote誤実行guard、rollback／rebuild、restore rehearsalを検証負債として残す。
+- schema変更はGit管理migrationだけを候補とし、file作成、静的監査、対象Project確認、preview、実適用を分離する。cloudへの実適用はmigration単位で毎回Product Owner承認を必要とする。
+- 初回候補はadditive relation／constraintだけとし、drop、rename、truncate、reset、force、自動seed、corruption fixture、constraint一時解除、破壊的negative test、Dashboard手作業schema変更を禁止する。
+- cloud結果は補助証拠であり、isolated staging、restore、actual RLS、M2合格の代替にしない。RLS／helper／grant前とstaging／Production／友人β前に別Gateを置く。
+
+DEC-039はCLI login／link、Secret、migration file、preview、適用、Project変更、Backup／restore、cleanupを実行・承認しない。接続と各外部書込みは別承認とする。
+
 ### Public snapshot
 
 - 新snapshotをhiddenにし、前versionへrouteを戻せる構造候補。
@@ -226,3 +236,4 @@ PITRは費用とプラン条件を確認して別Decisionとする。10〜20人�
 | 0.1.3 | 2026-08-04 | DEC-035に基づきGit migration、外部接続なしlocal scaffold、synthetic data、isolated staging、人間承認、non-destructive初回release、rollback / forward-fix境界を追加 |
 | 0.1.4 | 2026-08-08 | DEC-037に基づきGroup RLS初回migrationのadditive段階化、synthetic local、environment別承認、forward-fix境界を追加 |
 | 0.1.5 | 2026-08-08 | DEC-038に基づきrelation-foundation local-only test、corruption cleanup、Docker別操作Gateを追加 |
+| 0.1.6 | 2026-08-09 | DEC-039のcloud development限定fallback、migration個別承認、破壊操作禁止、local検証負債を追加 |

@@ -1,8 +1,8 @@
 # M2 Cloud development fallback decision brief
 
-**Status:** PROPOSED DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED
+**Status:** APPROVED INPUT / RECORDED AS DEC-039 / NOT SOURCE OF TRUTH
 
-**Authority:** Product Ownerの判断材料であり、承認後も正本文書へ別途記録されるまではDecisionではありません
+**Authority:** 承認済み入力の説明資料であり、正本はDEC-039です
 
 **Audience:** Product Owner
 
@@ -10,7 +10,13 @@
 
 **Official-source confirmation date:** 2026-08-09
 
-このbriefは、local Docker-compatible runtimeでのDatabase検証が安定して行えない場合に、既存のSupabase cloud projectを限定的なdevelopment環境として使う例外を認めるか判断するための資料です。正式Decision、正式Work package、Test ID、schema、SQL、migration、RLS、function、pgTAP、command、Secretを作成・確定しません。CLI login／link、Docker操作、Supabase Project変更、Database変更、外部書込みも行いません。
+このbriefは、local Docker-compatible runtimeでのDatabase検証が安定して行えない場合に、既存のSupabase cloud projectを限定的なdevelopment環境として使う例外について承認された入力を説明する資料です。正式Decisionは`DEC-039`であり、本briefは正本ではありません。正式Work package、Test ID、schema、SQL、migration、RLS、function、pgTAP、command、Secretを作成・確定しません。CLI login／link、Docker操作、Supabase Project変更、Database変更、外部書込みも承認しません。
+
+## 2026-08-09の承認記録
+
+Product Owner承認原文：`5件すべての推奨案を承認する。`
+
+5件の推奨案は`DEC-039`として正本へ記録済みです。判断1〜5の推奨本文は、提案commit `0992d5f7cf8a4782b5b22436d0506c78ee3e5425`から変更していません。
 
 actual RLSは`NOT READY`、M2はunpassedのままです。M5はunpassed、Video／PublicはOFF、M4-DS-04はHOLD／unpassed、M4-DS-05はnot started、Solo WorkspaceはPROVISIONAL、TST-034はDEC-035の最小境界だけ承認済み、DEC-012は`PROVISIONAL / EXPERT REVIEW`、RSK-016とMember除外／Group削除feature OFFを維持します。
 
@@ -44,7 +50,7 @@ actual RLSは`NOT READY`、M2はunpassedのままです。M5はunpassed、Video�
 - `docs/04-verification/acceptance-accessibility-traceability.md:154`、`157`はsynthetic data、isolated staging、migration／restore／RLS検証を既存Test IDで追跡しています。
 - `docs/project/PROJECT_STATE.md:92`〜`112`は現在の実装停止境界、actual RLS `NOT READY`、Docker-compatible runtimeなしで実装しない次行動を記録しています。
 
-このbriefの推奨案を承認する場合、上記local-first順序の限定例外を新しい正本Decisionとして記録する必要があります。briefへの承認回答だけでCLI login／linkやmigration適用を許可した扱いにはしません。
+承認済みのlocal-first限定例外は`DEC-039`へ記録されています。CLI login／linkやmigration適用は引き続き別承認であり、本briefまたはDEC-039だけで許可された扱いにはしません。
 
 ## 推奨一覧
 
@@ -367,7 +373,7 @@ M2／actual RLSの合格化、Public／Videoの有効化、友人βData投入、
 
 ## 承認回答の効力
 
-Product Ownerが推奨案を承認しても、このbriefは正本へ昇格しません。次のdocs-only小作業で承認原文を正本Decisionへ記録した時点で、cloud development fallbackの方針が有効になります。
+Product Ownerの承認原文は`DEC-039`として正本へ記録済みです。このbriefは承認済み入力ですが正本へは昇格せず、方針のAuthorityは`DEC-039`です。
 
 その時点でも、CLI login、CLI link、Secret取得・保存、schema／SQL／migration作成、cloud migration適用、RLS、Docker、Project設定変更、実Data投入、Backup／restore、staging／Production、費用、deployは自動承認されません。各操作は正本化後のpreflightと個別の人間承認を必要とします。
 
@@ -382,7 +388,7 @@ Product Ownerが推奨案を承認しても、このbriefは正本へ昇格し�
 
 ## Risks / TBD
 
-- Product Ownerの5判断は未承認です。
+- Product Ownerの5判断は承認済みで、`DEC-039`へ記録されています。
 - このbriefの運用背景はProduct Owner報告であり、Repositoryから外部Project状態を再確認していません。
 - local Docker／disk／負荷の恒久対策、cloud devのcleanup、Backup、Project再作成、費用上限は未確定です。
 - physical relation、SQL、migration、RLS、helper、grant、fixture、commandは未実装です。

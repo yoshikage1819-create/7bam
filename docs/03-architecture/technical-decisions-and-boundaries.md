@@ -1,13 +1,13 @@
 # Technical Decisions and Service Boundaries
 
 **Status:** DRAFT  
-**Version:** 0.1.7
-**Last updated:** 2026-08-08
+**Version:** 0.1.8
+**Last updated:** 2026-08-09
 **Owner:** Technical reviewer / Product Owner  
 **Canonical responsibility:** 技術構成、Service境界、環境、CI、Error・Idempotencyの技術原則  
 **Related documents:** [Data model](data-model.md)、[Security](access-privacy-security.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001、Expo / Supabase / Resend / OWASP / OpenAI公式資料  
-**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037〜DEC-038
+**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037〜DEC-039
 **Requirement IDs:** ARC-001〜ARC-014
 
 ## 推奨Stack
@@ -165,6 +165,16 @@ DEC-037はschema、table、column、field、constraint、index、SQL、migration
 
 Dockerのinstalled-state読み取り確認は2026-08-08に完了した。Docker CLI、Docker Desktop実行ファイル、bundled CLI、Docker service／process／登録済みアプリは未検出であり、WSL commandは存在するが詳細状態は権限制限で未確認である。Docker未installの可能性が高いが断定しない。install、起動、image download、container／volume作成、cleanup、権限昇格は未実行・未承認のままとする。DEC-038はschema、SQL、migration、RLS、function、pgTAP file、command、runtime、外部接続を実装・承認しない。actual RLSは`NOT READY`、M2は未合格のままとする。
 
+### DEC-039 Cloud development fallback
+
+1. Product Owner報告の既存`7bam-dev`をdisposableなisolated development専用環境とし、Production、正式staging、友人βと兼用しない。synthetic Test dataだけを候補にし、実在する友人のEmail、写真、Video、作品、招待、利用履歴を入れない。
+2. DEC-038のDocker-compatible runtime先行停止条件は、relation foundationのadditive構造検証に限って例外化する。stable domain User、nullable unique Auth mapping、Group、User／Group組合せごとのcurrent Membership一件を越えて、RLS、helper、grant、history／Audit、Invite、Post、ZINE、Asset、Solo、Public、Videoへ拡張しない。local検証負債は廃止しない。
+3. CLI loginとProject linkは別々の外部操作として実行直前に個別承認を必要とし、接続前に表示名、用途、region、planを人間確認する。SecretをRepository、tracked file、通常log、Chat、decision briefへ保存・転記せず、接続承認をDatabase変更承認とみなさない。
+4. schema変更はGit管理migrationだけを候補とし、file作成、静的監査、対象Project確認、preview、実適用を分離する。実適用はmigration単位で毎回Product Owner承認を必要とし、drop、rename、truncate、reset、force、自動seed、corruption fixture、constraint一時解除、破壊的negative test、Dashboard手作業schema変更を禁止する。
+5. cloud structural testは補助証拠に限定する。local disposable DB再現、empty DB migration、corruption fixture、remote誤実行guard、rollback／rebuild、restore rehearsalを検証負債として残し、relation foundationだけでactual RLSやM2を合格にしない。RLS／helper／grant前にcloud-only継続かlocal runtime回復を再判断し、staging／Production／友人β前には再現性、negative matrix、Backup／restore、Privacy、Securityを別Gateとする。
+
+DEC-039はCLI login／link、Secret、schema、SQL、migration file、preview、適用、RLS、function、pgTAP、Docker、Project設定変更、実Data、Backup／restore、staging／Production、費用、deployを作成・実行・承認しない。actual RLSは`NOT READY`、M2は未合格のままとする。DEC-038の6技術判断とlocal-only corruption test境界は、明示したcloud foundation例外以外では維持する。
+
 ## Authentication / Invite案
 
 1. active Group Memberが招待を作成する。Group Admin専用操作にしない。
@@ -290,3 +300,4 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 | 0.1.5 | 2026-08-04 | DEC-035のRLS / Server transaction責任分担と、外部接続なしlocalからisolated staging、別Gateのproductionへ進むmigration / environment境界を追加 |
 | 0.1.6 | 2026-08-08 | DEC-037のGroup RLS identity、Membership、exact-one、helper、grant、denial、negative test、additive migration技術境界を追加 |
 | 0.1.7 | 2026-08-08 | DEC-038のGroup relation foundation 6判断、Docker読み取り確認結果、runtime個別承認境界を追加 |
+| 0.1.8 | 2026-08-09 | DEC-039のdisposable cloud development、relation foundation限定例外、接続・適用別Gate、検証負債を追加 |
