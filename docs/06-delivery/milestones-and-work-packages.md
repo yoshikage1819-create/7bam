@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.22
+**Version:** 0.1.23
 **Last updated:** 2026-08-09
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
@@ -144,7 +144,15 @@ DEC-039 canonical checkpoint：
 - `DEC-039` classifies Product Owner-reported `7bam-dev` as disposable isolated development only, separate from Production、formal staging、and friend beta, with synthetic data only. It creates a narrow exception to DEC-038's Docker-compatible runtime prerequisite for additive relation-foundation structural verification only.
 - RLS、helper、grant、history / Audit、Invite、Post、ZINE、Asset、Solo、Public、Video are outside the exception. CLI login and link are separately approved operations; connection never implies Database-change approval. Migration creation、static audit、target confirmation、preview、and apply are separated, and each cloud apply needs explicit Product Owner approval.
 - Destructive operations、automatic seed、cloud corruption fixtures、Dashboard schema edits、real friend data are prohibited. Cloud results are supplemental evidence only; local reproducibility、corruption、rollback / rebuild、restore remain verification debt, and M2 / actual RLS remain unpassed / `NOT READY`.
-- The next candidate is a read-only cloud connection preflight. It must not perform login、link、Secret access、schema / SQL / migration、RLS、Docker、or external Project mutation, and it creates no new Work package or Test ID.
+- The read-only cloud connection preflight is complete. It confirmed exact CLI `2.111.0`、expected metadata and exclusion boundaries、Secret risks、target identity checks、stop conditions、and separate login / link / migration preview / migration apply approvals without contacting a Supabase account or Project.
+
+Supabase CLI login checkpoint：
+
+- Based on a separate Product Owner approval, login alone was executed. The initially created PAT named `7bam-local-cli-2026-08` was confirmed `Never used` and revoked. No PAT value、prefix、suffix、Database password、API key、connection string、or other Secret information is recorded.
+- CLI agent auto-detection selected JSON non-interactive mode. Login ultimately succeeded through browser authentication with `--agent no`; success is based on the Product Owner's visible Terminal confirmation.
+- No plaintext `~/.supabase/access-token` or newly created trace file was detected. Existing trace contents were not read. `telemetry.json` had a timestamp update, but its contents were not read. `cmdkey` / `vaultcmd` did not detect a Supabase-named credential target, so native credential location and login persistence remain independently unverified.
+- Login did not list Projects、link、retrieve Secrets、or perform schema、SQL、migration、RLS、Database / Project changes. The Repository was unchanged by login and remains unlinked. Actual RLS remains `NOT READY`; M2 remains unpassed; M4 / M5 / Video / Public / Solo and all other existing Gates remain unchanged.
+- The next candidate is an external-change-free post-login link go / no-go read-only preflight only. It is limited to the human Dashboard procedure for confirming `7bam-dev` display name、organization、Project ref、Tokyo region、and Free plan; checking whether login persistence can be confirmed without Secret or Project-list retrieval; CLI `2.111.0` trace / credential boundaries; and link stop conditions / approval matrix. Login rerun、Project listing、link、Secret、schema、migration、RLS、and Database mutation remain prohibited until separately approved.
 
 ## M-003 Photo・Theme・Other
 
@@ -418,3 +426,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.20 | 2026-08-08 | `2775c32` / `3be80d0` technical brief、Product Ownerの8件承認原文、DEC-037 Group RLS technical boundary、次のimplementation-boundary read-only preflightを同期 |
 | 0.1.21 | 2026-08-08 | `48510bb` brief、Product Ownerの判断1〜6承認原文、DEC-038 Group relation foundation技術境界、Docker読み取り確認とinstall別Gateを同期 |
 | 0.1.22 | 2026-08-09 | `0992d5f` brief、Product Ownerの5件承認原文、DEC-039 cloud development fallback、接続・migration別Gate、検証負債を同期 |
+| 0.1.23 | 2026-08-09 | read-only cloud connection preflight完了、個別承認されたSupabase CLI login結果、未確認credential永続性、Repository unlinked、次のpost-login link go / no-go read-only preflight候補を同期 |
