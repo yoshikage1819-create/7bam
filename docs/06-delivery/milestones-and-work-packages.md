@@ -1,8 +1,8 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.23
-**Last updated:** 2026-08-09
+**Version:** 0.1.24
+**Last updated:** 2026-08-10
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
@@ -152,7 +152,14 @@ Supabase CLI login checkpoint：
 - CLI agent auto-detection selected JSON non-interactive mode. Login ultimately succeeded through browser authentication with `--agent no`; success is based on the Product Owner's visible Terminal confirmation.
 - No plaintext `~/.supabase/access-token` or newly created trace file was detected. Existing trace contents were not read. `telemetry.json` had a timestamp update, but its contents were not read. `cmdkey` / `vaultcmd` did not detect a Supabase-named credential target, so native credential location and login persistence remain independently unverified.
 - Login did not list Projects、link、retrieve Secrets、or perform schema、SQL、migration、RLS、Database / Project changes. The Repository was unchanged by login and remains unlinked. Actual RLS remains `NOT READY`; M2 remains unpassed; M4 / M5 / Video / Public / Solo and all other existing Gates remain unchanged.
-- The next candidate is an external-change-free post-login link go / no-go read-only preflight only. It is limited to the human Dashboard procedure for confirming `7bam-dev` display name、organization、Project ref、Tokyo region、and Free plan; checking whether login persistence can be confirmed without Secret or Project-list retrieval; CLI `2.111.0` trace / credential boundaries; and link stop conditions / approval matrix. Login rerun、Project listing、link、Secret、schema、migration、RLS、and Database mutation remain prohibited until separately approved.
+- The post-login go / no-go and official-source-only blocker-resolution preflights are complete. Human Dashboard confirmation fixed the exact development target without recording its reference; Supabase CLI v2.110.0 official release evidence fixed the earlier trace-redaction and Windows stale-credential findings, and installed v2.111.0 inherits those fixes.
+
+Supabase CLI link-only checkpoint：
+
+- After separate Product Owner approval and the isolated `7c534c5` handoff commit, exact CLI `2.111.0` link-only execution completed in a visible local Terminal using a masked, human-supplied Project reference. Project listing、login rerun、Secret display、DB password input、schema、SQL、migration、RLS、Database / Project mutation were not requested or recorded.
+- Commander verification found expected non-empty `supabase/.temp` link metadata, confirmed `project-ref` is ignored, and found tracked worktree / index clean. Metadata values and Secret / trace contents were not displayed or read.
+- The Repository is linked, but connection does not authorize implementation. M2 remains unpassed and actual RLS remains `NOT READY`; migration creation / static audit、preview、apply、Project mutation、real data、Backup、and deploy remain separately gated.
+- The next candidate is a read-only additive relation-foundation migration design preflight only. It may define the smallest later file scope, structural tests, local / linked-environment guards, preview/apply separation, stop conditions, and rollback / rebuild evidence, but it must not create schema、SQL、migration、RLS、function、pgTAP、or contact the Project.
 
 ## M-003 Photo・Theme・Other
 
@@ -427,3 +434,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.21 | 2026-08-08 | `48510bb` brief、Product Ownerの判断1〜6承認原文、DEC-038 Group relation foundation技術境界、Docker読み取り確認とinstall別Gateを同期 |
 | 0.1.22 | 2026-08-09 | `0992d5f` brief、Product Ownerの5件承認原文、DEC-039 cloud development fallback、接続・migration別Gate、検証負債を同期 |
 | 0.1.23 | 2026-08-09 | read-only cloud connection preflight完了、個別承認されたSupabase CLI login結果、未確認credential永続性、Repository unlinked、次のpost-login link go / no-go read-only preflight候補を同期 |
+| 0.1.24 | 2026-08-10 | post-login / blocker-resolution preflight、個別承認されたexact CLI 2.111.0 link-only完了、ignored metadataとclean Git検証、M2 / actual RLS Gate維持、次のadditive relation-foundation migration design read-only preflight候補を同期 |
