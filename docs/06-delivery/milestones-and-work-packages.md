@@ -1,7 +1,7 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.25
+**Version:** 0.1.26
 **Last updated:** 2026-08-10
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
@@ -164,9 +164,10 @@ DEC-040 canonical checkpoint：
 
 - `de4ae2a7075985c8a02331419eef1d336fa4efe1` added only `M2_GROUP_RELATION_FOUNDATION_MIGRATION_DECISION_BRIEF.md` as proposed non-canonical input. On 2026-08-10 the Product Owner responded exactly `6件すべての推奨案を承認する。`; the brief is now `APPROVED INPUT / RECORDED AS DEC-040 / NOT SOURCE OF TRUTH`.
 - `DEC-040` confirms six implementation-separately-gated technical boundaries: non-exposed `private` schema with `domain_users`、`groups`、`current_memberships`; the minimal UUID / nullable Auth mapping / User・Group reference / fail-closed marker column set; nullable unique mapping、User／Group pair unique、non-cascade FK、one Group lookup index; safe structural pgTAP scope; explicit local／linked target selection; and separate file creation、static audit、target / history confirmation、preview、apply approval、apply、test、closeout Gates.
-- No formal Work package or Test ID is created. schema、SQL、migration file、RLS、function、grant、pgTAP file、preview、apply、Database test、Project change、Secret、Backup／restore remain unimplemented, unexecuted, and separately gated.
-- The completed read-only design preflight is not actual RLS evidence. M2 remains unpassed, actual RLS remains `NOT READY`, and all M4／M5／Video／Public／Solo and other existing Gates remain unchanged.
-- The next candidate is a static-only relation-foundation implementation package containing one additive migration file、one structural pgTAP file、and the bounded repository guard update. Package start requires a separate Product Owner instruction and must not run preview、apply、Database test、or contact the Project.
+- No formal Work package or Test ID is created. `167b193f7863f733f63c66974d2dc593a2c6d1a6` implemented only one additive migration artifact、one 54-assertion structural pgTAP artifact、and the bounded repository guard update in the approved three-file scope.
+- CLI validation reported focused `33/33`、full `205/205`、typecheck、lint、and diff checks passed. Commander re-audit confirmed the exact parent / scope、approved DDL、54 planned assertions、transaction rollback、forbidden-DDL absence、and focused `33/33`; it did not redundantly rerun full suite、typecheck、or lint.
+- The migration and pgTAP remain unexecuted. No preview、apply、Database test、RLS、function、grant、Project change、Secret、Backup／restore occurred. Static artifacts are not actual RLS evidence; M2 remains unpassed, actual RLS remains `NOT READY`, and all other Gates remain unchanged.
+- The next candidate is a read-only migration preview / apply execution-boundary preflight. It may define the exact command、target / history checks、stop conditions、and later approval evidence, but must not execute Supabase CLI、contact the Project、preview、apply、or run Database tests.
 
 ## M-003 Photo・Theme・Other
 
@@ -443,3 +444,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.23 | 2026-08-09 | read-only cloud connection preflight完了、個別承認されたSupabase CLI login結果、未確認credential永続性、Repository unlinked、次のpost-login link go / no-go read-only preflight候補を同期 |
 | 0.1.24 | 2026-08-10 | post-login / blocker-resolution preflight、個別承認されたexact CLI 2.111.0 link-only完了、ignored metadataとclean Git検証、M2 / actual RLS Gate維持、次のadditive relation-foundation migration design read-only preflight候補を同期 |
 | 0.1.25 | 2026-08-10 | `de4ae2a` brief、Product Ownerの6件承認原文、DEC-040 relation foundation migration技術境界、次のstatic-only implementation package別Gateを同期 |
+| 0.1.26 | 2026-08-10 | `167b193` static-only migration／pgTAP／repository guard完了、CLI検証と指揮官再監査、Database未適用、次のpreview／apply execution-boundary read-only preflightを同期 |
