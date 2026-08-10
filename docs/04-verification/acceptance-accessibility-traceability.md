@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.17
-**Last updated:** 2026-08-09
+**Version:** 0.1.18
+**Last updated:** 2026-08-10
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-039
+**Decision references:** DEC-001〜DEC-040
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -177,6 +177,8 @@ DEC-038は新しいTest IDを作らず、TST-003でDatabase生成opaque identity
 
 DEC-039は新しいTest IDを作らない。`7bam-dev`で将来実行されるrelation-foundation structural testはTST-003／TST-046の補助証拠に限定し、TST-061のisolated staging、restore、RLS negative test合格として数えない。local disposable DB再現、empty DB migration、corruption fixture、remote誤実行guard、rollback／rebuild、restore rehearsalの未実行項目を明示し、relation foundation合格だけでTST-004、actual RLS、M2を合格にしない。実在する友人Dataをfixtureへ使わず、cloudでcorruption fixture、constraint一時解除、破壊的negative testを実行しない。
 
+DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生成identity、User／Group pair unique、複数Group所属、User単独unique禁止、status込みunique禁止を追跡し、TST-046でnullable unique Auth mapping、Auth削除時のmapping `SET NULL`相当、domain data非cascadeを追跡する。structural pgTAP候補はschema／relation／column／default／PK／unique／FK delete action／indexとsafe synthetic transactionだけを扱い、RLS、helper、grant、corruption fixture、実Dataを含めない。linked cloud結果は補助証拠であり、TST-004、TST-061、actual RLS、M2の合格へ昇格させない。file作成、静的監査、target確認、preview、apply、testを別Gateとして検証する。
+
 ## Accessibility requirements
 
 基準：WCAG 2.2 AAを最低目標とする。https://www.w3.org/TR/WCAG22/
@@ -285,3 +287,4 @@ DEC-039は新しいTest IDを作らない。`7bam-dev`で将来実行されるre
 | 0.1.15 | 2026-08-08 | DEC-037の複数Group所属、exact-one、Auth mapping、helper / grant / denial、negative matrix、additive migration境界を既存Test IDへ同期 |
 | 0.1.16 | 2026-08-08 | DEC-038のidentity、Auth detach、delete action、active-only、local-only guard境界を既存Test IDへ同期 |
 | 0.1.17 | 2026-08-09 | DEC-039のcloud structural test補助証拠、local検証負債、actual RLS／M2非合格境界を既存Test IDへ同期 |
+| 0.1.18 | 2026-08-10 | DEC-040の三relation、最小constraint／index、safe structural test、target明示、別Gate境界をTST-003／046／061へ同期 |

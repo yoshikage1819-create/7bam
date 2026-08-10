@@ -1,13 +1,13 @@
 # Backup, Recovery, Migration, and Rollback
 
 **Status:** DRAFT  
-**Version:** 0.1.6
-**Last updated:** 2026-08-09
+**Version:** 0.1.7
+**Last updated:** 2026-08-10
 **Owner:** Technical / Operations / Product Owner  
 **Canonical responsibility:** Backup、Restore、Migration、Rollback、Production data保護  
 **Related documents:** [Technical decisions](../03-architecture/technical-decisions-and-boundaries.md)、[Data model](../03-architecture/data-model.md)、[Operations](beta-operations-admin-analytics.md)  
 **Source references:** Supabase公式Database Backup / Storage download資料、SRC-001  
-**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037〜DEC-039
+**Decision references:** DEC-001、DEC-018、DEC-035、DEC-037〜DEC-040
 **Requirement IDs:** OPS-BKP-001〜OPS-BKP-012、OPS-MIG-001〜OPS-MIG-010
 
 ## Objectives
@@ -156,6 +156,16 @@ DEC-037はmigration file、SQL、schema、constraint、index、RLS policy、func
 
 DEC-039はCLI login／link、Secret、migration file、preview、適用、Project変更、Backup／restore、cleanupを実行・承認しない。接続と各外部書込みは別承認とする。
 
+### DEC-040 relation-foundation migration execution boundary
+
+- 最初のcandidateは`private` schemaの三additive relation、最小column、unique／FK／index、safe structural testだけに限定し、RLS、helper、grant、history／Audit、他Entityを含めない。
+- migration／test／repository guard file作成、offline静的監査、linked target／migration history確認、preview、migration単位のapply承認、apply、synthetic structural test、docs-only closeoutを別Gateにする。
+- Database commandはlocal／linked targetを明示する。linked testは別承認された補助証拠だけとし、通常package scriptへ常設せず、connection string経路を最初のpackageへ追加しない。
+- drop、rename、truncate、reset、force、自動seed、Dashboard手作業schema変更、corruption fixture、constraint一時解除、破壊的negative test、無承認down／repair／cleanupを禁止する。
+- target不一致、未知migration／Data／schema、Secret／password要求、費用、Project設定変更、destructive operationがあれば停止する。適用後の訂正はdata loss Riskのあるdownよりadditive forward-fixを第一候補とし、Project rebuild／cleanupは別承認とする。
+
+DEC-040はmigration file、preview、apply、Database test、Project変更、Backup／restoreを実行・承認しない。local empty DB再現、corruption、rollback／rebuild、restore負債とactual RLS `NOT READY`を維持する。
+
 ### Public snapshot
 
 - 新snapshotをhiddenにし、前versionへrouteを戻せる構造候補。
@@ -237,3 +247,4 @@ PITRは費用とプラン条件を確認して別Decisionとする。10〜20人�
 | 0.1.4 | 2026-08-08 | DEC-037に基づきGroup RLS初回migrationのadditive段階化、synthetic local、environment別承認、forward-fix境界を追加 |
 | 0.1.5 | 2026-08-08 | DEC-038に基づきrelation-foundation local-only test、corruption cleanup、Docker別操作Gateを追加 |
 | 0.1.6 | 2026-08-09 | DEC-039のcloud development限定fallback、migration個別承認、破壊操作禁止、local検証負債を追加 |
+| 0.1.7 | 2026-08-10 | DEC-040のstatic file作成、target確認、preview、apply、test別Gateとadditive forward-fix／停止条件を追加 |

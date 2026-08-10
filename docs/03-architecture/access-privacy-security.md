@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.15
-**Last updated:** 2026-08-08
+**Version:** 0.1.16
+**Last updated:** 2026-08-10
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-038
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -236,6 +236,14 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 - current Membership→domain User／Groupへの`RESTRICT`相当、domain dataへの`CASCADE`禁止、exact activeだけのauthorization、nonactive／missing／unknown／duplicate／contradictionのdenyを維持する。User／Group pairごとのcurrent一件、複数Group所属、User単独unique禁止、statusをunique keyへ含めない。
 - local DB testはlocal disposable DBだけを対象とし、remote／linked環境で実行不能なguardを必須にする第一候補である。local contractやDB structural testはactual RLSの証明ではなく、RLS、grant、helper、`SECURITY DEFINER`、service roleのMobile配置は今回実装しない。
 
+### DEC-040 relation foundation migration security boundary
+
+- RLS／grant未実装のrelation foundationをData API公開面へ置かず、`private` schemaの`domain_users`、`groups`、`current_memberships`だけを最初の候補とする。現行exposed schema設定、Mobile access、service role境界は変更しない。
+- Auth mappingのnullable unique／`SET NULL`相当、MembershipのUser／Group pair unique／`RESTRICT`相当、User単独unique禁止、statusをunique keyへ含めない、domain dataへの`CASCADE`禁止を維持する。
+- active markerはNULL不可／default false候補とし、正確なactive以外を後続authorizationで許可しない。tombstone、完全status、RLS、helper、grant、history／Auditは今回の構造境界へ追加しない。
+- structural testはsynthetic transaction内の構造、重複拒否、複数Group所属、Auth detach非cascadeだけに限定し、RLS、実Data、corruption fixture、constraint一時解除を含めない。
+- local／linked対象は常に明示し、linked cloud testは別承認の補助証拠だけとする。target不明、Secret／password要求、未知Data／schema、破壊操作があれば停止する。
+
 ## Secret management
 
 - env file、source、screenshot、issue、chatへproduction secretを貼らない。
@@ -311,3 +319,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.13 | 2026-08-08 | DEC-036に基づきAccount削除時のdomain User tombstone、active-only現在Membership、重複・矛盾fail-closed、非active保持とcascade禁止を追加 |
 | 0.1.14 | 2026-08-08 | DEC-037に基づきAuth mapping、exact-one Group read、non-exposed helper、minimum grants、metadata-free denial、negative-test境界を追加 |
 | 0.1.15 | 2026-08-08 | DEC-038に基づきAuth detach二層防御、delete action候補、active-only marker、local-only test guard境界を追加 |
+| 0.1.16 | 2026-08-10 | DEC-040に基づきnon-exposed relation、非cascade constraint、fail-closed marker、safe structural test、local／linked target明示境界を追加 |

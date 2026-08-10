@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.21
-**Last updated:** 2026-08-09
+**Version:** 0.1.22
+**Last updated:** 2026-08-10
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-039
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-040
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -49,6 +49,7 @@
 | M2 Group RLS technical boundary | [M2 Group RLS technical decision brief](project/M2_GROUP_RLS_TECHNICAL_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-037 / NOT SOURCE OF TRUTH |
 | M2 Group relation foundation | [M2 Group relation foundation technical decision brief](project/M2_GROUP_RELATION_FOUNDATION_DECISION_BRIEF.md) | PARTIALLY APPROVED INPUT / DECISIONS 1-6 RECORDED AS DEC-038 / DOCKER OPERATIONS SEPARATELY GATED / NOT SOURCE OF TRUTH |
 | M2 Cloud development fallback | [M2 Cloud development fallback decision brief](project/M2_CLOUD_DEV_FALLBACK_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-039 / NOT SOURCE OF TRUTH |
+| M2 Group relation foundation migration | [M2 Group relation foundation migration technical decision brief](project/M2_GROUP_RELATION_FOUNDATION_MIGRATION_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-040 / NOT SOURCE OF TRUTH |
 | 非技術者向け進捗・実装計画・デザイナー参加時期 | [Plain-language project progress](project/PROJECT_PROGRESS_PLAIN_LANGUAGE.md) | DERIVED SNAPSHOT / NOT SOURCE OF TRUTH |
 
 ## 作業別に読む順番
@@ -93,6 +94,7 @@
 - CONFIRMED / DEC-037 / GROUP RLS TECHNICAL BOUNDARY / IMPLEMENTATION DEFERRED：stable domain Userとnullable unique Auth mapping、User／Group組合せごとのcurrent Membership一件と別history／Audit、write重複防止とread exact-one、non-exposed boolean helper第一候補、最小grantとinternal境界、metadata-free denial、既存Test IDでのnegative matrix、additive first migrationを技術境界とする。Userは複数Groupへ所属できる。物理field／relation／FK、helper security mode、SQL、RLS、migration、test harnessは未確定・未実装で、actual RLSは`NOT READY`、全Gateを維持する。
 - CONFIRMED / DEC-038 / GROUP RELATION FOUNDATION TECHNICAL BOUNDARY / IMPLEMENTATION DEFERRED：Database生成random UUID v4、domain User内nullable unique Auth mapping、認証済みServer detachと`SET NULL`相当の二層防御、Membership→domain User／Groupの`RESTRICT`相当とAuth mapping→Auth identityの`SET NULL`相当、最小active／nonactive marker、existing Supabase CLI＋pgTAP第一候補とremote／linkedで実行不能なlocal-only guardを確定する。User／Group組合せごとのcurrent一件、複数Group所属、User単独unique禁止、statusをunique keyへ含めない境界を維持し、物理名、SQL、migration、RLS、function、pgTAP file、commandは未実装とする。Dockerのinstalled-state読み取り確認は完了したがDocker未検出は未installの可能性を示すだけで断定せず、install／起動／image download／container・volume作成／cleanupは別承認のままとする。
 - CONFIRMED / DEC-039 / CLOUD DEVELOPMENT FALLBACK / IMPLEMENTATION AND CONNECTION SEPARATELY GATED：`7bam-dev`をProduction、正式staging、友人βと兼用しないdisposableなisolated development専用環境とし、synthetic dataだけを候補にする。DEC-038のDocker-compatible local runtime先行条件はrelation foundationのadditive構造検証に限り例外化するが、RLS、helper、grant、history／Audit、他Entityへ拡張せず、local再現、corruption、restore等を未完了の検証負債として維持する。CLI login／link、Secret、migration作成・preview・適用、Project変更は別承認とし、cloud結果だけでactual RLSやM2を合格にしない。
+- CONFIRMED / DEC-040 / GROUP RELATION FOUNDATION MIGRATION TECHNICAL BOUNDARY / IMPLEMENTATION SEPARATELY GATED：非公開`private` schemaの`domain_users`、`groups`、`current_memberships`、最小column、nullable unique Auth mapping、User／Group pair unique、非cascade FK、Group lookup index、structural pgTAP範囲、local／linked target明示、file作成からpreview／apply／testまでの別Gateを技術境界とする。migration file、SQL、preview、apply、Database test、Project変更は未実行・別承認で、actual RLSは`NOT READY`、M2は未合格のままとする。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -157,3 +159,4 @@
 | 0.1.19 | 2026-08-08 | DEC-037のGroup RLS technical boundary、承認済みbrief route、implementation-deferred Gateを追加 |
 | 0.1.20 | 2026-08-08 | DEC-038のGroup relation foundation技術境界、Docker読み取り確認結果と別操作Gate、partial-approved brief routeを追加 |
 | 0.1.21 | 2026-08-09 | DEC-039のdisposable cloud development fallback、限定local-first例外、接続・適用別Gate、検証負債を重要判断とbrief routeへ追加 |
+| 0.1.22 | 2026-08-10 | DEC-040のrelation foundation物理名、最小column、constraint／index、structural test、target明示、preview／apply分離境界と承認済みbrief routeを追加 |

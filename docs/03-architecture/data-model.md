@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.14
-**Last updated:** 2026-08-08
+**Version:** 0.1.15
+**Last updated:** 2026-08-10
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-038
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -252,9 +252,17 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - current Membership→domain User／Groupは`RESTRICT`相当、Auth mapping→Auth identityは`SET NULL`相当を第一候補とし、domain User、Membership、Group、作品、Auditへの`CASCADE`を使わない。物理FK、delete action、完全削除lifecycleは未実装である。
 - current Membershipはauthorization用の最小active／nonactive markerを第一候補とし、exact activeだけを許可する。User／Group組合せごとのcurrent一件、User単独unique禁止、一つのUserの複数Group所属、statusをunique keyへ含めない境界を維持する。完全status vocabulary、enum、history event、再参加transition、retentionは未確定である。
 
+### DEC-040 relation foundation migration physical boundary
+
+- 最初のadditive relation foundationはData APIへexposeしない`private` schemaの`domain_users`、`groups`、`current_memberships`三relationに限定する。current Membershipを物理名でもhistory／Auditから分離し、現行exposed schema設定は変更しない。
+- 三relationのprimary identityはDatabase生成random UUID v4候補とする。`domain_users`はidentityとnullable Auth mapping、`groups`はidentity、`current_memberships`はidentity、User／Group参照、NULL不可でdefault false候補のactive markerだけから開始する。PII、完全lifecycle、timestamp、tombstone detailは含めない。
+- Auth mappingはnullable uniqueかつ`auth.users` primary key参照／`SET NULL`相当、current MembershipのUser／Group参照はNULL不可／`RESTRICT`相当とする。User／Group pair全体をuniqueにし、User単独unique、statusを含むunique、domain dataへの`CASCADE`を使用しない。
+- pair uniqueはUser、Group順、Group参照／lookup用non-unique index一件を最小候補とする。後続RLS query plan、history／Audit constraint、repair workflow、performance thresholdは確定しない。
+- これは物理名と構造境界の承認であり、SQL、migration file、Database relation、RLS、function、grant、pgTAP fileを作成したことを意味しない。
+
 ## Index candidate
 
-- memberships(group_id, user_id, status)。
+- current_memberships(group_id)（DEC-040 first-package候補。User／Group pair uniqueは別constraintとし、statusをunique keyへ含めない）。
 - posts(group_id, group_local_date, status)。
 - posts(author_id, group_local_date, post_type, status)。
 - pages(zine_id, position)。
@@ -298,3 +306,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.12 | 2026-08-08 | DEC-036に基づきdomain User tombstone、現在Membership / 履歴分離、重複・矛盾拒否、active-only authorizationと非active保持の論理境界を追加 |
 | 0.1.13 | 2026-08-08 | DEC-037に基づきstable domain User / nullable unique Auth mapping、User / Group組合せごとのcurrent一件、read exact-oneの論理境界を追加 |
 | 0.1.14 | 2026-08-08 | DEC-038に基づきUUID v4、nullable unique mapping、FK delete action、最小active／nonactive markerのphysical-candidate境界を追加 |
+| 0.1.15 | 2026-08-10 | DEC-040に基づきinternal schema、三relation名、最小column、pair unique、非cascade FK、Group lookup indexのmigration物理境界を追加 |

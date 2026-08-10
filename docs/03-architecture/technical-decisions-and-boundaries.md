@@ -1,13 +1,13 @@
 # Technical Decisions and Service Boundaries
 
 **Status:** DRAFT  
-**Version:** 0.1.8
-**Last updated:** 2026-08-09
+**Version:** 0.1.9
+**Last updated:** 2026-08-10
 **Owner:** Technical reviewer / Product Owner  
 **Canonical responsibility:** 技術構成、Service境界、環境、CI、Error・Idempotencyの技術原則  
 **Related documents:** [Data model](data-model.md)、[Security](access-privacy-security.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001、Expo / Supabase / Resend / OWASP / OpenAI公式資料  
-**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037〜DEC-039
+**Decision references:** DEC-001〜DEC-003、DEC-008、DEC-014〜DEC-020、DEC-028、DEC-030、DEC-035、DEC-037〜DEC-040
 **Requirement IDs:** ARC-001〜ARC-014
 
 ## 推奨Stack
@@ -175,6 +175,17 @@ Dockerのinstalled-state読み取り確認は2026-08-08に完了した。Docker 
 
 DEC-039はCLI login／link、Secret、schema、SQL、migration file、preview、適用、RLS、function、pgTAP、Docker、Project設定変更、実Data、Backup／restore、staging／Production、費用、deployを作成・実行・承認しない。actual RLSは`NOT READY`、M2は未合格のままとする。DEC-038の6技術判断とlocal-only corruption test境界は、明示したcloud foundation例外以外では維持する。
 
+### DEC-040 Group relation foundation migration technical boundary
+
+1. Data APIへexposeしない`private` schemaへ`domain_users`、`groups`、`current_memberships`を置き、currentとhistory／Auditを物理名でも分離する。現行exposed schema設定は変更しない。
+2. Database生成UUID v4候補を三relationのidentityとし、nullable Auth mapping、User／Group参照、NULL不可／default false候補のactive markerだけを最初のcolumn setにする。PII、完全lifecycle、timestamp、tombstone detailを追加しない。
+3. nullable unique Auth mapping／`SET NULL`相当、NULL不可Membership FK／`RESTRICT`相当、User／Group pair unique、Group lookup用non-unique indexを候補とする。User単独unique、status込みunique、domain dataへの`CASCADE`を禁止する。
+4. structural pgTAP候補は物理構造、constraint、複数Group所属、重複拒否、nullable mapping、Auth detach非cascadeをsynthetic transactionで検査し、RLS、corruption fixture、実Dataを含めない。
+5. Database commandはlocal／linked targetを明示し、linked testを通常package scriptへ常設せず、connection string経路を最初のpackageへ追加しない。linked cloud testは別承認の補助証拠だけとする。
+6. migration／test／repository guard file作成、offline静的監査、target／history確認、preview、apply承認、apply、synthetic test、closeoutを別Gateにする。drop、rename、truncate、reset、force、自動seed、Dashboard手作業schema変更、無承認down／repair／cleanupを行わず、必要時はadditive forward-fixを第一候補とする。
+
+DEC-040は物理技術境界だけを確定する。正式Work package／Test ID、schema、SQL、migration file、RLS、function、grant、pgTAP file、preview、apply、Database test、Project変更、Secret、Backup／restoreを作成・実行・承認しない。actual RLSは`NOT READY`、M2は未合格のままとする。
+
 ## Authentication / Invite案
 
 1. active Group Memberが招待を作成する。Group Admin専用操作にしない。
@@ -301,3 +312,4 @@ Sentry等を使う場合は、PII scrub、Media除外、retention、第三者委
 | 0.1.6 | 2026-08-08 | DEC-037のGroup RLS identity、Membership、exact-one、helper、grant、denial、negative test、additive migration技術境界を追加 |
 | 0.1.7 | 2026-08-08 | DEC-038のGroup relation foundation 6判断、Docker読み取り確認結果、runtime個別承認境界を追加 |
 | 0.1.8 | 2026-08-09 | DEC-039のdisposable cloud development、relation foundation限定例外、接続・適用別Gate、検証負債を追加 |
+| 0.1.9 | 2026-08-10 | DEC-040のinternal relation、最小column、constraint／index、structural test、target明示、preview／apply別Gateを追加 |

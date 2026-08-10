@@ -1,8 +1,8 @@
 # M2 Group relation foundation migration technical decision brief
 
-**Status:** PROPOSED TECHNICAL DECISION INPUT / NOT SOURCE OF TRUTH / NOT APPROVED
+**Status:** APPROVED INPUT / RECORDED AS DEC-040 / NOT SOURCE OF TRUTH
 
-**Authority:** Product Owner判断用の非正本資料
+**Authority:** 承認済み入力の説明資料であり、正本はDEC-040です
 
 **Audience:** Product Owner
 
@@ -10,9 +10,15 @@
 
 **Official-source confirmation date:** 2026-08-10
 
-このbriefは、`DEC-035`〜`DEC-039`で承認済みの境界を変更せず、最初のadditive relation-foundation migrationを作成する前に残っている6件の物理技術判断を提示するものです。正式Decision、Work package、Test IDではなく、正本でもありません。
+このbriefは、`DEC-035`〜`DEC-039`で承認済みの境界を変更せず、最初のadditive relation-foundation migrationを作成する前の6件の物理技術判断について、承認済み入力を説明するものです。正式Decision、Work package、Test IDではなく、正本でもありません。正式記録は`DEC-040`です。
 
 この文書の作成はschema、SQL、migration、RLS、function、grant、pgTAP file、Supabase Project変更、Database変更、preview、applyを承認しません。RepositoryはSupabase Projectへlinked済みですが、linkはDatabase変更の承認ではありません。actual RLSは`NOT READY`、M2はunpassedのままです。
+
+## 2026-08-10の承認記録
+
+Product Owner承認原文：`6件すべての推奨案を承認する。`
+
+判断1〜6は`DEC-040`として正本へ記録済みです。判断1〜6の推奨本文は提案commit `de4ae2a7075985c8a02331419eef1d336fa4efe1`から変更していません。この承認はmigration file作成、preview、apply、Database test、Supabase Project変更を承認するものではありません。
 
 ## 非技術者向けの短い説明
 
