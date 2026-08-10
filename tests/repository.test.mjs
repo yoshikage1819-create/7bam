@@ -98,18 +98,105 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
   const supabaseEntries = await readdir('supabase', {
     recursive: true,
   });
+  const sqlAllowlist = [
+    'migrations/20260810000000_create_group_relation_foundation.sql',
+    'tests/group_relation_foundation.test.sql',
+  ];
   assert.deepEqual(
-    supabaseEntries.filter((entry) => entry.endsWith('.sql')),
-    [],
+    supabaseEntries
+      .map((entry) => entry.replaceAll('\\', '/'))
+      .filter((entry) => entry.endsWith('.sql'))
+      .sort(),
+    sqlAllowlist,
   );
   for (const path of [
-    'supabase/migrations',
     'supabase/schemas',
     'supabase/seed.sql',
-    'supabase/tests',
     'supabase/functions',
   ]) {
     await assert.rejects(access(path), { code: 'ENOENT' });
+  }
+
+  const [migrationSource, structuralTestSource] = await Promise.all([
+    readFile(`supabase/${sqlAllowlist[0]}`, 'utf8'),
+    readFile(`supabase/${sqlAllowlist[1]}`, 'utf8'),
+  ]);
+  const migrationWithoutComments = migrationSource.replace(/--[^\r\n]*/g, '');
+  const migrationStatements = migrationWithoutComments
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+
+  assert.equal(migrationStatements.length, 5);
+  assert.ok(
+    migrationStatements.every((statement) =>
+      /^create\s+(?:schema|table|index)\b/i.test(statement),
+    ),
+  );
+  const [
+    schemaStatement,
+    domainUsersStatement,
+    groupsStatement,
+    currentMembershipsStatement,
+    groupIndexStatement,
+  ] = migrationStatements;
+  assert.doesNotMatch(
+    migrationWithoutComments,
+    /\b(?:drop|rename|truncate|reset|force|seed)\b/i,
+  );
+  assert.doesNotMatch(
+    migrationWithoutComments,
+    /(?:^|;)\s*(?:insert|update|delete|merge|copy)\b/im,
+  );
+  assert.doesNotMatch(
+    migrationWithoutComments,
+    /\b(?:create\s+(?:or\s+replace\s+)?function|policy|row\s+level\s+security|grant|revoke|trigger)\b/i,
+  );
+  assert.doesNotMatch(
+    migrationWithoutComments,
+    /\b(?:email|display_name|timezone|title|role|creator|created_at|updated_at|timestamp|status|tombstone|history|audit)\b/i,
+  );
+  assert.match(schemaStatement, /^create schema if not exists private$/i);
+  assert.match(
+    domainUsersStatement,
+    /^create table private\.domain_users\s*\([\s\S]*id uuid not null default gen_random_uuid\(\)[\s\S]*auth_user_id uuid,[\s\S]*primary key \(id\)[\s\S]*unique \(auth_user_id\)[\s\S]*references auth\.users \(id\)[\s\S]*on delete set null[\s\S]*\)$/i,
+  );
+  assert.match(
+    groupsStatement,
+    /^create table private\.groups\s*\([\s\S]*id uuid not null default gen_random_uuid\(\)[\s\S]*primary key \(id\)[\s\S]*\)$/i,
+  );
+  assert.match(
+    currentMembershipsStatement,
+    /^create table private\.current_memberships\s*\([\s\S]*id uuid not null default gen_random_uuid\(\)[\s\S]*user_id uuid not null[\s\S]*group_id uuid not null[\s\S]*is_active boolean not null default false[\s\S]*primary key \(id\)[\s\S]*references private\.domain_users \(id\)[\s\S]*on delete restrict[\s\S]*references private\.groups \(id\)[\s\S]*on delete restrict[\s\S]*unique \(user_id, group_id\)[\s\S]*\)$/i,
+  );
+  assert.match(
+    groupIndexStatement,
+    /^create index current_memberships_group_id_idx\s+on private\.current_memberships \(group_id\)$/i,
+  );
+
+  const apiSection = activeConfig.match(
+    /^\[api\]\s*$([\s\S]*?)(?=^\[[^\]]+\]\s*$)/m,
+  );
+  assert.notEqual(apiSection, null);
+  const exposedSchemaAssignment = apiSection[1].match(
+    /^schemas\s*=\s*\[([^\]]*)\]\s*$/m,
+  );
+  assert.notEqual(exposedSchemaAssignment, null);
+  const exposedSchemas = [
+    ...exposedSchemaAssignment[1].matchAll(/"([^"]+)"/g),
+  ].map((match) => match[1]);
+  assert.equal(exposedSchemas.includes('private'), false);
+
+  assert.match(structuralTestSource, /^begin;/i);
+  assert.match(structuralTestSource, /select plan\(54\);/i);
+  assert.match(structuralTestSource, /select \* from finish\(\);\s*rollback;\s*$/i);
+  assert.doesNotMatch(structuralTestSource, /\bcommit\b/i);
+  assert.doesNotMatch(
+    structuralTestSource,
+    /\b(?:create\s+(?:or\s+replace\s+)?function|policy|row\s+level\s+security|grant|revoke|trigger|alter\s+table)\b/i,
+  );
+  for (const testId of ['TST-003', 'TST-004', 'TST-046', 'TST-061']) {
+    assert.match(structuralTestSource, new RegExp(`\\b${testId}\\b`));
   }
 
   const gitignoreLines = gitignoreSource.split(/\r?\n/);
