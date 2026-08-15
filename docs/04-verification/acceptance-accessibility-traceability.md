@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.18
-**Last updated:** 2026-08-10
+**Version:** 0.1.19
+**Last updated:** 2026-08-15
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-040
+**Decision references:** DEC-001〜DEC-041
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -100,6 +100,8 @@ DEC-035のactual integrationでは、Private row readを含むTST-004と、Invit
 | TST-049 | Page lockは60秒leaseで20秒heartbeatにより更新され、期限切れlockを別Memberが安全に取得できる。 |
 | TST-050 | lease確認不能時にEditorがread-onlyへ移り、再接続後はexpected revision一致時だけ未送信操作を保存する。不一致時は自動mergeしない。 |
 | TST-051 | Undo / Redoが直近20操作で機能し、Serverの直近20 Page revisionが最大30日の範囲で復旧に使える。 |
+
+DEC-041のEditor内Asset tray判断には新しいTest IDを作らない。Group Homeから`SCR-EDT-001`へ入り、独立Asset Library画面・routeを経ずにGroup-scoped Photoを選択する経路はTST-037で、Private Assetの対象Group・active Membership・private parent reference境界はTST-004で、Page単位lockとEditor復旧はTST-014〜016・TST-049〜051で追跡する。PublicとVideoのOFF境界はTST-044・TST-025を維持し、TST-075〜079のPhoto切り抜き・他作者Sticker reuseをDEC-041による有効化証拠にしない。
 
 ### Doodle / Sticker Editor
 
@@ -241,6 +243,7 @@ DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生�
 - Theme correctionの基本stateはSTA-010、Group governanceはSTA-011〜012で定義済み。Platform AdminのIncident UI詳細はM7のvisual acceptanceで補う。
 - PHASE 5 PASS 3の機械検査で、相対Link切れと正本側Requirement ID未定義は0件。
 - Page直接Doodleと固定同梱StickerはM4へ接続済み。Photo切り抜きはTECH GATE、他作者Sticker再利用はREV-004と取消し後の既存Placement決定までOFF。
+- DEC-041は既存のTST-004、TST-014〜016、TST-025、TST-037、TST-044、TST-049〜051、TST-075〜079へ接続し、新しいTest IDを作らない。独立Asset Library画面・routeはβ scopeに含めない。
 
 ## Visual acceptance
 
@@ -249,6 +252,7 @@ DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生�
 - TodayのTheme hierarchy。
 - Groupの安心感。
 - Editorのlock理解。
+- GroupからEditorへ入り、Group-scoped PhotoをEditor内Asset trayで選択でき、独立Asset Library画面・routeに見えないこと。
 - EditorでPage直接Doodle / StickerがPhotoを意図せず隠さず、固定pen・全消去・選択Sticker・配置状態・該当する作者を理解できること。
 - Final Reviewの責任感。
 - Readerの静けさ。
@@ -288,3 +292,4 @@ DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生�
 | 0.1.16 | 2026-08-08 | DEC-038のidentity、Auth detach、delete action、active-only、local-only guard境界を既存Test IDへ同期 |
 | 0.1.17 | 2026-08-09 | DEC-039のcloud structural test補助証拠、local検証負債、actual RLS／M2非合格境界を既存Test IDへ同期 |
 | 0.1.18 | 2026-08-10 | DEC-040の三relation、最小constraint／index、safe structural test、target明示、別Gate境界をTST-003／046／061へ同期 |
+| 0.1.19 | 2026-08-15 | DEC-041のEditor内Asset tray判断を既存Test IDへ接続し、独立画面・route・新規Test ID非追加を明示 |

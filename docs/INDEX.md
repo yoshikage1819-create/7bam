@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.22
-**Last updated:** 2026-08-10
+**Version:** 0.1.23
+**Last updated:** 2026-08-15
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-040
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-041
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -95,6 +95,7 @@
 - CONFIRMED / DEC-038 / GROUP RELATION FOUNDATION TECHNICAL BOUNDARY / IMPLEMENTATION DEFERRED：Database生成random UUID v4、domain User内nullable unique Auth mapping、認証済みServer detachと`SET NULL`相当の二層防御、Membership→domain User／Groupの`RESTRICT`相当とAuth mapping→Auth identityの`SET NULL`相当、最小active／nonactive marker、existing Supabase CLI＋pgTAP第一候補とremote／linkedで実行不能なlocal-only guardを確定する。User／Group組合せごとのcurrent一件、複数Group所属、User単独unique禁止、statusをunique keyへ含めない境界を維持し、物理名、SQL、migration、RLS、function、pgTAP file、commandは未実装とする。Dockerのinstalled-state読み取り確認は完了したがDocker未検出は未installの可能性を示すだけで断定せず、install／起動／image download／container・volume作成／cleanupは別承認のままとする。
 - CONFIRMED / DEC-039 / CLOUD DEVELOPMENT FALLBACK / IMPLEMENTATION AND CONNECTION SEPARATELY GATED：`7bam-dev`をProduction、正式staging、友人βと兼用しないdisposableなisolated development専用環境とし、synthetic dataだけを候補にする。DEC-038のDocker-compatible local runtime先行条件はrelation foundationのadditive構造検証に限り例外化するが、RLS、helper、grant、history／Audit、他Entityへ拡張せず、local再現、corruption、restore等を未完了の検証負債として維持する。CLI login／link、Secret、migration作成・preview・適用、Project変更は別承認とし、cloud結果だけでactual RLSやM2を合格にしない。
 - CONFIRMED / DEC-040 / GROUP RELATION FOUNDATION MIGRATION TECHNICAL BOUNDARY / IMPLEMENTATION SEPARATELY GATED：非公開`private` schemaの`domain_users`、`groups`、`current_memberships`、最小column、nullable unique Auth mapping、User／Group pair unique、非cascade FK、Group lookup index、structural pgTAP範囲、local／linked target明示、file作成からpreview／apply／testまでの別Gateを技術境界とする。migration file、SQL、preview、apply、Database test、Project変更は未実行・別承認で、actual RLSは`NOT READY`、M2は未合格のままとする。
+- CONFIRMED / DEC-041 / EDITOR ASSET TRAY / NO NEW SCREEN OR ROUTE：βのGroup-scoped Photo Asset選択は`SCR-GRP-001`から入る`SCR-EDT-001` Editor内のAsset trayで行う。独立Asset Library画面・route・Product scope、新しいScreen ID・Test ID・Work package IDを追加せず、Public、Video、Photo切り抜きSticker、他作者Sticker reuse、real-time共同編集を有効化しない。Figma書込みと実装は別Gateとする。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -160,3 +161,4 @@
 | 0.1.20 | 2026-08-08 | DEC-038のGroup relation foundation技術境界、Docker読み取り確認結果と別操作Gate、partial-approved brief routeを追加 |
 | 0.1.21 | 2026-08-09 | DEC-039のdisposable cloud development fallback、限定local-first例外、接続・適用別Gate、検証負債を重要判断とbrief routeへ追加 |
 | 0.1.22 | 2026-08-10 | DEC-040のrelation foundation物理名、最小column、constraint／index、structural test、target明示、preview／apply分離境界と承認済みbrief routeを追加 |
+| 0.1.23 | 2026-08-15 | DEC-041のEditor内Asset tray、独立画面・route非追加、既存ID利用、非有効化scopeを重要判断へ追加 |

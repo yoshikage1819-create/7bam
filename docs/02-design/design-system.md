@@ -1,13 +1,13 @@
 # Design System
 
 **Status:** DRAFT  
-**Version:** 0.1.2
-**Last updated:** 2026-07-22
+**Version:** 0.1.3
+**Last updated:** 2026-08-15
 **Owner:** Product Owner / Visual Design  
 **Canonical responsibility:** Design原則、semantic token、component、motion、視覚一貫性  
 **Related documents:** [Screens](../01-experience/screens.md)、[Accessibility](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001〜SRC-003  
-**Decision references:** DEC-007、DEC-022〜DEC-023
+**Decision references:** DEC-007、DEC-022〜DEC-023、DEC-041
 **Requirement IDs:** DSN-001〜DSN-008、CMP-001〜CMP-013
 
 ## Design命題
@@ -127,6 +127,8 @@ Group Color：
 
 全操作componentは、表示名、screen reader label、disabled理由、loading状態を持つ。
 
+`SCR-EDT-001`のAsset trayは新しいComponent IDや独立画面を作らず、Editor layout内で`CMP-002` Media thumbnailを使う。対象GroupのGroup-scoped Photoだけを選択対象とし、loading、empty、failed、permission deniedをEditor内で伝える。Public、Video、Photo切り抜きSticker、他作者Sticker reuseは既存Gate通過前に表示せず、Page単位lockと非破壊Placementを維持してreal-time共同編集へ拡張しない。
+
 ## Touch / Gesture
 
 - WCAG 2.2の最低24×24 CSS pxを下回らない。
@@ -206,3 +208,4 @@ Group Color：
 | 0.1.0 | 2026-07-21 | Design原則とsemantic token初稿 |
 | 0.1.1 | 2026-07-22 | DEC-022のDoodle tool、Sticker tray、非破壊PlacementとAccessibility Gateを追加 |
 | 0.1.2 | 2026-07-22 | DEC-023の固定pen直接描画、固定Sticker、Photo切り抜き技術Gateを反映 |
+| 0.1.3 | 2026-08-15 | DEC-041のEditor内Asset trayを既存Editor layout・Media thumbnailへ接続し、独立画面・新規Componentを追加しない境界を反映 |

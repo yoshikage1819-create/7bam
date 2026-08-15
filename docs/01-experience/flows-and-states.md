@@ -1,13 +1,13 @@
 # User Flows and State Transitions
 
 **Status:** DRAFT  
-**Version:** 0.1.9
-**Last updated:** 2026-08-04
+**Version:** 0.1.10
+**Last updated:** 2026-08-15
 **Owner:** Product Owner / UX  
 **Canonical responsibility:** User flow、状態遷移、ユーザー可視Error、Retry、Discard  
 **Related documents:** [Screens](screens.md)、[Media](../03-architecture/media-publication-lifecycle.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-031、DEC-035
+**Decision references:** DEC-003〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-031、DEC-035、DEC-041
 **Requirement IDs:** FLW-001〜FLW-010、STA-001〜STA-013
 
 ## 中核Flow
@@ -138,6 +138,8 @@ STA-004 Video：
 measurement harnessのoutputはこのFlowへ入れない。local stagingは両Upload receipt確認後だけ削除し、discard時は即時、未完了時は作成から最大24時間でClip / Thumbnail / manifestを一体cleanupする。両object合格前にPostを作らない。
 
 ## FLW-005 Page-level Editor
+
+Group HomeのCurrent ZINEからEditorへ入り、対象Groupに属するPhoto AssetをEditor内のAsset trayで選択して現在Pageへ非破壊Placementする。βでは独立Asset Library画面・route・Product scopeや新しいFlow / Screen IDを作らない。Public、Video、Photo切り抜きSticker、他作者Sticker reuseは既存Gate通過前に選択肢へ出さず、real-time共同編集へ拡張しない。
 
 Page一覧は閲覧可能。編集開始時に対象Pageだけのlockを取得する。他Pageは他Memberが編集可能。
 
@@ -406,3 +408,4 @@ submitted → cancelled
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き・同一Group再利用Gateを反映 |
 | 0.1.8 | 2026-08-03 | DEC-031のVideo production staging、foreground retry、両receipt後cleanup、24時間期限をFLW-004 / STA-004へ反映 |
 | 0.1.9 | 2026-08-04 | DEC-035のowner明示操作、revision固定、Group Approval不要のPrivate Solo Completion境界とPublic分離を追加 |
+| 0.1.10 | 2026-08-15 | DEC-041のGroup HomeからEditor内Asset trayへの既存Flow、独立画面・route非追加、非有効化scopeを反映 |

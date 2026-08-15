@@ -12,8 +12,11 @@ PHASE 6 implementation is active; the relation-foundation preview boundary is a 
 
 Maintain DEC-035〜040 as the approved Supabase、Membership、Group RLS、relation-foundation、cloud fallback、migration-design boundaries. `7bam-dev` is development-only, separate from real Production、formal staging、and friend beta, and may use synthetic data only. `167b193` implements only one additive migration file、one 54-assertion structural pgTAP file、and the repository guard. Migration history read and dry-run preview are reported complete, but the migration and pgTAP remain unexecuted. The approved apply-prerequisite read-only preflight completed with `Critical 0 / High 2 / NO-GO`: Dashboard evidence for target objects/data、Auth、Storage、Backup、and pgTAP was unavailable, while local Docker CLI `29.6.2` was detected but its engine was unreachable. Do not apply the migration or run linked Database tests while these facts remain unknown. For future Docker-compatible DB verification, use the existing Azure Ubuntu VM as the first candidate and another computer as the fallback; do not rely on the current Windows C drive. The Azure VM itself must remain stopped until a separately approved runtime-readiness check. Keep local reproducibility、corruption、rollback / rebuild、restore as explicit verification debt. Do not create a formal Work package / Test ID or treat static artifacts、link、preview、cloud evidence、or VM availability as actual RLS / M2 completion. Keep M2 and M5 unpassed, actual RLS `NOT READY`, Video and Public OFF, M4-DS-04 HOLD/unpassed, M4-DS-05 not started, Solo Workspace PROVISIONAL, TST-034 limited to its DEC-035 minimum boundary, DEC-012 provisional, and RSK-016 / Member removal / Group deletion feature OFF.
 
+Separately maintain `DEC-041` as the approved UI boundary: Group Home enters `SCR-EDT-001`, and Group-scoped Photo selection occurs in the Editor Asset tray without a standalone Asset Library screen、route、Product scope、or new Screen / Test / Work package ID. Keep Public、Video、Photo cutout Sticker、other-author Sticker reuse、and real-time coediting disabled; Figma and implementation remain separately gated.
+
 ## Definition of Done
 
+- 2026-08-15のProduct Owner判断を`DEC-041`として同期し、Asset Libraryを独立画面・route・Product scopeにせず、`SCR-EDT-001` Editor内Asset tray、既存ID、Group-scoped Photo、非有効化scopeを維持する。
 - `f539fff`のProduct briefと`2775c32` / `3be80d0`のtechnical briefを非正本の判断入力として記録する。
 - 2026-08-08のProduct Owner回答原文`4件すべての推奨案を承認する`を`DEC-036`、回答原文`8件すべての推奨案を承認する`を`DEC-037`として正本へ同期する。
 - 2026-08-08のProduct Owner回答原文`判断1〜6の推奨案を承認する。`を`DEC-038`として正本へ同期し、Docker installed-state確認結果と未承認操作を分離して記録する。
@@ -35,6 +38,7 @@ Maintain DEC-035〜040 as the approved Supabase、Membership、Group RLS、relat
 - PHASE 0–5 documentation and audit baseline; PHASE 6 conditionally enabled.
 - Local Git repository and Expo / React Native / TypeScript shell.
 - Today, Reader, Group, and Editor resilient local mock states.
+- `DEC-041`: Group Homeから入る`SCR-EDT-001` Editor内Asset trayをβのGroup-scoped Photo選択境界として承認し、独立Asset Library画面・route・Product scopeと新しいScreen / Test / Work package IDを追加しない。
 - Page-local fixed-pen Doodle, shared 20-operation history, local revision/conflict mock, and SVG freehand slice.
 - Provisional code-native bundled Sticker Placement sharing the Doodle history.
 - `a94239e`: compile-ready Apple Vision cutout prototype scaffold with synthetic fixtures, cancel/late-result suppression, private temporary PNG, cleanup, optional-module fail-closed behavior, and isolated harness.
@@ -151,6 +155,7 @@ Maintain DEC-035〜040 as the approved Supabase、Membership、Group RLS、relat
 - `DEC-038` — Database-generated random UUID v4, nullable unique Auth mapping within domain User, authenticated-Server detach plus `SET NULL` equivalent, relation-specific delete-action candidates without domain-data cascade, minimal active / nonactive marker, and existing CLI＋pgTAP first candidate with local-only guard. Docker read-only confirmation is complete; Docker install and all runtime operations remain separately gated. Physical implementation and actual RLS remain deferred.
 - `DEC-039` — `7bam-dev` is disposable isolated development only with synthetic data. It creates a narrow exception to DEC-038's Docker-runtime prerequisite for additive relation-foundation structural verification, while keeping CLI connection、migration apply、Project mutation、real data、RLS、staging / Production separately gated and retaining all local verification debt.
 - `DEC-040` — non-exposed `private` relation names, minimal columns, nullable unique Auth mapping, User／Group pair unique, non-cascade FK, one Group lookup index, safe structural pgTAP scope, explicit local／linked targets, and separate file / preview / apply / test Gates are confirmed. `167b193` implements only the static files; preview、apply、Database verification、and actual RLS remain separately gated / `NOT READY`.
+- `DEC-041` — Asset Library is not a standalone beta screen、route、or Product scope. Group Home enters `SCR-EDT-001`, where the Editor Asset tray selects only authorized Group-scoped Photo Assets. No new Screen / Test / Work package ID is created; Public、Video、Photo cutout Sticker、other-author Sticker reuse、and real-time coediting remain disabled, while Figma and implementation remain separately gated.
 
 ## Open Questions
 
@@ -408,7 +413,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-08-12 JST
+2026-08-15 JST
 
 ## Latest Handoff
 

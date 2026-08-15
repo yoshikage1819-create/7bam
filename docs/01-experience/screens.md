@@ -1,13 +1,13 @@
 # Screen Specifications
 
 **Status:** DRAFT  
-**Version:** 0.1.8
-**Last updated:** 2026-08-03
+**Version:** 0.1.9
+**Last updated:** 2026-08-15
 **Owner:** Product Owner / UX / Visual Design  
 **Canonical responsibility:** 画面の目的、情報優先順位、操作、表示状態  
 **Related documents:** [Flows](flows-and-states.md)、[Design system](../02-design/design-system.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)  
 **Source references:** SRC-001、SRC-003  
-**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-031
+**Decision references:** DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-031、DEC-041
 **Requirement IDs:** SCR-TOD-001〜002、SCR-CAP-001、SCR-GRP-001、SCR-SOLO-001、SCR-EDT-001、SCR-REV-001、SCR-RDR-001、SCR-FED-001、SCR-PRF-001、SCR-NAV-001、SCR-ADM-001
 
 ## 共通画面状態
@@ -93,6 +93,7 @@ Rules：
 - Group Colorは作成時に設定し、Today Colorと分離。
 - βでは単一色。Noise調整機能は作らない。
 - 同時に自動再生するVideoは最大1本、初期mute、loopなし。
+- Asset Libraryの独立入口やrouteは設けない。Group-scoped Photo Assetの選択はCurrent ZINEのEditor入口から`SCR-EDT-001`へ進んだ後に行う。
 
 ## SCR-SOLO-001 Solo Workspace
 
@@ -111,7 +112,7 @@ Rules：
 
 - Page一覧と現在Page。
 - 各Pageのlock状態と編集中member。
-- Asset tray。
+- 対象Groupに属するPhoto Assetを選択するAsset tray。
 - Placement操作。
 - Page上へ直接描く固定penのDoodle tool、Undo / Redo、Doodle layer全消去、作成中 / 保存中 / failed状態。
 - 固定同梱Stickerのtrayと非破壊Placement。
@@ -122,6 +123,9 @@ Rules：
 Rules：
 
 - Page単位lock。
+- Asset trayはEditorの一部とし、独立Asset Library画面・route・Product scopeや新しいScreen IDを作らない。
+- Asset trayは権威あるprivate parent reference pathと対象Groupの正確に`active`なMembershipで許可されたPhoto Assetだけを表示し、bare Asset IDや別Group参照だけでは選択させない。
+- Public、Video、Photo切り抜きSticker、他作者Sticker reuseは既存Gate通過前にAsset trayへ表示せず、real-time共同編集へ拡張しない。
 - lock残り時間と接続状態を表示し、lease確認不能時は即座にread-only表示へ切り替える。
 - 再接続時に同じrevisionなら再保存、他者更新済みなら自動mergeせずlatest表示 / discardを選ばせる。
 - Undo / Redoは直近20操作。保存済みrevisionから復旧できる状態を示す。
@@ -276,3 +280,4 @@ Platform Admin最小機能：
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle作成、Sticker / Doodle配置、再利用GateをEditorへ追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜きGate、同一Group再利用を反映 |
 | 0.1.8 | 2026-08-03 | DEC-031のVideo foreground retry、discard、二object cleanup表示境界をCapture / Previewへ反映 |
+| 0.1.9 | 2026-08-15 | DEC-041のGroupから入るEditor内Asset tray、独立画面・route非追加、Group-scoped Photo限定を反映 |
