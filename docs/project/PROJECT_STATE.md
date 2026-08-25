@@ -10,6 +10,8 @@ PHASE 6 implementation is active; the relation-foundation preview boundary is a 
 
 ## Current Objective
 
+Complete the 2026-08-18 account-transfer checkpoint so a separate-account commander can resume from Repository evidence without assuming that Chat context、rate limit、approval、browser authentication、CLI credential、Secret、or external session transfers. The exact current handoff is [`2026-08-18-1846-project-handoff.md`](../handoffs/2026-08-18-1846-project-handoff.md). No implementation or external mutation is active as part of this transfer.
+
 Maintain DEC-035〜040 as the approved Supabase、Membership、Group RLS、relation-foundation、cloud fallback、migration-design boundaries. `7bam-dev` is development-only, separate from real Production、formal staging、and friend beta, and may use synthetic data only. `167b193` implements only one additive migration file、one 54-assertion structural pgTAP file、and the repository guard. Migration history read and dry-run preview are reported complete, but the migration and pgTAP remain unexecuted. The approved apply-prerequisite read-only preflight completed with `Critical 0 / High 2 / NO-GO`: Dashboard evidence for target objects/data、Auth、Storage、Backup、and pgTAP was unavailable, while local Docker CLI `29.6.2` was detected but its engine was unreachable. Do not apply the migration or run linked Database tests while these facts remain unknown. For future Docker-compatible DB verification, use the existing Azure Ubuntu VM as the first candidate and another computer as the fallback; do not rely on the current Windows C drive. The Azure VM itself must remain stopped until a separately approved runtime-readiness check. Keep local reproducibility、corruption、rollback / rebuild、restore as explicit verification debt. Do not create a formal Work package / Test ID or treat static artifacts、link、preview、cloud evidence、or VM availability as actual RLS / M2 completion. Keep M2 and M5 unpassed, actual RLS `NOT READY`, Video and Public OFF, M4-DS-04 HOLD/unpassed, M4-DS-05 not started, Solo Workspace PROVISIONAL, TST-034 limited to its DEC-035 minimum boundary, DEC-012 provisional, and RSK-016 / Member removal / Group deletion feature OFF.
 
 Separately maintain `DEC-041` as the approved UI boundary: Group Home enters `SCR-EDT-001`, and Group-scoped Photo selection occurs in the Editor Asset tray without a standalone Asset Library screen、route、Product scope、or new Screen / Test / Work package ID. Keep Public、Video、Photo cutout Sticker、other-author Sticker reuse、and real-time coediting disabled; Figma and implementation remain separately gated.
@@ -107,6 +109,7 @@ Separately maintain `DEC-041` as the approved UI boundary: Group Home enters `SC
 
 ## In Progress
 
+- The 2026-08-18 account-transfer handoff is prepared for a separate-account successor. It changes only this current-state snapshot and the timestamped handoff; it does not authorize staging、commit、external access、or implementation.
 - No implementation mutation is active after the `167b193` static-only checkpoint.
 - The approved apply-prerequisite read-only preflight completed with `NO-GO`. No Dashboard-capable browser was available to that CLI task, so target identity、schema/table、foundation objects、Auth、Storage、Backup/restore、pgTAP、and valuable-data absence remain `UNKNOWN`. Docker CLI `29.6.2` was detected, but the engine was unreachable; it was not started or retried.
 - Docker work is being redirected away from the current Windows C drive. Azure Ubuntu VM is the preferred runner and another computer is the fallback. Commander read-only Azure Portal inspection confirmed the existing VM boundary, but VM-internal Docker and free-space checks remain unexecuted because the VM was not started.
@@ -128,7 +131,7 @@ Separately maintain `DEC-041` as the approved UI boundary: Group Home enters `SC
 
 ## Next Actions
 
-1. Complete and review the current handoff checkpoint before destructive local cleanup or further external work.
+1. In the separate-account successor Chat, read and verify [`2026-08-18-1846-project-handoff.md`](../handoffs/2026-08-18-1846-project-handoff.md) against the current Repository before destructive local cleanup or further external work.
 2. In the successor chat, inventory current-PC Docker Desktop data paths read-only, confirm that no needed container/volume data exists, then request a narrowly scoped deletion approval. Do not start the local engine merely to inspect it.
 3. Prepare a separate Azure Ubuntu VM runtime-readiness check. Start the VM only with explicit approval, inspect Docker and free space without installing or downloading, then deallocate it again.
 4. Re-run only the missing Supabase Dashboard prerequisite checks after fresh approval and a usable signed-in browser. Do not fall back to CLI、API、or SQL.
@@ -173,6 +176,13 @@ Separately maintain `DEC-041` as the approved UI boundary: Group Home enters `SC
 - DEC-040 and `167b193` fix the initial static artifact contents. Preview is complete, while apply、Database test、forward-fix implementation、and Project rebuild remain separately gated.
 
 ## Verification Status
+
+Account-transfer handoff verification on 2026-08-18:
+
+- Branch `main` and HEAD `8dc5aa02c9af610355068250591deda2e8b81ce4` were verified with no remote/upstream、empty stash、one worktree、and no pre-handoff tracked staged/unstaged change.
+- Twenty-two pre-existing untracked paths were preserved unread and unchanged: five protected artifact/data/model-routing files、one repository-local UI review Skill、and 16 files under `design/ui-bridge-v0.1/`.
+- `git show --check` passed for `35d7809` and `8dc5aa0`; `node --test tests/repository.test.mjs` passed `33/33`.
+- No full suite、typecheck、lint、build、native compile、migration apply、SQL、pgTAP Database test、Docker/Azure operation、Figma write、or external action was run for this docs-only handoff.
 
 Static-only relation foundation checkpoint on 2026-08-10:
 
@@ -413,8 +423,8 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-08-15 JST
+2026-08-18 JST
 
 ## Latest Handoff
 
-[2026-08-12-1917-project-handoff.md](../handoffs/2026-08-12-1917-project-handoff.md)
+[2026-08-18-1846-project-handoff.md](../handoffs/2026-08-18-1846-project-handoff.md)
