@@ -2,7 +2,7 @@
 
 **Status:** DRAFT  
 **Version:** 0.1.26
-**Last updated:** 2026-08-10
+**Last updated:** 2026-08-26
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
@@ -168,6 +168,12 @@ DEC-040 canonical checkpoint：
 - CLI validation reported focused `33/33`、full `205/205`、typecheck、lint、and diff checks passed. Commander re-audit confirmed the exact parent / scope、approved DDL、54 planned assertions、transaction rollback、forbidden-DDL absence、and focused `33/33`; it did not redundantly rerun full suite、typecheck、or lint.
 - The migration and pgTAP remain unexecuted. No preview、apply、Database test、RLS、function、grant、Project change、Secret、Backup／restore occurred. Static artifacts are not actual RLS evidence; M2 remains unpassed, actual RLS remains `NOT READY`, and all other Gates remain unchanged.
 - The next candidate is a read-only migration preview / apply execution-boundary preflight. It may define the exact command、target / history checks、stop conditions、and later approval evidence, but must not execute Supabase CLI、contact the Project、preview、apply、or run Database tests.
+
+2026-08-26 local-only Relation Foundation execution checkpoint：
+
+- Product Owner-provided external Codespace evidence records Personal Codespaces product budget visually confirmed `$0` with `Stop usage` `Yes`; the same isolated blank-template Codespace used for an empty local-only Postgres is now stopped. Migration `20260810000000` was reported `recorded=true`; corrected canonical test SHA-256 `cf964377311d45d4a212617ae8bc3de9afecda4c5fc45ef7ea71541255c5fd8c`; local pgTAP exit `0`、`Files=1`、`Tests=54`、`Result=PASS`.
+- Post-test inventory was exactly one running healthy Postgres container, zero temporary `pg_prove` containers, and only `supabase/gotrue:v2.194.0`、`supabase/postgres:17.6.1.156`、`supabase/pg_prove:3.36` images. The commander did not reconnect or independently rerun the Database operation.
+- This external evidence passes only the local Relation Foundation execution checkpoint. It is not linked/remote Supabase apply evidence; linked/remote Supabase、Production、formal staging、and real data were not accessed or changed. M2 remains unpassed; actual RLS remains unimplemented、unverified、and `NOT READY`; unfinished TST、Auth / OTP、Server enforcement、RSK-016、and all other existing boundaries remain unchanged. No Decision、Requirement、Test ID、Work package、or handoff is created.
 
 ## M-003 Photo・Theme・Other
 
