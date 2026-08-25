@@ -147,7 +147,7 @@ select col_is_unique(
   'auth_user_id',
   'Auth mapping is unique when present'
 );
-select cols_are_unique(
+select col_is_unique(
   'private',
   'current_memberships',
   array['user_id', 'group_id'],
