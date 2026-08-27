@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { access, readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
@@ -100,6 +101,8 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
   });
   const sqlAllowlist = [
     'migrations/20260810000000_create_group_relation_foundation.sql',
+    'migrations/20260827000000_create_group_membership_helper.sql',
+    'tests/group_membership_helper.test.sql',
     'tests/group_relation_foundation.test.sql',
   ];
   assert.deepEqual(
@@ -118,8 +121,11 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
   }
 
   const [migrationSource, structuralTestSource] = await Promise.all([
-    readFile(`supabase/${sqlAllowlist[0]}`, 'utf8'),
-    readFile(`supabase/${sqlAllowlist[1]}`, 'utf8'),
+    readFile(
+      'supabase/migrations/20260810000000_create_group_relation_foundation.sql',
+      'utf8',
+    ),
+    readFile('supabase/tests/group_relation_foundation.test.sql', 'utf8'),
   ]);
   const migrationWithoutComments = migrationSource.replace(/--[^\r\n]*/g, '');
   const migrationStatements = migrationWithoutComments
@@ -926,4 +932,131 @@ test('README keeps Today local mock and external permission boundaries explicit'
   assert.match(readmeSource, /実OS Camera permission deniedとの接続/);
   assert.match(readmeSource, /固定Noise/);
   assert.match(readmeSource, /VoiceOver/);
+});
+
+test('DEC-042 Group Membership helper remains a static-only owner boundary', async () => {
+  const paths = {
+    existingMigration:
+      'supabase/migrations/20260810000000_create_group_relation_foundation.sql',
+    helperMigration:
+      'supabase/migrations/20260827000000_create_group_membership_helper.sql',
+    existingTest: 'supabase/tests/group_relation_foundation.test.sql',
+    helperTest: 'supabase/tests/group_membership_helper.test.sql',
+  };
+  const [
+    existingMigrationSource,
+    helperMigrationSource,
+    existingTestSource,
+    helperTestSource,
+  ] = await Promise.all([
+    readFile(paths.existingMigration, 'utf8'),
+    readFile(paths.helperMigration, 'utf8'),
+    readFile(paths.existingTest, 'utf8'),
+    readFile(paths.helperTest, 'utf8'),
+  ]);
+  const sha256 = (source) =>
+    createHash('sha256').update(source).digest('hex');
+
+  assert.equal(
+    sha256(existingMigrationSource),
+    '2059ebd41d5f03c5bdf317e089c6baa062972198149b94c062df66d153cfd5a8',
+  );
+  assert.equal(
+    sha256(existingTestSource),
+    'cf964377311d45d4a212617ae8bc3de9afecda4c5fc45ef7ea71541255c5fd8c',
+  );
+
+  const migrationSource = helperMigrationSource.replace(/--[^\r\n]*/g, '');
+  assert.match(migrationSource, /^\s*begin\s*;[\s\S]*commit\s*;\s*$/i);
+  assert.equal((migrationSource.match(/\bbegin\s*;/gi) ?? []).length, 1);
+  assert.equal((migrationSource.match(/\bcommit\s*;/gi) ?? []).length, 1);
+  assert.match(
+    migrationSource,
+    /create\s+function\s+private[.]is_active_group_member\s*\(\s*target_group_id\s+uuid\s*\)\s*returns\s+boolean\s+language\s+sql\s+stable\s+security\s+definer\s+set\s+search_path\s*=\s*''/i,
+  );
+  assert.equal(
+    (
+      migrationSource.match(
+        /\bcreate\s+function\s+private[.]is_active_group_member\b/gi,
+      ) ?? []
+    ).length,
+    1,
+  );
+  assert.match(migrationSource, /\bauth[.]uid\s*\(\s*\)/i);
+  assert.match(migrationSource, /\bprivate[.]domain_users\b/i);
+  assert.match(migrationSource, /\bprivate[.]groups\b/i);
+  assert.match(migrationSource, /\bprivate[.]current_memberships\b/i);
+  const matchingMembershipsCte = migrationSource.match(
+    /matching_current_memberships\s+as\s*\(([\s\S]*?)\)\s*select/i,
+  )?.[1];
+  assert.notEqual(matchingMembershipsCte, undefined);
+  assert.match(
+    migrationSource,
+    /\(\s*select\s+pg_catalog[.]count\s*\(\s*\*\s*\)\s+from\s+matching_domain_users\s*\)\s*=\s*1[\s\S]*select\s+pg_catalog[.]count\s*\(\s*\*\s*\)\s*=\s*1\s+and\s+pg_catalog[.]bool_and\s*\(\s*membership[.]is_active\s*\)\s+is\s+true\s+from\s+matching_current_memberships\s+as\s+membership/i,
+  );
+  assert.match(
+    matchingMembershipsCte,
+    /select\s+current_membership[.]is_active\s+from/i,
+  );
+  assert.doesNotMatch(
+    matchingMembershipsCte,
+    /\bwhere\b[\s\S]*\bcurrent_membership[.]is_active\b/i,
+  );
+
+  const orderedMigrationMarkers = [
+    /^\s*begin\s*;/i,
+    /create\s+function\s+private[.]is_active_group_member/i,
+    /revoke\s+execute\s+on\s+function\s+private[.]is_active_group_member\s*\(\s*uuid\s*\)\s+from\s+public\s*;/i,
+    /revoke\s+execute\s+on\s+function\s+private[.]is_active_group_member\s*\(\s*uuid\s*\)\s+from\s+anon\s*;/i,
+    /revoke\s+execute\s+on\s+function\s+private[.]is_active_group_member\s*\(\s*uuid\s*\)\s+from\s+authenticated\s*;/i,
+    /revoke\s+execute\s+on\s+function\s+private[.]is_active_group_member\s*\(\s*uuid\s*\)\s+from\s+service_role\s*;/i,
+    /commit\s*;\s*$/i,
+  ].map((pattern) => migrationSource.search(pattern));
+  assert.ok(orderedMigrationMarkers.every((position) => position >= 0));
+  assert.deepEqual(
+    orderedMigrationMarkers,
+    [...orderedMigrationMarkers].sort((left, right) => left - right),
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\b(?:create\s+or\s+replace|format\s*\(|quote_ident|language\s+plpgsql|leakproof|strict|owner\s+to|grant|policy|trigger|enable\s+row\s+level\s+security|disable\s+row\s+level\s+security|force\s+row\s+level\s+security|create\s+(?:table|schema|index|role)|alter\s+(?:table|function|owner)|drop|truncate|seed)\b/i,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /(?:^|;)\s*(?:insert|update|delete|merge|copy|execute)\b/im,
+  );
+
+  assert.match(helperTestSource, /^\s*begin\s*;/i);
+  assert.match(helperTestSource, /select\s+plan\(27\)\s*;/i);
+  assert.match(
+    helperTestSource,
+    /select\s+\*\s+from\s+finish\(\)\s*;\s*rollback\s*;\s*$/i,
+  );
+  assert.doesNotMatch(helperTestSource, /\bcommit\b/i);
+  assert.equal(
+    (helperTestSource.match(/^select\s+ok\s*\(/gim) ?? []).length,
+    27,
+  );
+  assert.deepEqual(
+    [...new Set(helperTestSource.match(/\bTST-\d+\b/g) ?? [])].sort(),
+    ['TST-004', 'TST-061'],
+  );
+  assert.match(helperTestSource, /helper_language[.]lanname\s*=\s*'sql'/i);
+  assert.match(helperTestSource, /provolatile\s*=\s*'s'/i);
+  assert.match(helperTestSource, /prosecdef/i);
+  assert.match(helperTestSource, /proleakproof/i);
+  assert.match(helperTestSource, /search_path=\\?\\?/i);
+  assert.match(helperTestSource, /pg_catalog[.]aclexplode/i);
+  assert.match(
+    helperTestSource,
+    /count\(\*\)\s*=\s*3[\s\S]*bool_and\(relation[.]relowner\s*=\s*helper[.]proowner\)/i,
+  );
+  assert.doesNotMatch(
+    helperTestSource,
+    /\b(?:create\s+(?:or\s+replace\s+)?function|policy|trigger|alter\s+(?:table|function)|grant|revoke|set\s+role|row_security|enable\s+row\s+level\s+security|disable\s+row\s+level\s+security|force\s+row\s+level\s+security|drop|truncate)\b/i,
+  );
+  assert.doesNotMatch(
+    helperTestSource,
+    /\b(?:deferrable|set\s+constraints|disable\s+trigger|drop\s+constraint|duplicate|unknown)\b/i,
+  );
 });
