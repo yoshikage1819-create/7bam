@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.19
-**Last updated:** 2026-08-15
+**Version:** 0.1.20
+**Last updated:** 2026-08-26
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-041
+**Decision references:** DEC-001〜DEC-042
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -181,6 +181,8 @@ DEC-039は新しいTest IDを作らない。`7bam-dev`で将来実行されるre
 
 DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生成identity、User／Group pair unique、複数Group所属、User単独unique禁止、status込みunique禁止を追跡し、TST-046でnullable unique Auth mapping、Auth削除時のmapping `SET NULL`相当、domain data非cascadeを追跡する。structural pgTAP候補はschema／relation／column／default／PK／unique／FK delete action／indexとsafe synthetic transactionだけを扱い、RLS、helper、grant、corruption fixture、実Dataを含めない。linked cloud結果は補助証拠であり、TST-004、TST-061、actual RLS、M2の合格へ昇格させない。file作成、静的監査、target確認、preview、apply、testを別Gateとして検証する。
 
+DEC-042は新しいTest IDを作らず、TST-004とTST-061だけへ追跡する。将来のhelper-only static implementation候補は、一つの新規helper migration、一つの新規focused helper pgTAP、既存`tests/repository.test.mjs` guard更新の正確な3fileだけとし、既存`20260810000000` migrationと合格済み54-test Relation Foundation pgTAPは変更しない。後続focused pgTAP候補はhelper signature / return type、認証identityの内部解決、exact-one active positive case、NULL identity / target、unmapped User、missing / inactive Membership、別Groupのfalse、`SECURITY DEFINER`、`LEAKPROOF=false`、empty `search_path`、全reference qualification、dynamic SQL禁止、ACL、`CREATE FUNCTION`と全revocationのtransaction boundary、actual helper ownerとcommon private-relation ownerの一致を検証候補にする。productionのunique / boolean constraintは弱めず、duplicate / unknown corruption fixtureは未承認で作成しない。duplicate / unknown handlingは既存constraintの確認とexact-one実装のstatic inspectionだけに限定し、corruption behaviorは未検証のままとする。環境固有owner名をSQL / pgTAPへhardcodeしない。prospective-owner evidence、Product Ownerによるexact-owner承認、Database apply承認、post-apply owner確認は別Gateとし、actual RLS negative integrationだけを後続の別Database Gateとして残す。このdocs-only追跡は当該3file実装や実行、SQL実装、RLS、authenticated EXECUTE grant、apply、TST-004 / TST-061 / actual RLS / M2合格を承認または証明しない。
+
 ## Accessibility requirements
 
 基準：WCAG 2.2 AAを最低目標とする。https://www.w3.org/TR/WCAG22/
@@ -293,3 +295,4 @@ DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生�
 | 0.1.17 | 2026-08-09 | DEC-039のcloud structural test補助証拠、local検証負債、actual RLS／M2非合格境界を既存Test IDへ同期 |
 | 0.1.18 | 2026-08-10 | DEC-040の三relation、最小constraint／index、safe structural test、target明示、別Gate境界をTST-003／046／061へ同期 |
 | 0.1.19 | 2026-08-15 | DEC-041のEditor内Asset tray判断を既存Test IDへ接続し、独立画面・route・新規Test ID非追加を明示 |
+| 0.1.20 | 2026-08-26 | DEC-042のhelper behavior、SECURITY DEFINER、ACL、owner / apply分離Gateを既存TST-004 / TST-061だけへ追跡 |

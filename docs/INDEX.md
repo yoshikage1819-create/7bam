@@ -1,13 +1,13 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.23
-**Last updated:** 2026-08-15
+**Version:** 0.1.24
+**Last updated:** 2026-08-26
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-041
+**Decision references:** DEC-007〜DEC-024、DEC-029〜DEC-042
 **Requirement IDs:** —（すべてのRequirement IDへの入口。各IDの正本は下表）
 
 ## 正本一覧
@@ -96,6 +96,7 @@
 - CONFIRMED / DEC-039 / CLOUD DEVELOPMENT FALLBACK / IMPLEMENTATION AND CONNECTION SEPARATELY GATED：`7bam-dev`をProduction、正式staging、友人βと兼用しないdisposableなisolated development専用環境とし、synthetic dataだけを候補にする。DEC-038のDocker-compatible local runtime先行条件はrelation foundationのadditive構造検証に限り例外化するが、RLS、helper、grant、history／Audit、他Entityへ拡張せず、local再現、corruption、restore等を未完了の検証負債として維持する。CLI login／link、Secret、migration作成・preview・適用、Project変更は別承認とし、cloud結果だけでactual RLSやM2を合格にしない。
 - CONFIRMED / DEC-040 / GROUP RELATION FOUNDATION MIGRATION TECHNICAL BOUNDARY / IMPLEMENTATION SEPARATELY GATED：非公開`private` schemaの`domain_users`、`groups`、`current_memberships`、最小column、nullable unique Auth mapping、User／Group pair unique、非cascade FK、Group lookup index、structural pgTAP範囲、local／linked target明示、file作成からpreview／apply／testまでの別Gateを技術境界とする。migration file、SQL、preview、apply、Database test、Project変更は未実行・別承認で、actual RLSは`NOT READY`、M2は未合格のままとする。
 - CONFIRMED / DEC-041 / EDITOR ASSET TRAY / NO NEW SCREEN OR ROUTE：βのGroup-scoped Photo Asset選択は`SCR-GRP-001`から入る`SCR-EDT-001` Editor内のAsset trayで行う。独立Asset Library画面・route・Product scope、新しいScreen ID・Test ID・Work package IDを追加せず、Public、Video、Photo切り抜きSticker、他作者Sticker reuse、real-time共同編集を有効化しない。Figma書込みと実装は別Gateとする。
+- CONFIRMED / DEC-042 / GROUP MEMBERSHIP HELPER SECURITY REVIEW / IMPLEMENTATION AND APPLY SEPARATELY GATED：`private.is_active_group_member(target_group_id uuid) RETURNS boolean`は認証identityを内部解決し、対象Groupのexact-one mapped domain User / current Membershipが`is_active=true`の場合だけtrueとする。`SECURITY DEFINER`はprivate relationをMobile / API roleへ直接公開しない条件付き例外で、empty `search_path`、schema qualification、最小ACLを必須とする。prospective-owner evidence確認、exact evidenceのProduct Owner承認、Database apply承認、post-apply actual-owner確認は別Gateであり、SQL、RLS、`authenticated` EXECUTE grant、linked / remote applyは未承認、M2は未合格、actual RLSは`NOT READY`のままとする。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -162,3 +163,4 @@
 | 0.1.21 | 2026-08-09 | DEC-039のdisposable cloud development fallback、限定local-first例外、接続・適用別Gate、検証負債を重要判断とbrief routeへ追加 |
 | 0.1.22 | 2026-08-10 | DEC-040のrelation foundation物理名、最小column、constraint／index、structural test、target明示、preview／apply分離境界と承認済みbrief routeを追加 |
 | 0.1.23 | 2026-08-15 | DEC-041のEditor内Asset tray、独立画面・route非追加、既存ID利用、非有効化scopeを重要判断へ追加 |
+| 0.1.24 | 2026-08-26 | DEC-042のGroup Membership helper Security Review境界とowner / apply分離Gateを重要判断へ追加 |

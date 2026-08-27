@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.15
-**Last updated:** 2026-08-10
+**Version:** 0.1.16
+**Last updated:** 2026-08-26
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -260,6 +260,13 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - pair uniqueはUser、Group順、Group参照／lookup用non-unique index一件を最小候補とする。後続RLS query plan、history／Audit constraint、repair workflow、performance thresholdは確定しない。
 - これは物理名と構造境界の承認であり、SQL、migration file、Database relation、RLS、function、grant、pgTAP fileを作成したことを意味しない。
 
+### DEC-042 Group Membership helper physical boundary
+
+- 将来のhelper identityは`private.is_active_group_member(target_group_id uuid) RETURNS boolean`とし、callerからUser IDを受けず認証identityを内部解決する。
+- 対象Groupについて、認証identityからdomain Userへのmappingがexact-oneで、そのUserの`private.current_memberships`該当行がexact-oneかつ`is_active=true`の場合だけtrueとする。NULL identity、NULL target、unmapped User、missing / inactive Membership、別Group、duplicate / contradictionを含むその他はfalseとする。
+- relation / function referenceはすべてschema-qualifiedなstatic SQLとし、dynamic SQLを使わない。環境固有owner名をSQLまたは後続pgTAPへhardcodeせず、`ALTER OWNER`をmigrationへ含めない。
+- これは承認済み物理helper境界だけであり、SQL、function、migration、RLS policy / enablement、grant、Database applyを実装・承認しない。M2は未合格、actual RLSは`NOT READY`のままとする。
+
 ## Index candidate
 
 - current_memberships(group_id)（DEC-040 first-package候補。User／Group pair uniqueは別constraintとし、statusをunique keyへ含めない）。
@@ -307,3 +314,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.13 | 2026-08-08 | DEC-037に基づきstable domain User / nullable unique Auth mapping、User / Group組合せごとのcurrent一件、read exact-oneの論理境界を追加 |
 | 0.1.14 | 2026-08-08 | DEC-038に基づきUUID v4、nullable unique mapping、FK delete action、最小active／nonactive markerのphysical-candidate境界を追加 |
 | 0.1.15 | 2026-08-10 | DEC-040に基づきinternal schema、三relation名、最小column、pair unique、非cascade FK、Group lookup indexのmigration物理境界を追加 |
+| 0.1.16 | 2026-08-26 | DEC-042に基づきprivate Group Membership helperのidentity、exact-one active、qualification、owner非hardcode境界を追加 |

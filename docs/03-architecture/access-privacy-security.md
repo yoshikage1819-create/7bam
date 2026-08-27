@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.16
-**Last updated:** 2026-08-10
+**Version:** 0.1.17
+**Last updated:** 2026-08-26
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -244,6 +244,14 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 - structural testはsynthetic transaction内の構造、重複拒否、複数Group所属、Auth detach非cascadeだけに限定し、RLS、実Data、corruption fixture、constraint一時解除を含めない。
 - local／linked対象は常に明示し、linked cloud testは別承認の補助証拠だけとする。target不明、Secret／password要求、未知Data／schema、破壊操作があれば停止する。
 
+### DEC-042 Group Membership helper Security Review boundary
+
+- `private.is_active_group_member(target_group_id uuid) RETURNS boolean`は認証identityを内部解決し、exact-one mapped domain Userとtarget Groupのexact-one current Membershipが`is_active=true`の場合だけtrue、NULL identity / target、unmapped、missing / inactive、別Group、duplicate / contradictionを含むその他すべてはfalseとする。
+- Mobile / API roleへ`private.domain_users`、`private.groups`、`private.current_memberships`の直接read privilegeを与えないため、`SECURITY DEFINER`を条件付き例外として承認する。`SET search_path = ''`と全relation / function referenceのschema qualificationを必須とし、dynamic SQLと`LEAKPROOF`を禁止する。
+- static migrationは`ALTER OWNER`またはowner roleをhardcodeしない。将来の`CREATE FUNCTION`と`REVOKE EXECUTE FROM PUBLIC, anon, authenticated, service_role`は同一transaction内で行い、helper-only migrationでは`authenticated`その他owner外roleへ`EXECUTE`をgrantしない。RLS policy / enablementは対象外である。
+- apply前の独立read-only Gateでmigrationの`current_user` / `session_user`、三private relationのexact owner、三ownerの一致、migration executorとの一致、prospective ownerのsuperuser / `BYPASSRLS` / `LOGIN` / API・Mobile-role状態を確認する。そのexact evidenceへのProduct Owner承認、Database apply承認、承認済みapply後のactual helper owner一致確認はそれぞれ別Gateとする。
+- 本境界はSQL、function、migration、Database execution、RLS、authenticated grant、owner承認、apply、linked / remote操作を承認しない。M2は未合格、actual RLSは未実装・未検証・`NOT READY`のままとする。
+
 ## Secret management
 
 - env file、source、screenshot、issue、chatへproduction secretを貼らない。
@@ -320,3 +328,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.14 | 2026-08-08 | DEC-037に基づきAuth mapping、exact-one Group read、non-exposed helper、minimum grants、metadata-free denial、negative-test境界を追加 |
 | 0.1.15 | 2026-08-08 | DEC-038に基づきAuth detach二層防御、delete action候補、active-only marker、local-only test guard境界を追加 |
 | 0.1.16 | 2026-08-10 | DEC-040に基づきnon-exposed relation、非cascade constraint、fail-closed marker、safe structural test、local／linked target明示境界を追加 |
+| 0.1.17 | 2026-08-26 | DEC-042に基づきSECURITY DEFINER例外、empty search_path、ACL、prospective-owner / post-apply owner分離Gateを追加 |

@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.26
+**Version:** 0.1.27
 **Last updated:** 2026-08-26
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-040
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-040、DEC-042
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -97,6 +97,18 @@ Local checkpoint status：
 - `87cf2af657de922333b585ab39d7ef2c2eb33e58` (`chore: scaffold local Supabase tooling`, parent `e58f3c2a7434f9eb72270743098c5122b8efac0d`) changed exactly six approved files: `.gitignore`、`.easignore`、`package.json`、`package-lock.json`、`supabase/config.toml`、`tests/repository.test.mjs`. Supabase CLI `2.111.0` is an exact dev dependency; `@supabase/supabase-js`、schema、SQL、migration、seed、RLS、Storage policy、Function、Docker、DB、account、Project、Secret、and external connection were not added or used.
 - CLI validation passed repository test 33/33, EAS upload boundary test 1/1, full suite 205/205, typecheck、lint、and diff checks. Commander independently confirmed commit、parent、scope、Git state、dependency/version/registry boundaries, reran repository 33/33 and EAS 1/1, confirmed CLI 2.111.0, and found Critical / High 0; full suite、typecheck、and lint were not rerun by the commander.
 - M2 remains unpassed. Actual RLS remains `NOT READY`; Public／Video remain OFF, M4-DS-04 remains HOLD/unpassed, M4-DS-05 remains not started, M5 remains unpassed, and Solo Workspace remains PROVISIONAL. TST-034 has only the DEC-035 minimum boundary approved; detailed Completion conditions and implementation remain incomplete. DEC-012 remains `PROVISIONAL / EXPERT REVIEW` and RSK-016 remains in force.
+
+DEC-042 ordered separate Gates（formal Work packageではない）：
+
+1. Docs-only Decision recording：helper identity / fail-closed behavior、`SECURITY DEFINER` conditional exception、empty `search_path`、schema qualification、ACL、owner verification boundaryだけを記録する。SQL、Database、RLS、grant、applyは承認しない。
+2. Future three-file static implementation Gate：別の小さな指示と承認で、一つの新規helper migration、一つの新規focused helper pgTAP、既存`tests/repository.test.mjs` guard更新の正確な3fileだけを作成する。既存`20260810000000` migrationと合格済み54-test Relation Foundation pgTAPは変更しない。`CREATE FUNCTION`と`REVOKE EXECUTE FROM PUBLIC, anon, authenticated, service_role`は一transaction、owner hardcode / `ALTER OWNER` / dynamic SQL / `LEAKPROOF` / owner外EXECUTE grant / RLS policy / RLS enablementは禁止する。このdocs-only Decisionは当該3file実装または実行を承認しない。
+3. Local static validation Gate：productionのunique / boolean constraintを弱めず、repository guardを含む3fileを静的検証する。duplicate / unknown corruption fixtureは作成せず、duplicate / unknown handlingは既存constraint確認とexact-one実装のstatic inspectionだけに限定する。corruption behaviorは未検証のままとする。
+4. Prospective-owner read-only evidence Gate：migration `current_user` / `session_user`、`private.domain_users` / `private.groups` / `private.current_memberships`のexact owners、三ownerの一致、migration executorとの一致、prospective ownerのsuperuser / `BYPASSRLS` / `LOGIN` / API・Mobile-role状態を確認する。
+5. Exact-owner Product Owner approval Gate：Gate 4のexact evidenceに対する承認を得る。read-only確認の完了をowner承認とみなさない。
+6. Database apply approval and execution Gate：対象とartifactを再確認して別途Product Owner承認を得た後にだけ実行する。owner承認、implementation完了、local static validation完了をapply承認とみなさない。
+7. Post-apply read-only owner verification Gate：承認済みapply後にactual helper ownerが承認roleと一致することを別途確認する。actual RLS negative integrationだけを後続の別Database Gateとして残し、M2合格はさらに別の未完了検証とする。
+
+この2026-08-26 checkpointはGate 1だけを完了する。linked / remote Supabase、Production、formal staging、real dataは未適用・不変で、M2は未合格、actual RLSは未実装・未検証・`NOT READY`のままである。
 
 Scope：
 
@@ -451,3 +463,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.24 | 2026-08-10 | post-login / blocker-resolution preflight、個別承認されたexact CLI 2.111.0 link-only完了、ignored metadataとclean Git検証、M2 / actual RLS Gate維持、次のadditive relation-foundation migration design read-only preflight候補を同期 |
 | 0.1.25 | 2026-08-10 | `de4ae2a` brief、Product Ownerの6件承認原文、DEC-040 relation foundation migration技術境界、次のstatic-only implementation package別Gateを同期 |
 | 0.1.26 | 2026-08-10 | `167b193` static-only migration／pgTAP／repository guard完了、CLI検証と指揮官再監査、Database未適用、次のpreview／apply execution-boundary read-only preflightを同期 |
+| 0.1.27 | 2026-08-26 | DEC-042のdocs-only記録からfuture 3-file static implementation、local static validation、prospective-owner evidence、exact-owner承認、Database apply承認・実行、post-apply owner確認までの分離GateをM-002へ追加 |
