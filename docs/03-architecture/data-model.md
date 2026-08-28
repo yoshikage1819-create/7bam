@@ -1,8 +1,8 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.16
-**Last updated:** 2026-08-26
+**Version:** 0.1.17
+**Last updated:** 2026-08-28
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
@@ -262,10 +262,11 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 
 ### DEC-042 Group Membership helper physical boundary
 
-- 将来のhelper identityは`private.is_active_group_member(target_group_id uuid) RETURNS boolean`とし、callerからUser IDを受けず認証identityを内部解決する。
+- 実装済みhelper identityは`private.is_active_group_member(target_group_id uuid) RETURNS boolean`で、callerからUser IDを受けず認証identityを内部解決する。
 - 対象Groupについて、認証identityからdomain Userへのmappingがexact-oneで、そのUserの`private.current_memberships`該当行がexact-oneかつ`is_active=true`の場合だけtrueとする。NULL identity、NULL target、unmapped User、missing / inactive Membership、別Group、duplicate / contradictionを含むその他はfalseとする。
 - relation / function referenceはすべてschema-qualifiedなstatic SQLとし、dynamic SQLを使わない。環境固有owner名をSQLまたは後続pgTAPへhardcodeせず、`ALTER OWNER`をmigrationへ含めない。
-- これは承認済み物理helper境界だけであり、SQL、function、migration、RLS policy / enablement、grant、Database applyを実装・承認しない。M2は未合格、actual RLSは`NOT READY`のままとする。
+- `4d4d494655222fd992199a1e0bcbdb9b8741647b`はhelper migration、focused pgTAP、repository guardの正確な3fileを実装した。migration SHA-256は`e537b9f193dd1856a164ffec6dd2d3449641a8bc39195048dc2d42893fa4b512`、pgTAP SHA-256は`4d62ce1948af78dff01e40bb77b2d7e7e6e5201b49f1292b3deec881b2156b51`で、既存foundation migrationと54-test artifactは不変である。
+- 2026-08-27 isolated local-only apply後、version `20260827000000`は`recorded=true`、helper functionはexactly one、actual ownerは承認済み`postgres`かつ三private relationの共通ownerと一致した。RLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integration、corruption fixture / behavior、linked / remote applyは未実施であり、M2は未合格、actual RLSは`NOT READY`のままとする。
 
 ## Index candidate
 
@@ -315,3 +316,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.14 | 2026-08-08 | DEC-038に基づきUUID v4、nullable unique mapping、FK delete action、最小active／nonactive markerのphysical-candidate境界を追加 |
 | 0.1.15 | 2026-08-10 | DEC-040に基づきinternal schema、三relation名、最小column、pair unique、非cascade FK、Group lookup indexのmigration物理境界を追加 |
 | 0.1.16 | 2026-08-26 | DEC-042に基づきprivate Group Membership helperのidentity、exact-one active、qualification、owner非hardcode境界を追加 |
+| 0.1.17 | 2026-08-28 | DEC-042 helperの正確な3file実装、local-only apply、recorded version、actual owner一致と未実施RLS境界を同期 |

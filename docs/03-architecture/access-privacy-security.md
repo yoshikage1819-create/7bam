@@ -1,8 +1,8 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.17
-**Last updated:** 2026-08-26
+**Version:** 0.1.18
+**Last updated:** 2026-08-28
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
@@ -248,9 +248,10 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 
 - `private.is_active_group_member(target_group_id uuid) RETURNS boolean`は認証identityを内部解決し、exact-one mapped domain Userとtarget Groupのexact-one current Membershipが`is_active=true`の場合だけtrue、NULL identity / target、unmapped、missing / inactive、別Group、duplicate / contradictionを含むその他すべてはfalseとする。
 - Mobile / API roleへ`private.domain_users`、`private.groups`、`private.current_memberships`の直接read privilegeを与えないため、`SECURITY DEFINER`を条件付き例外として承認する。`SET search_path = ''`と全relation / function referenceのschema qualificationを必須とし、dynamic SQLと`LEAKPROOF`を禁止する。
-- static migrationは`ALTER OWNER`またはowner roleをhardcodeしない。将来の`CREATE FUNCTION`と`REVOKE EXECUTE FROM PUBLIC, anon, authenticated, service_role`は同一transaction内で行い、helper-only migrationでは`authenticated`その他owner外roleへ`EXECUTE`をgrantしない。RLS policy / enablementは対象外である。
-- apply前の独立read-only Gateでmigrationの`current_user` / `session_user`、三private relationのexact owner、三ownerの一致、migration executorとの一致、prospective ownerのsuperuser / `BYPASSRLS` / `LOGIN` / API・Mobile-role状態を確認する。そのexact evidenceへのProduct Owner承認、Database apply承認、承認済みapply後のactual helper owner一致確認はそれぞれ別Gateとする。
-- 本境界はSQL、function、migration、Database execution、RLS、authenticated grant、owner承認、apply、linked / remote操作を承認しない。M2は未合格、actual RLSは未実装・未検証・`NOT READY`のままとする。
+- static migrationは`ALTER OWNER`またはowner roleをhardcodeせず、`CREATE FUNCTION`と`REVOKE EXECUTE FROM PUBLIC, anon, authenticated, service_role`を同一transaction内で実行した。helper-only migrationでは`authenticated`その他owner外roleへ`EXECUTE`をgrantしていない。RLS policy / enablementは対象外である。
+- apply前の独立read-only Gateでmigrationの`current_user` / `session_user`、三private relationのexact owner、三ownerの一致、migration executorとの一致、prospective ownerのsuperuser / `BYPASSRLS` / `LOGIN` / API・Mobile-role状態を確認した。そのexact evidenceへのProduct Owner承認、Database apply承認、承認済みapply後のactual helper owner一致確認はそれぞれ別Gateとして完了した。
+- `4d4d494655222fd992199a1e0bcbdb9b8741647b`の正確な3file static implementationとlocal static validationは完了した。isolated Codespace evidenceでは`current_user=session_user=postgres`、三private relation ownerもすべて`postgres`、prospective ownerは`SUPERUSER=false`、`BYPASSRLS=true`、`LOGIN=true`で、`anon` / `authenticated` / `service_role`ではない。Product Ownerはこのlocal-only prospective ownerを別承認した。
+- 承認済みlocal migration applyはexit `0`、version `20260827000000`は`recorded=true`、helperはexactly one、actual ownerは`postgres`で承認済みownerおよび共通relation ownerと一致した。focused helper pgTAPはexit `0`、`Files=1`、`Tests=27`、PASSである。これはRLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integration、corruption behavior、linked / remote操作を実装・検証しない。M2は未合格、actual RLSは`NOT READY`のままとする。
 
 ## Secret management
 
@@ -329,3 +330,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.15 | 2026-08-08 | DEC-038に基づきAuth detach二層防御、delete action候補、active-only marker、local-only test guard境界を追加 |
 | 0.1.16 | 2026-08-10 | DEC-040に基づきnon-exposed relation、非cascade constraint、fail-closed marker、safe structural test、local／linked target明示境界を追加 |
 | 0.1.17 | 2026-08-26 | DEC-042に基づきSECURITY DEFINER例外、empty search_path、ACL、prospective-owner / post-apply owner分離Gateを追加 |
+| 0.1.18 | 2026-08-28 | DEC-042 helperのlocal-only prospective-owner承認、apply、actual-owner一致、27-test PASSと未実施RLS / remote境界を同期 |
