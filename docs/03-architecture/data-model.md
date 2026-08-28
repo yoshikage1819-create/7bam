@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.17
+**Version:** 0.1.18
 **Last updated:** 2026-08-28
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042〜DEC-043
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -268,6 +268,12 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - `4d4d494655222fd992199a1e0bcbdb9b8741647b`はhelper migration、focused pgTAP、repository guardの正確な3fileを実装した。migration SHA-256は`e537b9f193dd1856a164ffec6dd2d3449641a8bc39195048dc2d42893fa4b512`、pgTAP SHA-256は`4d62ce1948af78dff01e40bb77b2d7e7e6e5201b49f1292b3deec881b2156b51`で、既存foundation migrationと54-test artifactは不変である。
 - 2026-08-27 isolated local-only apply後、version `20260827000000`は`recorded=true`、helper functionはexactly one、actual ownerは承認済み`postgres`かつ三private relationの共通ownerと一致した。RLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integration、corruption fixture / behavior、linked / remote applyは未実施であり、M2は未合格、actual RLSは`NOT READY`のままとする。
 
+### DEC-043 minimum Group identity read RLS physical boundary
+
+- 最初のactual RLS対象は、権威ある内部identity `private.groups(id)`を参照するid-only `public.groups` Group identity readに限定する。future relationは`id uuid PRIMARY KEY REFERENCES private.groups(id) ON DELETE RESTRICT`だけを候補とし、一つのinternal Group identityに一つのpublic identity rowを対応させる。
+- `public.groups`へGroup settings、name、color、icon、timezone、mode、lifecycle、Post / ZINE / Asset relation、その他のfieldを追加しない。`private.groups`その他private relationをData APIへexposeしない。
+- これはdocs-onlyの物理境界であり、relation、SQL、migration、RLS policy / enablement、grant、Database execution、testを作成・実行・承認しない。M2は未合格、actual RLSは`NOT READY`のままとする。
+
 ## Index candidate
 
 - current_memberships(group_id)（DEC-040 first-package候補。User／Group pair uniqueは別constraintとし、statusをunique keyへ含めない）。
@@ -317,3 +323,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.15 | 2026-08-10 | DEC-040に基づきinternal schema、三relation名、最小column、pair unique、非cascade FK、Group lookup indexのmigration物理境界を追加 |
 | 0.1.16 | 2026-08-26 | DEC-042に基づきprivate Group Membership helperのidentity、exact-one active、qualification、owner非hardcode境界を追加 |
 | 0.1.17 | 2026-08-28 | DEC-042 helperの正確な3file実装、local-only apply、recorded version、actual owner一致と未実施RLS境界を同期 |
+| 0.1.18 | 2026-08-28 | DEC-043に基づきprivate Group identityを参照するid-only public.groupsと非拡張物理境界を追加 |

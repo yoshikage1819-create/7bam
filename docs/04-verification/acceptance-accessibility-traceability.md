@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.21
+**Version:** 0.1.22
 **Last updated:** 2026-08-28
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-042
+**Decision references:** DEC-001〜DEC-043
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -183,6 +183,8 @@ DEC-040は新しいTest IDを作らない。TST-003で三relationのDatabase生�
 
 DEC-042は新しいTest IDを作らず、TST-004とTST-061だけへ追跡する。`4d4d494655222fd992199a1e0bcbdb9b8741647b`は一つのhelper migration、一つのfocused helper pgTAP、既存`tests/repository.test.mjs` guard更新の正確な3fileを実装し、既存`20260810000000` migrationと合格済み54-test Relation Foundation pgTAPは変更していない。static validationはfocused 46/46、typecheck、targeted lint、diff checksがPASSした。full lintはscope外`.tmp/ui-bridge-plugin/UI-Bridge-v0.1/code.js`の既存49 errorsによりFAILし、成功扱いしない。migration / pgTAP SHA-256はそれぞれ`e537b9f193dd1856a164ffec6dd2d3449641a8bc39195048dc2d42893fa4b512`、`4d62ce1948af78dff01e40bb77b2d7e7e6e5201b49f1292b3deec881b2156b51`である。Product Owner提供のisolated Codespace evidenceに基づくprospective owner `postgres`の別承認、local apply exit `0`、version recorded、helper exactly one、actual-owner一致、focused helper pgTAP exit `0` / 27 tests PASSまで完了した。production constraintは弱めず、corruption fixtureはなくbehaviorは未検証である。RLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integrationは未実施で、TST-004 / TST-061 / actual RLS / M2は未合格のままとする。linked / remote、Production、formal staging、real dataへこの証拠を昇格させない。
 
+DEC-043は新しいTest IDを作らず、最初のactual RLS sliceを既存TST-004とTST-061だけへ追跡する。後続の別Gateでは、id-only `public.groups`、`private.groups(id)`へのprimary-key / foreign-key identity対応、RLS enablement、`private.is_active_group_member(id)`だけを使用するSELECT policy、`authenticated`のtable `SELECT`とhelper `EXECUTE`だけのACL、unauthenticated / nonmember / inactive / unmapped / 別Groupのdenyを静的検査とDatabase negative integrationで確認する。`INSERT` / `UPDATE` / `DELETE`、private relation直接privilege、Group settings、Post / ZINE / Asset、corruption fixture、HTTP `NOT_FOUND`実装をこのsliceへ含めない。本docs-only記録をSQL実装、Database test、TST-004 / TST-061、actual RLS、M2の合格証拠にしない。
+
 ## Accessibility requirements
 
 基準：WCAG 2.2 AAを最低目標とする。https://www.w3.org/TR/WCAG22/
@@ -297,3 +299,4 @@ DEC-042は新しいTest IDを作らず、TST-004とTST-061だけへ追跡する�
 | 0.1.19 | 2026-08-15 | DEC-041のEditor内Asset tray判断を既存Test IDへ接続し、独立画面・route・新規Test ID非追加を明示 |
 | 0.1.20 | 2026-08-26 | DEC-042のhelper behavior、SECURITY DEFINER、ACL、owner / apply分離Gateを既存TST-004 / TST-061だけへ追跡 |
 | 0.1.21 | 2026-08-28 | DEC-042 helperの3file static validation、local-only owner / apply / 27-test evidenceと未合格RLS境界を既存IDへ同期 |
+| 0.1.22 | 2026-08-28 | DEC-043のid-only public Group identity SELECT RLSと最小ACLを既存TST-004 / TST-061へ追跡 |

@@ -1,13 +1,13 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.28
+**Version:** 0.1.29
 **Last updated:** 2026-08-28
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
 **Source references:** SRC-001、OpenAI Codex公式Best Practices  
-**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-040、DEC-042
+**Decision references:** DEC-001〜DEC-023、DEC-028〜DEC-040、DEC-042〜DEC-043
 **Requirement IDs:** M-000〜M-008
 
 ## Milestone overview
@@ -109,6 +109,16 @@ DEC-042 ordered separate Gates（formal Work packageではない）：
 7. Post-apply read-only owner verification Gate：承認済みapply後にactual helper ownerが承認roleと一致することを別途確認する。actual RLS negative integrationだけを後続の別Database Gateとして残し、M2合格はさらに別の未完了検証とする。
 
 2026-08-26 docs-only checkpointはGate 1だけを完了した履歴として残す。2026-08-27 local-only execution checkpointでGate 2〜7は完了した。static validationはfocused 46/46、typecheck、targeted lint、diff checks PASS、full lintはscope外`.tmp/ui-bridge-plugin/UI-Bridge-v0.1/code.js`の既存49 errorsでFAIL。isolated Codespaceのprospective owner `postgres`をProduct Ownerが別承認し、local apply exit `0`、version `20260827000000` recorded、helper exactly one、actual owner一致、focused pgTAP 27/27 PASSを確認した。RLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integration、corruption behaviorは未実施・未検証である。linked / remote Supabase、Production、formal staging、real dataは未適用・不変で、M2は未合格、actual RLSは`NOT READY`のままである。新Decision、Requirement、Test ID、formal Work package、handoffは作成しない。
+
+DEC-043 minimum Group identity read RLS separate Gates（formal Work packageではない）：
+
+1. Docs-only Decision recording：最初のactual RLS対象を、`private.groups(id)`を参照するid-only `public.groups`のSELECT-only readへ限定する。policy conditionは`private.is_active_group_member(id)`だけとし、future policy migrationの`authenticated`権限はtable `SELECT`とhelper `EXECUTE`だけとする。
+2. Static implementation Gate：別の小さな指示と承認で、id-only relation、RLS enablement、SELECT policy、同一migration内の最小grant、focused test / repository guard候補だけを実装する。private relation直接privilege、write、Group settings / content、corruption fixture、HTTP mappingを含めない。
+3. Local static validation Gate：対象file、SQL構造、policy expression、ACL、forbidden scope、既存artifact不変を確認する。完了をDatabase applyまたはactual RLS合格とみなさない。
+4. Local Database apply / negative integration Gate：target、history、artifact、owner、stop conditionsをread-only確認し、Product Ownerの別承認後だけ実行する。TST-004 / TST-061のactual RLS evidenceを別に確認する。
+5. Linked / remote Gate：linked target、Backup / rebuild、real-data absence、artifact、preview、apply、testをさらに別承認とし、local evidenceを昇格させない。
+
+この2026-08-28 checkpointはGate 1だけを完了する。新しいRequirement、Test ID、formal Work package、handoffを作成せず、SQL、Database、test、linked / remote操作を承認しない。M2は未合格、actual RLSは未実装・未検証・`NOT READY`のままである。
 
 Scope：
 
@@ -465,3 +475,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.26 | 2026-08-10 | `167b193` static-only migration／pgTAP／repository guard完了、CLI検証と指揮官再監査、Database未適用、次のpreview／apply execution-boundary read-only preflightを同期 |
 | 0.1.27 | 2026-08-26 | DEC-042のdocs-only記録からfuture 3-file static implementation、local static validation、prospective-owner evidence、exact-owner承認、Database apply承認・実行、post-apply owner確認までの分離GateをM-002へ追加 |
 | 0.1.28 | 2026-08-28 | 2026-08-27 DEC-042 local helper checkpointで3file実装、owner承認、local apply、27-test PASSと未実施RLS / remote境界を同期 |
+| 0.1.29 | 2026-08-28 | DEC-043のdocs-only記録からid-only public Group readのstatic実装、local検証、Database、linked / remoteまでの分離GateをM-002へ追加 |

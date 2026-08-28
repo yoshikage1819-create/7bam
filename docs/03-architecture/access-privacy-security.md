@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.18
+**Version:** 0.1.19
 **Last updated:** 2026-08-28
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042〜DEC-043
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -253,6 +253,13 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 - `4d4d494655222fd992199a1e0bcbdb9b8741647b`の正確な3file static implementationとlocal static validationは完了した。isolated Codespace evidenceでは`current_user=session_user=postgres`、三private relation ownerもすべて`postgres`、prospective ownerは`SUPERUSER=false`、`BYPASSRLS=true`、`LOGIN=true`で、`anon` / `authenticated` / `service_role`ではない。Product Ownerはこのlocal-only prospective ownerを別承認した。
 - 承認済みlocal migration applyはexit `0`、version `20260827000000`は`recorded=true`、helperはexactly one、actual ownerは`postgres`で承認済みownerおよび共通relation ownerと一致した。focused helper pgTAPはexit `0`、`Files=1`、`Tests=27`、PASSである。これはRLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integration、corruption behavior、linked / remote操作を実装・検証しない。M2は未合格、actual RLSは`NOT READY`のままとする。
 
+### DEC-043 minimum Group identity read RLS security boundary
+
+- 最初のactual RLS対象はid-only `public.groups`のGroup identity readだけとし、rowの`id`が参照する権威ある`private.groups(id)`と現在の認証identityをDB内で照合する。SELECT policy conditionは`private.is_active_group_member(id)`だけを使用する。
+- future policy migrationでは`authenticated`へ`public.groups`の`SELECT`とhelperの`EXECUTE`だけを同時に付与する。`private.domain_users`、`private.groups`、`private.current_memberships`への直接privilege、owner外の追加grant、`public.groups`の`INSERT` / `UPDATE` / `DELETE`を許可しない。
+- Group settings、Post、ZINE、Asset、corruption fixture、HTTP `NOT_FOUND`実装は対象外である。既存PER-001 / PER-031、SEC-002 / SEC-008 / SEC-014、TST-004 / TST-061だけで追跡し、新しいIDを作成しない。
+- 本checkpointはdocs-onlyであり、SQL、relation、migration、RLS policy / enablement、grant実行、Database execution、test、linked / remote操作を承認しない。M2は未合格、actual RLSは未実装・未検証・`NOT READY`のままとする。
+
 ## Secret management
 
 - env file、source、screenshot、issue、chatへproduction secretを貼らない。
@@ -331,3 +338,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.16 | 2026-08-10 | DEC-040に基づきnon-exposed relation、非cascade constraint、fail-closed marker、safe structural test、local／linked target明示境界を追加 |
 | 0.1.17 | 2026-08-26 | DEC-042に基づきSECURITY DEFINER例外、empty search_path、ACL、prospective-owner / post-apply owner分離Gateを追加 |
 | 0.1.18 | 2026-08-28 | DEC-042 helperのlocal-only prospective-owner承認、apply、actual-owner一致、27-test PASSと未実施RLS / remote境界を同期 |
+| 0.1.19 | 2026-08-28 | DEC-043に基づきid-only public.groups SELECT policy、authenticated最小grant、private直接権限禁止境界を追加 |
