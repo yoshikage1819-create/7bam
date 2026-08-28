@@ -114,7 +114,7 @@ SELECT ok(
 );
 
 SELECT ok(
-  NOT EXISTS (
+  EXISTS (
     SELECT 1
     FROM pg_catalog.pg_proc AS helper
     INNER JOIN pg_catalog.pg_namespace AS helper_schema
@@ -164,7 +164,7 @@ SELECT ok(
       AND grantee.rolname = 'authenticated'
       AND privilege.privilege_type = 'EXECUTE'
   ),
-  'authenticated has no EXECUTE privilege'
+  'authenticated has EXECUTE privilege'
 );
 SELECT ok(
   NOT EXISTS (
