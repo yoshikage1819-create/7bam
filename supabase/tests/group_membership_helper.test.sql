@@ -114,7 +114,7 @@ SELECT ok(
 );
 
 SELECT ok(
-  EXISTS (
+  NOT EXISTS (
     SELECT 1
     FROM pg_catalog.pg_proc AS helper
     INNER JOIN pg_catalog.pg_namespace AS helper_schema
@@ -149,7 +149,7 @@ SELECT ok(
   'anon has no EXECUTE privilege'
 );
 SELECT ok(
-  NOT EXISTS (
+  EXISTS (
     SELECT 1
     FROM pg_catalog.pg_proc AS helper
     INNER JOIN pg_catalog.pg_namespace AS helper_schema

@@ -1043,6 +1043,78 @@ test('DEC-042 Group Membership helper remains a static-only owner boundary', asy
     (helperTestSource.match(/^select\s+ok\s*\(/gim) ?? []).length,
     27,
   );
+  const helperOkBlocks = [];
+  let currentHelperOkBlock;
+  for (const line of helperTestSource.split(/\r?\n/)) {
+    if (/^select\s+ok\s*\(/i.test(line)) {
+      assert.equal(
+        currentHelperOkBlock,
+        undefined,
+        'each helper SELECT ok block must close before the next block',
+      );
+      currentHelperOkBlock = [line];
+      continue;
+    }
+    if (currentHelperOkBlock !== undefined) {
+      currentHelperOkBlock.push(line);
+      if (/^\);\s*$/.test(line)) {
+        helperOkBlocks.push(currentHelperOkBlock);
+        currentHelperOkBlock = undefined;
+      }
+    }
+  }
+  assert.equal(
+    currentHelperOkBlock,
+    undefined,
+    'the final helper SELECT ok block must be closed',
+  );
+  assert.equal(helperOkBlocks.length, 27);
+  const helperOkBlockFor = (description) => {
+    const matchingBlocks = helperOkBlocks.filter(
+      (block) => block.at(-2)?.trim() === `'${description}'`,
+    );
+    assert.equal(
+      matchingBlocks.length,
+      1,
+      `${description} must identify one standalone SELECT ok block`,
+    );
+    return matchingBlocks[0].join('\n');
+  };
+  const publicExecuteBlock = helperOkBlockFor(
+    'PUBLIC has no EXECUTE privilege',
+  );
+  const authenticatedExecuteBlock = helperOkBlockFor(
+    'authenticated has EXECUTE privilege',
+  );
+  assert.match(publicExecuteBlock, /privilege[.]grantee\s*=\s*0/i);
+  assert.match(
+    publicExecuteBlock,
+    /privilege[.]privilege_type\s*=\s*'execute'/i,
+  );
+  assert.equal(
+    (publicExecuteBlock.match(/\bNOT\s+EXISTS\s*\(/gi) ?? []).length,
+    1,
+  );
+  assert.doesNotMatch(
+    publicExecuteBlock.replace(/\bNOT\s+EXISTS\s*\(/gi, ''),
+    /\bEXISTS\s*\(/i,
+  );
+  assert.match(
+    authenticatedExecuteBlock,
+    /grantee[.]rolname\s*=\s*'authenticated'/i,
+  );
+  assert.match(
+    authenticatedExecuteBlock,
+    /privilege[.]privilege_type\s*=\s*'execute'/i,
+  );
+  assert.equal(
+    (authenticatedExecuteBlock.match(/\bEXISTS\s*\(/gi) ?? []).length,
+    1,
+  );
+  assert.doesNotMatch(
+    authenticatedExecuteBlock,
+    /\bNOT\s+EXISTS\s*\(/i,
+  );
   assert.deepEqual(
     [...new Set(helperTestSource.match(/\bTST-\d+\b/g) ?? [])].sort(),
     ['TST-004', 'TST-061'],
@@ -1053,10 +1125,6 @@ test('DEC-042 Group Membership helper remains a static-only owner boundary', asy
   assert.match(helperTestSource, /proleakproof/i);
   assert.match(helperTestSource, /search_path=\\?\\?/i);
   assert.match(helperTestSource, /pg_catalog[.]aclexplode/i);
-  assert.match(
-    helperTestSource,
-    /select\s+ok\(\s*exists\s*\([\s\S]*?grantee[.]rolname\s*=\s*'authenticated'[\s\S]*?privilege[.]privilege_type\s*=\s*'execute'[\s\S]*?'authenticated has execute privilege'\s*\)/i,
-  );
   assert.doesNotMatch(
     helperTestSource,
     /'authenticated has no execute privilege'/i,
