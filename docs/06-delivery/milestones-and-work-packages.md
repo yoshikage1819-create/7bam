@@ -1,8 +1,8 @@
 # Milestones and Codex Work Packages
 
 **Status:** DRAFT  
-**Version:** 0.1.29
-**Last updated:** 2026-08-28
+**Version:** 0.1.30
+**Last updated:** 2026-08-30
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 実装Milestone、完了条件、Codex / 人間の役割、Task template  
 **Related documents:** [Codex rules](../../AGENTS.md)、[Acceptance](../04-verification/acceptance-accessibility-traceability.md)、[Operations](../05-operations/beta-operations-admin-analytics.md)  
@@ -113,12 +113,14 @@ DEC-042 ordered separate Gates（formal Work packageではない）：
 DEC-043 minimum Group identity read RLS separate Gates（formal Work packageではない）：
 
 1. Docs-only Decision recording：最初のactual RLS対象を、`private.groups(id)`を参照するid-only `public.groups`のSELECT-only readへ限定する。policy conditionは`private.is_active_group_member(id)`だけとし、future policy migrationの`authenticated`権限はtable `SELECT`とhelper `EXECUTE`だけとする。
-2. Static implementation Gate：別の小さな指示と承認で、id-only relation、RLS enablement、SELECT policy、同一migration内の最小grant、focused test / repository guard候補だけを実装する。private relation直接privilege、write、Group settings / content、corruption fixture、HTTP mappingを含めない。
-3. Local static validation Gate：対象file、SQL構造、policy expression、ACL、forbidden scope、既存artifact不変を確認する。完了をDatabase applyまたはactual RLS合格とみなさない。
-4. Local Database apply / negative integration Gate：target、history、artifact、owner、stop conditionsをread-only確認し、Product Ownerの別承認後だけ実行する。TST-004 / TST-061のactual RLS evidenceを別に確認する。
+2. Static implementation Gate：`705fc5f2bbafe2cedf0813c68853d5dccdba05c5`で、新規Group identity RLS migration、新規focused pgTAP、既存helper pgTAPのauthenticated EXECUTE assertion更新、既存repository guard更新の正確な4fileを実装済み。private relation直接privilege、write、Group settings / content、corruption fixture、HTTP mappingを含めない。
+3. Local static validation Gate：SQL構造、policy expression、ACL、forbidden scope、既存artifact不変を確認済み。focused Node tests 47/47、typecheck、targeted lint、diff checksがPASSした。完了をDatabase applyまたはactual RLS全体の合格とみなさない。
+4. Local Database apply / negative integration Gate：target、history、artifact、owner、stop conditionsをread-only確認し、Product Ownerの別承認後に実行済み。migration apply exit 0、version `20260828000000` recorded、actual owner `postgres`一致、focused RLS pgTAP 31/31 PASSを確認した。helper pgTAPの初回2/27 failureはtest assertion反転で、Database ACL変更なしに`ef48983f9964df0c07b8ace6a5c556505dfe0afa`がtest / guardだけを修正し、corrected 27/27 PASSとなった。
 5. Linked / remote Gate：linked target、Backup / rebuild、real-data absence、artifact、preview、apply、testをさらに別承認とし、local evidenceを昇格させない。
 
 この2026-08-28 checkpointはGate 1だけを完了する。新しいRequirement、Test ID、formal Work package、handoffを作成せず、SQL、Database、test、linked / remote操作を承認しない。M2は未合格、actual RLSは未実装・未検証・`NOT READY`のままである。
+
+2026-08-30 local-only execution checkpointでGate 2〜4は完了した。migration / focused RLS pgTAP / corrected helper pgTAP SHA-256は`4b715cd51a2f39f27cbbbf0900330fc3df8230683f186797d6da97fd321de057`、`c9dcb2cf5af6ca2b8917a1974feafff10b809a19ca5f4529f38ac0e3f4556c04`、`67c0e4ffe1f5fed7c94ac9888be97a3609af662cc3ec70540b5ab3fa85e729be`である。post-test inventoryはPostgres一件running / healthy、temporary `pg_prove` container 0、承認済みimage三件だけで、Codespaceは`Shutdown`となった。Gate 5のlinked / remote Supabase、Production、formal staging、real data、corruption fixture / behavior、broader Group content RLS、HTTP mappingは未実施である。M2は未合格、actual RLS全体は`NOT READY`のままで、新しいDecision、Requirement、Test ID、formal Work package、handoffは作成しない。
 
 Scope：
 
@@ -476,3 +478,4 @@ reasoningを高くする前に、Goal、Done when、対象文書、Testが不足
 | 0.1.27 | 2026-08-26 | DEC-042のdocs-only記録からfuture 3-file static implementation、local static validation、prospective-owner evidence、exact-owner承認、Database apply承認・実行、post-apply owner確認までの分離GateをM-002へ追加 |
 | 0.1.28 | 2026-08-28 | 2026-08-27 DEC-042 local helper checkpointで3file実装、owner承認、local apply、27-test PASSと未実施RLS / remote境界を同期 |
 | 0.1.29 | 2026-08-28 | DEC-043のdocs-only記録からid-only public Group readのstatic実装、local検証、Database、linked / remoteまでの分離GateをM-002へ追加 |
+| 0.1.30 | 2026-08-30 | DEC-043 static実装、local apply / owner一致、31-test / corrected 27-test PASS、assertion repair、Shutdownと未実施linked / broader RLS境界を同期 |

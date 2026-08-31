@@ -1,8 +1,8 @@
 # Canonical Documentation Index
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.26
-**Last updated:** 2026-08-28
+**Version:** 0.1.27
+**Last updated:** 2026-08-30
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 正本文書の場所、責務、作業別ルーティング  
 **Related documents:** [人間向け入口](../README.md)、[Codex入口](../AGENTS.md)  
@@ -97,7 +97,7 @@
 - CONFIRMED / DEC-040 / GROUP RELATION FOUNDATION MIGRATION TECHNICAL BOUNDARY / IMPLEMENTATION SEPARATELY GATED：非公開`private` schemaの`domain_users`、`groups`、`current_memberships`、最小column、nullable unique Auth mapping、User／Group pair unique、非cascade FK、Group lookup index、structural pgTAP範囲、local／linked target明示、file作成からpreview／apply／testまでの別Gateを技術境界とする。migration file、SQL、preview、apply、Database test、Project変更は未実行・別承認で、actual RLSは`NOT READY`、M2は未合格のままとする。
 - CONFIRMED / DEC-041 / EDITOR ASSET TRAY / NO NEW SCREEN OR ROUTE：βのGroup-scoped Photo Asset選択は`SCR-GRP-001`から入る`SCR-EDT-001` Editor内のAsset trayで行う。独立Asset Library画面・route・Product scope、新しいScreen ID・Test ID・Work package IDを追加せず、Public、Video、Photo切り抜きSticker、他作者Sticker reuse、real-time共同編集を有効化しない。Figma書込みと実装は別Gateとする。
 - CONFIRMED / DEC-042 / LOCAL HELPER CHECKPOINT COMPLETE / RLS STILL GATED：`4d4d494655222fd992199a1e0bcbdb9b8741647b` (`feat: add Group membership helper migration`) は承認済みの正確な3file static implementationを追加し、2026-08-27にisolated Codespaceのlocal-only Postgresでprospective owner `postgres`の別承認、migration apply、actual-owner一致、focused helper pgTAP 27/27まで完了した。既存foundation migration / 54-test artifactは不変。RLS policy / enablement、`authenticated` EXECUTE grant、actual RLS negative integration、corruption fixture / behavior、linked / remote Supabase、Production、formal staging、real dataは未実施・不変で、M2は未合格、actual RLSは`NOT READY`のままとする。
-- CONFIRMED / DEC-043 / MINIMUM GROUP IDENTITY READ RLS / DOCS ONLY：最初のactual RLS対象を`private.groups(id)`へ参照するid-only `public.groups`のSELECT-only Group identity readに限定し、policy条件を`private.is_active_group_member(id)`だけとする。future policy migrationでは`authenticated`へtable `SELECT`とhelper `EXECUTE`だけを付与し、private relation直接権限、write、Group settings / content、corruption fixture、HTTP `NOT_FOUND`実装を含めない。SQL、Database、test、linked / remoteは未承認で、M2は未合格、actual RLSは`NOT READY`のままとする。
+- CONFIRMED / DEC-043 / LOCAL-ONLY MINIMUM GROUP IDENTITY READ RLS CHECKPOINT COMPLETE / OVERALL RLS STILL GATED：`705fc5f2bbafe2cedf0813c68853d5dccdba05c5`はid-only `public.groups`、`private.groups(id)`へのRESTRICT FK、RLS enablement、`private.is_active_group_member(id)`だけのauthenticated SELECT policy、table `SELECT`とhelper `EXECUTE`だけの最小ACLを実装した。isolated local Postgresではversion `20260828000000` recorded、actual owner `postgres`一致、focused RLS pgTAP 31/31 PASSを確認した。helper pgTAPの初回2/27 failureはACL不整合ではなくassertion反転で、`ef48983f9964df0c07b8ace6a5c556505dfe0afa`がtest / repository guardだけを修正し、corrected 27/27 PASSとなった。private schema USAGE / private relation直接権限、write、Group settings / content、corruption fixture / behavior、HTTP `NOT_FOUND`、linked / remote Supabase、Production、formal staging、real dataは未実施・不変で、M2は未合格、actual RLS全体は`NOT READY`のままとする。
 - CONFIRMED / ACTIVATION GATED：Publicは現在OFF。友人10〜20人へのβ配布前の独立実装準備対象だが、Activationには別の明示Decisionと人間Review Gateが必要。
 - PROVISIONAL / EXPERT REVIEW：未参照Assetは30日復旧期間後に物理削除し、ZINE参照中は保持。
 - CONFIRMED：Primary Theme必須、24時間待機なし、最後の承認で即時Completed。
@@ -167,3 +167,4 @@
 | 0.1.24 | 2026-08-26 | DEC-042のGroup Membership helper Security Review境界とowner / apply分離Gateを重要判断へ追加 |
 | 0.1.25 | 2026-08-28 | 2026-08-27 DEC-042 local helper static implementation、owner承認、local apply、27-test checkpointと未実施RLS / remote境界を同期 |
 | 0.1.26 | 2026-08-28 | DEC-043のid-only public Group identity read、SELECT-only RLS、authenticated最小grantと未承認実装境界を重要判断へ追加 |
+| 0.1.27 | 2026-08-30 | DEC-043 local-only migration apply、owner一致、31-test / corrected 27-test PASS、assertion repair、未実施remote / broader RLS境界を同期 |
