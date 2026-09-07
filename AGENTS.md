@@ -1,13 +1,13 @@
 # 7bam Codex Working Agreement
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.8
-**Last updated:** 2026-07-30
+**Version:** 0.1.9
+**Last updated:** 2026-09-07
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** Codexの作業範囲、安全境界、検証・報告規則  
 **Related documents:** [文書索引](docs/INDEX.md)、[実装計画](docs/06-delivery/milestones-and-work-packages.md)  
 **Source references:** SRC-001、OpenAI Codex公式ガイダンス  
-**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-025、DEC-029
+**Decision references:** DEC-001〜DEC-003、DEC-007、DEC-011、DEC-018〜DEC-025、DEC-029、DEC-045
 **Requirement IDs:** OPS-CODEX-001〜OPS-CODEX-014
 
 ## Codex requirements
@@ -27,7 +27,7 @@
 | OPS-CODEX-011 | 実行できない検証を成功扱いせず報告する。 |
 | OPS-CODEX-012 | Outcome、Changed files、Requirements、Validation、Risk、Approvalを報告する。 |
 | OPS-CODEX-013 | 現行`C:\7bam`と旧Mewri / 旧7bamを分離し、旧skill・旧handoff・旧codeを現行実装へ流入させない。 |
-| OPS-CODEX-014 | 新規コード実装は指揮官Chatが小さな指示文を作成し、Product Ownerが可視Local terminalのCodex CLIへ投入する。完了後は簡潔な結果報告を受け、指揮官ChatがRepository、Git、対象Testを薄く独立再監査する。 |
+| OPS-CODEX-014 | 新規コード実装は指揮官Chatが小さな指示文を作成し、Product Ownerが承認済みのLocal Implementation Executor（可視Local terminalのCodex CLIまたはCodex app）へ投入する。実装前後のRepository / Git確認、可視性、簡潔な結果報告、実装と分離したRepository・Git・対象Testの薄い独立再監査を必須とする。 |
 
 ## 最初に行うこと
 
@@ -134,12 +134,14 @@ Node.js `v24.15.0` / npm `11.12.1`で実測。詳細結果と既知Riskは`READM
 ## コード実装の実行経路
 
 - 新規コード実装は、指揮官ChatがGoal、Context、Constraints、Done when、許可された変更範囲、検証、報告形式を含む小さな指示文を作成する。
-- Product Ownerが、その指示文を`C:\7bam`を作業RootとするCodex CLIへ投入する。指揮官ChatはCLIを直接起動・操作しない。
-- Codex CLIは、ユーザーが処理をリアルタイム確認できる可視Local terminalで実行し、終了後も出力を確認可能にする。
+- Product Ownerが、その指示文を`C:\7bam`を作業Rootとする承認済みLocal Implementation Executorへ投入する。Executorは、可視Local terminalのCodex CLIまたは、Product Ownerが内容を確認できるCodex appとする。
+- Codex CLIを選ぶ場合、指揮官ChatはCLIを直接起動・操作しない。Codex appを選ぶ場合も、実装対象・操作内容・結果をProduct Ownerが確認できるlocal workspace上で扱う。
+- どちらのExecutorでも、実装前にHEAD、branch、tracked diffを確認し、既存untrackedを変更・stageしない。一度に一つの小さなtaskだけを扱う。
 - 別Chat「コード」へ新しい実装指示を送らない。既に開始済みの作業は、その開始時の指示に従って完了させる。
-- CLIの全実行log、全Test出力、全diffを指揮官Chatへ転送しない。CLIは簡潔な結果報告、commit hash、変更file、検証commandとexit / pass count、未確認事項、Risk、承認事項、正確なGit状態を返す。
+- Executorの全実行log、全Test出力、全diffを指揮官Chatへ転送しない。Executorは簡潔な結果報告、変更file、検証commandとexit / pass count、未確認事項、Risk、承認事項、正確なGit状態を返す。commitは別承認がある場合だけ報告対象とする。
 - 生logはLocalに保持し、失敗原因の確認に必要な範囲だけを指揮官Chatへ渡す。Chatが同じlogを反復読取しない。
-- Codex CLIの自己報告だけで完了扱いにしない。指揮官ChatはcommitとHEAD、変更範囲、Git状態、変更hunk、対象Test、未確認事項をRepositoryから薄く独立再監査する。
+- Executorの自己報告だけで完了扱いにしない。実装と独立したreview passで、Repository、HEAD、変更範囲、Git状態、変更hunk、対象Test、未確認事項を薄く再監査する。
+- commit、push、PR、deploy、linked / remote / production操作は、Executorの種類にかかわらず別の明示承認を必要とする。
 - 全Test suite、build、巨大diffの重複確認は常時行わず、変更Risk、失敗、不整合、Gate要件が必要とする場合に限定する。
 
 ## 検証
@@ -225,3 +227,4 @@ Exact git status:
 | 0.1.6 | 2026-07-23 | DEC-024に基づき長期ProjectのRepository検証型handoff運用を追加 |
 | 0.1.7 | 2026-07-23 | DEC-025に基づき可視Local terminalのCodex CLI実装と指揮官再監査を追加 |
 | 0.1.8 | 2026-07-30 | DEC-029に基づきOwner投入型CLI handoff、簡潔な結果報告、薄い独立再監査へ更新 |
+| 0.1.9 | 2026-09-07 | DEC-045に基づき、既存CLI経路を維持したままCodex appを同等のApproved Local Implementation Executorとして追加 |
