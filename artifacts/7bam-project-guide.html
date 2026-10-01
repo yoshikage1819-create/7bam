@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>7bam — はじめての人のためのプロジェクトガイド</title>
+  <style>
+    :root {
+      --ink: #17213a;
+      --muted: #657087;
+      --paper: #f5f1e8;
+      --card: #fffdf8;
+      --line: #d9d4c9;
+      --blue: #3157d5;
+      --blue-soft: #dce5ff;
+      --coral: #ef694d;
+      --coral-soft: #ffe1d8;
+      --mint: #bfe4d5;
+      --yellow: #f6d85f;
+      --purple: #7659c6;
+      --radius: 22px;
+      --shadow: 0 14px 40px rgba(23, 33, 58, .10);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 8% 2%, rgba(246,216,95,.38), transparent 22rem),
+        radial-gradient(circle at 96% 24%, rgba(191,228,213,.5), transparent 25rem),
+        var(--paper);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", sans-serif;
+      line-height: 1.85;
+      letter-spacing: .015em;
+    }
+
+    a { color: inherit; }
+    .wrap { width: min(1120px, calc(100% - 32px)); margin: 0 auto; }
+
+    .hero {
+      min-height: 92vh;
+      display: grid;
+      align-items: center;
+      padding: 72px 0 52px;
+    }
+
+    .eyebrow, .tag, .status, .tiny-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border-radius: 999px;
+      font-weight: 800;
+      letter-spacing: .08em;
+    }
+
+    .eyebrow {
+      padding: 8px 13px;
+      color: var(--blue);
+      background: var(--blue-soft);
+      font-size: .78rem;
+    }
+
+    h1 {
+      margin: 24px 0 18px;
+      max-width: 900px;
+      font-size: clamp(3.2rem, 10vw, 7.9rem);
+      line-height: .88;
+      letter-spacing: -.075em;
+    }
+
+    h1 span { color: var(--coral); }
+    .lead {
+      max-width: 780px;
+      margin: 0;
+      font-size: clamp(1.16rem, 2.3vw, 1.58rem);
+      line-height: 1.65;
+      font-weight: 700;
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 30px;
+    }
+
+    .tag {
+      padding: 7px 12px;
+      border: 1px solid var(--ink);
+      background: rgba(255,255,255,.45);
+      font-size: .76rem;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.3fr .7fr;
+      gap: 24px;
+      align-items: end;
+    }
+
+    .cover-card {
+      align-self: stretch;
+      display: grid;
+      align-content: space-between;
+      min-height: 330px;
+      padding: 26px;
+      border-radius: 34px;
+      color: #fff;
+      background:
+        linear-gradient(155deg, rgba(255,255,255,.13), transparent 44%),
+        var(--ink);
+      box-shadow: var(--shadow);
+      transform: rotate(2deg);
+    }
+
+    .cover-card strong { font-size: 3.8rem; line-height: 1; letter-spacing: -.06em; }
+    .cover-card p { margin: 0; color: rgba(255,255,255,.78); font-weight: 700; }
+
+    .jump {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      overflow-x: auto;
+      padding: 10px 0;
+      border-block: 1px solid rgba(23,33,58,.16);
+      background: rgba(245,241,232,.9);
+      backdrop-filter: blur(16px);
+    }
+
+    .jump .wrap { display: flex; gap: 8px; min-width: max-content; }
+    .jump a {
+      padding: 8px 12px;
+      border-radius: 999px;
+      text-decoration: none;
+      font-size: .78rem;
+      font-weight: 800;
+    }
+    .jump a:hover, .jump a:focus-visible { color: white; background: var(--ink); }
+
+    main { padding: 22px 0 100px; }
+    section { padding: 76px 0 12px; scroll-margin-top: 68px; }
+    .section-kicker { color: var(--coral); font-weight: 900; letter-spacing: .13em; font-size: .76rem; }
+    h2 {
+      margin: 7px 0 20px;
+      max-width: 850px;
+      font-size: clamp(2.05rem, 5vw, 4.4rem);
+      line-height: 1.08;
+      letter-spacing: -.055em;
+    }
+    h3 { margin: 0 0 10px; font-size: 1.25rem; line-height: 1.4; }
+    p { margin: 0 0 14px; }
+    .intro { max-width: 820px; font-size: 1.08rem; }
+
+    .callout {
+      margin: 28px 0;
+      padding: 26px;
+      border: 2px solid var(--ink);
+      border-radius: var(--radius);
+      background: var(--yellow);
+      box-shadow: 8px 8px 0 var(--ink);
+    }
+    .callout strong { display: block; margin-bottom: 6px; font-size: 1.16rem; }
+
+    .grid-2, .grid-3, .grid-4 { display: grid; gap: 16px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: 0 8px 24px rgba(23,33,58,.05);
+    }
+    .card p:last-child, .card ul:last-child { margin-bottom: 0; }
+    .number {
+      display: grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      margin-bottom: 24px;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--ink);
+      font-weight: 900;
+    }
+    .card.blue { background: var(--blue-soft); border-color: transparent; }
+    .card.coral { background: var(--coral-soft); border-color: transparent; }
+    .card.mint { background: #dff2ea; border-color: transparent; }
+    .card.dark { color: #fff; background: var(--ink); border-color: var(--ink); }
+    .card.dark p, .card.dark li { color: rgba(255,255,255,.78); }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 28px;
+    }
+    .flow-step {
+      position: relative;
+      min-height: 140px;
+      padding: 18px 16px;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1px solid var(--line);
+    }
+    .flow-step:not(:last-child)::after {
+      content: "→";
+      position: absolute;
+      right: -17px;
+      top: 48px;
+      z-index: 2;
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--ink);
+      color: #fff;
+      font-size: .78rem;
+      font-weight: 900;
+    }
+    .flow-step b { display: block; margin-bottom: 9px; font-size: .76rem; color: var(--coral); letter-spacing: .08em; }
+    .flow-step strong { display: block; line-height: 1.4; }
+    .flow-step small { display: block; margin-top: 8px; color: var(--muted); line-height: 1.6; }
+
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      overflow: hidden;
+      margin-top: 22px;
+      border: 1px solid var(--ink);
+      border-radius: var(--radius);
+      background: var(--ink);
+    }
+    .compare > div { padding: 26px; background: var(--card); }
+    .compare .no { background: var(--coral-soft); }
+    .compare ul, .plain-list { margin: 12px 0 0; padding-left: 1.2em; }
+
+    .screen {
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .screen .tiny-title { padding: 6px 10px; background: rgba(255,255,255,.64); font-size: .7rem; }
+    .screen h3 { margin-top: 44px; font-size: 1.75rem; letter-spacing: -.035em; }
+    .screen p { color: inherit; opacity: .78; }
+    .screen.today { background: var(--yellow); }
+    .screen.group { background: var(--mint); }
+    .screen.editor { color: #fff; background: var(--purple); }
+    .screen.reader { color: #fff; background: var(--ink); }
+    .screen.review { background: var(--coral-soft); }
+    .screen.capture { background: var(--blue-soft); }
+
+    .term {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 18px;
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+    .term:last-child { border-bottom: 1px solid var(--line); }
+    .term dt { font-weight: 900; }
+    .term dd { margin: 0; color: var(--muted); }
+
+    .status {
+      padding: 5px 9px;
+      font-size: .68rem;
+      letter-spacing: .05em;
+    }
+    .done { color: #17614a; background: #d8f1e7; }
+    .now { color: #74470d; background: #ffedb1; }
+    .later { color: #64431e; background: #f2e3cc; }
+    .off { color: #8c2637; background: #ffe0e4; }
+
+    .roadmap { display: grid; gap: 12px; margin-top: 28px; }
+    .milestone {
+      display: grid;
+      grid-template-columns: 92px 1fr auto;
+      align-items: center;
+      gap: 18px;
+      padding: 16px 18px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--card);
+    }
+    .milestone b { font-size: .78rem; letter-spacing: .09em; }
+    .milestone strong { line-height: 1.35; }
+
+    .gate {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 20px;
+      align-items: start;
+      padding: 20px 0;
+      border-top: 1px solid var(--line);
+    }
+    .gate h3 { margin: 0; }
+    .gate p { color: var(--muted); }
+
+    .fineprint {
+      margin-top: 34px;
+      padding: 20px;
+      border-radius: 16px;
+      color: var(--muted);
+      background: rgba(255,255,255,.52);
+      font-size: .86rem;
+    }
+
+    footer {
+      padding: 52px 0 80px;
+      color: rgba(255,255,255,.76);
+      background: var(--ink);
+    }
+    footer h2 { color: #fff; }
+    footer .grid-2 { align-items: start; }
+    .source-list { columns: 2; padding-left: 1.2em; }
+
+    @media (max-width: 900px) {
+      .hero-grid { grid-template-columns: 1fr; }
+      .cover-card { min-height: 250px; transform: none; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+      .flow { grid-template-columns: repeat(3, 1fr); }
+      .flow-step:nth-child(3)::after { display: none; }
+    }
+
+    @media (max-width: 620px) {
+      body { line-height: 1.72; }
+      .wrap { width: min(100% - 22px, 1120px); }
+      .hero { min-height: auto; padding-top: 52px; }
+      h1 { font-size: clamp(3.5rem, 22vw, 5.8rem); }
+      .grid-2, .grid-3, .grid-4, .compare { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-step { min-height: auto; }
+      .flow-step:not(:last-child)::after {
+        content: "↓";
+        right: 20px;
+        top: auto;
+        bottom: -17px;
+      }
+      .flow-step:nth-child(3)::after { display: grid; }
+      .term, .gate { grid-template-columns: 1fr; gap: 5px; }
+      .milestone { grid-template-columns: 62px 1fr; }
+      .milestone .status { grid-column: 2; justify-self: start; }
+      section { padding-top: 60px; }
+      .card, .callout { padding: 20px; }
+      .source-list { columns: 1; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+
+    @media print {
+      .jump { display: none; }
+      body { background: #fff; }
+      section { break-inside: avoid; }
+      .card, .callout, .flow-step { box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow">現行 7bam / PROJECT GUIDE</span>
+        <h1>ふつうの1日を、<span>みんなの作品</span>に。</h1>
+        <p class="lead">7bamは、親しい3〜5人がその日の写真を持ち寄り、いっしょに小さなデジタル雑誌「ZINE」を作るiPhoneアプリです。</p>
+        <div class="hero-meta">
+          <span class="tag">専門知識なしで読めます</span>
+          <span class="tag">約10分</span>
+          <span class="tag">2026年7月22日時点</span>
+        </div>
+      </div>
+      <aside class="cover-card" aria-label="この資料の要点">
+        <p>INVITE → PHOTO → EDIT → APPROVE → READ</p>
+        <strong>3–5<br>PEOPLE</strong>
+        <p>競うSNSではなく、いっしょに作る私的なアトリエ。</p>
+      </aside>
+    </div>
+  </header>
+
+  <nav class="jump" aria-label="ページ内メニュー">
+    <div class="wrap">
+      <a href="#summary">まず一言で</a>
+      <a href="#experience">使い方</a>
+      <a href="#screens">画面</a>
+      <a href="#rules">大事なルール</a>
+      <a href="#safety">安全設計</a>
+      <a href="#status">現在地</a>
+      <a href="#roadmap">これから</a>
+      <a href="#tbd">未確定</a>
+    </div>
+  </nav>
+
+  <main>
+    <section id="summary">
+      <div class="wrap">
+        <span class="section-kicker">01 / THE BIG IDEA</span>
+        <h2>「投稿する場所」より、<br>「作品が育つ場所」</h2>
+        <p class="intro">たとえば放課後、友だち3人がそれぞれ「今日見つけた青いもの」を1枚ずつ撮る。あとで写真をページに並べ、全員で確認すると、1冊のZINEが完成する。7bamが作りたいのは、そんな体験です。</p>
+
+        <div class="callout">
+          <strong>ZINE（ジン）って何？</strong>
+          大きな出版社ではなく、個人や小さな仲間で自由に作る小冊子のこと。7bamでは、写真などをページに並べて読む「デジタルの共同作品」をZINEと呼びます。
+        </div>
+
+        <div class="grid-4">
+          <article class="card"><div class="number">1</div><h3>毎日のTheme</h3><p>「帰り道」「まるいもの」など、写真を撮るきっかけが1つ届きます。</p></article>
+          <article class="card"><div class="number">2</div><h3>気軽に1枚</h3><p>うまさを競わず、いつもの景色や未完成なアイデアも出せます。</p></article>
+          <article class="card"><div class="number">3</div><h3>ページを編集</h3><p>写真の位置・切り取り方・向きを調整して、1冊へまとめます。</p></article>
+          <article class="card"><div class="number">4</div><h3>全員で完成</h3><p>仲間全員が内容を確認して承認したら、読むためのZINEになります。</p></article>
+        </div>
+
+        <div class="compare">
+          <div>
+            <h3>7bamが大切にすること</h3>
+            <ul>
+              <li>違う見方を持ち寄る</li>
+              <li>普通の日を作品に変える</li>
+              <li>未完成のままでも安心して出せる</li>
+              <li>投稿は軽く、完成作品は深く</li>
+            </ul>
+          </div>
+          <div class="no">
+            <h3>中心にしないこと</h3>
+            <ul>
+              <li>個人投稿への「いいね」競争</li>
+              <li>人気順・投稿数・貢献度ランキング</li>
+              <li>知らない人へ未完成作品を広く公開</li>
+              <li>無限スクロールや動画の連続再生</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="experience">
+      <div class="wrap">
+        <span class="section-kicker">02 / THE EXPERIENCE</span>
+        <h2>参加してから、1冊を読むまで</h2>
+        <p class="intro">初期β版の中心となる流れです。途中で通信が切れたり失敗したりした場合も、「保存できたのか」「次に何をすればよいか」を画面に出します。</p>
+        <div class="flow" aria-label="アプリの基本的な流れ">
+          <div class="flow-step"><b>STEP 1</b><strong>招待から参加</strong><small>メールの6桁コードで本人確認。招待されていない人は入れません。</small></div>
+          <div class="flow-step"><b>STEP 2</b><strong>今日のThemeを見る</strong><small>グループ全員で同じ「今日」を使います。</small></div>
+          <div class="flow-step"><b>STEP 3</b><strong>写真を投稿</strong><small>まずThemeに沿った1枚。成功後に自由枠Otherが開きます。</small></div>
+          <div class="flow-step"><b>STEP 4</b><strong>1ページを編集</strong><small>同じページの同時編集を防ぎ、安全に保存します。</small></div>
+          <div class="flow-step"><b>STEP 5</b><strong>全員で最終確認</strong><small>内容が変われば前の承認は無効になります。</small></div>
+          <div class="flow-step"><b>STEP 6</b><strong>完成ZINEを読む</strong><small>完成後は勝手に書き換えられない閲覧専用です。</small></div>
+        </div>
+
+        <div class="grid-3" style="margin-top:16px">
+          <article class="card blue"><h3>Theme と Other</h3><p><b>Theme</b>は今日のお題に答える投稿。自分のTheme投稿が無事に完了すると、同じ日に<b>Other</b>という自由投稿が使えます。友だちが投稿しただけでは、自分のOtherは開きません。</p></article>
+          <article class="card mint"><h3>「今日」はサーバーが決める</h3><p>スマホの時計を変えてルールをすり抜けられないよう、グループ作成時に決めた地域の時刻をサーバーが計算します。</p></article>
+          <article class="card coral"><h3>完成には全員のOK</h3><p>β版では、最終確認を始めた時点のメンバー全員が明示的に承認します。最後の1人がOKすると、その瞬間に完成・編集停止です。</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="screens">
+      <div class="wrap">
+        <span class="section-kicker">03 / SCREENS</span>
+        <h2>主な画面と、その役目</h2>
+        <p class="intro">見た目の派手さより、「今どこにいて、何ができるか」が迷わず分かることを優先します。アプリの最終的な色・文字・ロゴはまだ決定前です。</p>
+        <div class="grid-3">
+          <article class="card screen today"><span class="tiny-title">TODAY</span><div><h3>今日のお題</h3><p>お題を大きく1つだけ見せ、カメラを主役にする入口。</p></div></article>
+          <article class="card screen capture"><span class="tiny-title">CAPTURE</span><div><h3>撮る・確認する</h3><p>写真を選び、確認して投稿。失敗時は再試行か破棄を選べます。</p></div></article>
+          <article class="card screen group"><span class="tiny-title">GROUP</span><div><h3>仲間の制作室</h3><p>今日の進み具合、投稿、編集中ZINE、招待や設定を見る場所。</p></div></article>
+          <article class="card screen editor"><span class="tiny-title">EDITOR</span><div><h3>共同アトリエ</h3><p>ページに素材を置く場所。誰がどのページを編集中か見えます。</p></div></article>
+          <article class="card screen review"><span class="tiny-title">FINAL REVIEW</span><div><h3>最終確認</h3><p>ページを順番に確認し、OKか修正希望かを各自が答えます。</p></div></article>
+          <article class="card screen reader"><span class="tiny-title">READER</span><div><h3>静かな閲覧空間</h3><p>完成したZINEを作品中心で読む場所。完成前の編集はできません。</p></div></article>
+        </div>
+
+        <div class="fineprint"><b>将来候補：</b> Feed、Profile、Solo Workspaceも設計対象ですが、公開Feedは初期βでは無効です。Soloの公開範囲や自由投稿ルールなども未確定のため、確定済み機能のようには扱いません。</div>
+      </div>
+    </section>
+
+    <section id="rules">
+      <div class="wrap">
+        <span class="section-kicker">04 / IMPORTANT RULES</span>
+        <h2>安心して一緒に作るためのルール</h2>
+        <div class="grid-2">
+          <article class="card dark">
+            <h3>グループに「偉い人」を作らない</h3>
+            <p>β版ではGroup Adminを置きません。参加中のメンバーは同じ立場で、全員が新しい人を招待できます。グループ作成者も、作成後は特別な権限を持ちません。</p>
+          </article>
+          <article class="card">
+            <h3>設定の変え方は最初に選ぶ</h3>
+            <p>グループ作成時に「固定」か「メンバー全員が変更可能」を選びます。変更可能なのは名前・色・アイコン。地域の時刻と設定方式そのものはβ中に変えません。</p>
+          </article>
+          <article class="card">
+            <h3>同じページを取り合わない</h3>
+            <p>ページを編集する人は60秒間の編集権を持ち、20秒ごとに接続を確認します。確認できないと編集を止め、古い内容で上書きしません。別のページは同時に編集できます。</p>
+          </article>
+          <article class="card coral">
+            <h3>削除しても作品を壊さない</h3>
+            <p>投稿を消すと一覧からすぐ見えなくなります。ただし完成ZINEで使われている写真は、その作品が参照する間は保持します。使われていない素材は30日間の復旧期間後に削除候補になります。</p>
+          </article>
+        </div>
+
+        <dl style="margin-top:30px">
+          <div class="term"><dt>Group</dt><dd>3〜5人を基本とする、招待制で非公開の共同制作スペース。</dd></div>
+          <div class="term"><dt>Post</dt><dd>その日に出す写真などの投稿。個人の人気を競う単位ではなく、ZINEの材料です。</dd></div>
+          <div class="term"><dt>Asset</dt><dd>保存されている写真・処理済み動画・サムネイルの実体。</dd></div>
+          <div class="term"><dt>Placement</dt><dd>ページ上の位置・回転・切り取り方。元の写真そのものは書き換えません。</dd></div>
+          <div class="term"><dt>Completed ZINE</dt><dd>全員が確認し、編集できない状態で完成した共同作品。</dd></div>
+          <div class="term"><dt>Public Snapshot</dt><dd>将来、公開するときに非公開データから別に作る「公開専用コピー」。初期βでは無効です。</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section id="safety">
+      <div class="wrap">
+        <span class="section-kicker">05 / PRIVACY & SAFETY</span>
+        <h2>「見えない」だけでなく、<br>「取れない」ようにする</h2>
+        <p class="intro">画面から隠すだけでは安全とは言えません。7bamでは、アプリ・データベース・写真の保存場所の3か所すべてで、非公開グループの境界を確かめる設計です。</p>
+        <div class="grid-3">
+          <article class="card"><h3>招待された人だけ</h3><p>招待は1回限り・期限付き・取り消し可能。メールの6桁コードは10分で失効し、連続送信にも制限を設けます。</p></article>
+          <article class="card"><h3>ほかのグループは見えない</h3><p>参加していない人は、グループ名だけでなく投稿・制作途中のZINE・写真の存在も取得できないことをテストします。</p></article>
+          <article class="card"><h3>運営も必要最小限</h3><p>調査担当者は匿名化した数字とメモだけ。非公開写真への運営アクセスは、事故対応時の理由・対象・期限付きに限り、記録を残します。</p></article>
+          <article class="card blue"><h3>分析しすぎない</h3><p>写真や動画の内容、メール、招待コード、位置情報、コメント本文、センスの点数化は分析データへ入れません。</p></article>
+          <article class="card mint"><h3>バックアップも分ける</h3><p>データベースと写真は別々に毎日保護し、月1回は本当に戻せるか練習します。目標は、最大24時間分の損失・24時間以内の復旧です。</p></article>
+          <article class="card coral"><h3>重要操作は再確認</h3><p>アカウント停止、権限変更、復旧などは本人確認をやり直し、記録を残します。本番の復旧やデータ削除は人間の承認なしに実行しません。</p></article>
+        </div>
+
+        <div class="callout">
+          <strong>動画の原本はサーバーへ送らない</strong>
+          動画機能を有効にする場合でも、iPhone上で1〜5秒に切り出し・圧縮した短いクリップだけを送ります。元の長い動画はサーバーに保存しません。安全検証に合格するまでは動画入口そのものを表示しません。
+        </div>
+      </div>
+    </section>
+
+    <section id="status">
+      <div class="wrap">
+        <span class="section-kicker">06 / WHERE WE ARE NOW</span>
+        <h2>今は「設計を実装へ移す」段階</h2>
+        <p class="intro">2026年7月22日時点。文書設計は実装開始できる基準まで監査済みですが、アプリ全体が完成したわけではありません。現在のコードは、外部サービスへつながない安全な画面モックが中心です。</p>
+        <div class="grid-2">
+          <article class="card mint">
+            <span class="status done">できている</span>
+            <h3 style="margin-top:14px">開発の土台とTodayモック</h3>
+            <ul class="plain-list">
+              <li>iPhoneアプリの最小プロジェクト</li>
+              <li>Todayの投稿前・投稿後のモック画面</li>
+              <li>読込中・失敗・再試行・時刻確認失敗・カメラ拒否のモック状態</li>
+              <li>投稿完了時だけOtherが開く画面ルール</li>
+              <li>lint・型確認・単体テスト・iOS向け書き出し</li>
+            </ul>
+          </article>
+          <article class="card coral">
+            <span class="status off">まだつながっていない</span>
+            <h3 style="margin-top:14px">本物のデータと端末機能</h3>
+            <ul class="plain-list">
+              <li>ログイン・招待・データベース</li>
+              <li>実際のカメラ・写真選択・アップロード</li>
+              <li>サーバーによる日付判定</li>
+              <li>Editor・Final Review・完成Readerの実動作</li>
+              <li>動画・公開・TestFlight配布</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="fineprint"><b>現在の技術：</b> Expo / React Native / TypeScriptでiPhoneアプリを作り、将来はSupabaseをログイン・データベース・写真保存の基盤として接続する計画です。現在はSupabase、秘密鍵、本番データには未接続です。依存パッケージ監査ではCritical 0 / High 0、Moderate 10件があり、破壊的な自動修正は行っていません。</div>
+      </div>
+    </section>
+
+    <section id="roadmap">
+      <div class="wrap">
+        <span class="section-kicker">07 / ROADMAP</span>
+        <h2>小さく作って、安全を確かめる</h2>
+        <p class="intro">いきなり全部を作らず、1段階ずつテストします。動画は写真版の完成条件ではなく、独立した安全ゲートです。</p>
+        <div class="roadmap">
+          <div class="milestone"><b>M0</b><strong>仕様・開発環境の確認</strong><span class="status done">完了</span></div>
+          <div class="milestone"><b>M1</b><strong>Todayなど主要画面のモック</strong><span class="status now">一部進行中</span></div>
+          <div class="milestone"><b>M2</b><strong>ログイン・招待・非公開Group</strong><span class="status later">これから</span></div>
+          <div class="milestone"><b>M3</b><strong>写真・Theme・Otherの本物の流れ</strong><span class="status later">これから</span></div>
+          <div class="milestone"><b>M4</b><strong>Editor・全員確認・完成Reader</strong><span class="status later">これから</span></div>
+          <div class="milestone"><b>M5</b><strong>最大5秒動画の安全検証</strong><span class="status off">合格までOFF</span></div>
+          <div class="milestone"><b>M6</b><strong>最小Profile・作品への入口</strong><span class="status later">これから</span></div>
+          <div class="milestone"><b>M7</b><strong>運営画面・匿名化した利用分析</strong><span class="status later">これから</span></div>
+          <div class="milestone"><b>M8</b><strong>品質・安全・復旧確認とTestFlight</strong><span class="status later">最終関門</span></div>
+        </div>
+
+        <div class="grid-3" style="margin-top:18px">
+          <article class="card"><h3>βの予定人数</h3><p><b>10〜20人</b>。友人中心の小規模な招待制テスト。</p></article>
+          <article class="card"><h3>1グループ</h3><p><b>3〜5人</b>。日常的に会う友人、カップル、制作仲間が中心。</p></article>
+          <article class="card"><h3>配布方法</h3><p><b>iOS / TestFlight</b>のみ。Android・Webの正式βは対象外。</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="tbd">
+      <div class="wrap">
+        <span class="section-kicker">08 / DECISIONS & OPEN QUESTIONS</span>
+        <h2>決まっていることと、<br>まだ決めないこと</h2>
+        <div class="gate">
+          <h3>確定</h3>
+          <p>iPhone / TestFlight、3〜5人の招待制Group、写真優先、全員が招待可能、個人ランキングなし、ページ単位の編集権、完成前の全員承認、公開OFF、長い動画をサーバーへ送らない。</p>
+        </div>
+        <div class="gate">
+          <h3>βで検証</h3>
+          <p>毎日のThemeが投稿の助けになるか、未完成素材を出しやすいか、順番に編集できるか、完成ZINEが報酬になるか、再読したくなるか。</p>
+        </div>
+        <div class="gate">
+          <h3>未確定</h3>
+          <p>正式名称と読み、ロゴ・フォント・共通色、投稿上限、Soloの詳細、Feed / Profileの最小範囲、Reaction / Comment / Inspire、削除後の一部ルール、動画の形式・容量・検査サービス。</p>
+        </div>
+        <div class="gate">
+          <h3>初期βでしない</h3>
+          <p>公開ZINE、公開Feed、動画（M5合格前）、個人投稿へのいいね・コメント・人気順、リアルタイム共同編集、メンバー除外・Group削除（関連ルール確定前）、Android / Web正式β。</p>
+        </div>
+
+        <div class="callout">
+          <strong>「未確定」は、忘れているという意味ではありません。</strong>
+          心理的安全性、個人情報、作品の保持、費用などに関わるため、テストや専門家確認なしで決め打ちしない項目です。未確定機能は、画面から隠すだけでなくサーバー側でも使えない状態にします。
+        </div>
+      </div>
+    </section>
+
+    <section id="quality">
+      <div class="wrap">
+        <span class="section-kicker">09 / QUALITY BAR</span>
+        <h2>β版でも「試作品だから」で済ませない</h2>
+        <div class="grid-3">
+          <article class="card"><h3>69の受け入れテスト</h3><p>招待の二重利用、他人の写真取得、投稿の二重作成、編集競合、全員承認、バックアップ復旧などを確認します。</p></article>
+          <article class="card"><h3>使いやすさ</h3><p>小さいiPhone、文字拡大、VoiceOver、動きを減らす設定、通信量節約、通信不良を含めて確認します。</p></article>
+          <article class="card"><h3>止める基準</h3><p>非公開データの露出、認証や権限の抜け道、データ消失、復旧不能などがあればβ配布と対象機能を止めます。</p></article>
+        </div>
+        <div class="fineprint"><b>見た目について：</b> この説明資料の色やレイアウトは、内容を読みやすくするためのものです。7bamアプリ本体の正式なブランドカラー・フォント・ロゴを決定するものではありません。最終的な美的判断は人間が実機比較して行います。</div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap grid-2">
+      <div>
+        <span class="eyebrow">CURRENT 7BAM ONLY</span>
+        <h2>旧Mewriとは、別プロジェクトです。</h2>
+        <p>この資料は現行リポジトリ <b>C:\7bam</b> と、その <b>docs/INDEX.md</b> からたどれる正本文書だけを根拠にしています。旧Mewri・旧7bamの設計、コード、引き継ぎ資料は混ぜていません。</p>
+      </div>
+      <div>
+        <h3>参照した現行の正本文書</h3>
+        <ul class="source-list">
+          <li>Product / Scope / Terms</li>
+          <li>Decisions / Risks</li>
+          <li>Flows / Screens</li>
+          <li>Design System</li>
+          <li>Technical Boundaries</li>
+          <li>Data Model</li>
+          <li>Access / Privacy / Security</li>
+          <li>Media Lifecycle</li>
+          <li>Acceptance / Accessibility</li>
+          <li>Beta Operations</li>
+          <li>Recovery / Rollback</li>
+          <li>Milestones / Work Packages</li>
+          <li>README（実装状況）</li>
+        </ul>
+        <p style="margin-top:24px"><b>文書版：</b> 2026-07-22 / 現行仕様ベースライン</p>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
