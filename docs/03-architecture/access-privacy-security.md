@@ -1,13 +1,13 @@
 # Authentication, Authorization, Privacy, and Security
 
 **Status:** DRAFT  
-**Version:** 0.1.20
-**Last updated:** 2026-08-30
+**Version:** 0.1.21
+**Last updated:** 2026-09-07
 **Owner:** Security / Privacy reviewer、Product Owner  
 **Canonical responsibility:** Auth、RLS、Role、Permission、Privacy、Threat、Audit  
 **Related documents:** [Data model](data-model.md)、[Media](media-publication-lifecycle.md)、[Open risks](../00-governance/open-items-risks-review.md)  
 **Source references:** SRC-001、Supabase / OWASP / W3C / PPC公式資料  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042〜DEC-043
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-008〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042〜DEC-045
 **Requirement IDs:** AUT-001〜AUT-009、PER-001〜PER-031、PRV-001〜PRV-015、SEC-001〜SEC-019
 
 ## Security objectives
@@ -261,6 +261,13 @@ DEC-012に基づくβ方針。法務・Privacy Review後にUser向け説明を�
 - isolated local Postgresではversion `20260828000000` recorded、actual owner `postgres`一致、policy / ACL catalog境界一致、focused RLS pgTAP 31/31 PASSを確認した。helper ACL testの初回2/27 failureはDatabase ACLではなくtest assertion反転で、`ef48983f9964df0c07b8ace6a5c556505dfe0afa`がtest / repository guardだけを修正し、corrected SHA-256 `67c0e4ffe1f5fed7c94ac9888be97a3609af662cc3ec70540b5ab3fa85e729be`で27/27 PASSとなった。
 - 本checkpointはlocal-only minimum Group identity read RLS sliceだけを実装・検証する。corruption fixture / behavior、HTTP `NOT_FOUND`、broader Group content RLS、linked / remote Supabase、Production、formal staging、real dataは未実施で、M2は未合格、actual RLS全体は`NOT READY`のままとする。
 
+### DEC-044 Group Post SELECT-only RLS local-only security checkpoint
+
+- `public.posts`のreadは、rowの`group_id`を権威ある`private.groups(id)`へ結ぶ場合だけ対象とし、SELECT policy conditionは`private.is_active_group_member(group_id)`だけを使用する。role、creator、author、client stateはauthorization evidenceにしない。
+- policy対象は`authenticated`だけとし、`public.posts`のSELECTだけをgrantする。`INSERT` / `UPDATE` / `DELETE` / `TRUNCATE` / `REFERENCES` / `TRIGGER`、private schema USAGE、private relation直接privilege、helper ACL変更は行わない。既存`public.groups`のRLS / grantも変更しない。
+- missing / inactive / other Group / unmapped identity、helperがfalseを返すduplicateまたはcontradictory Membershipはdenyする。constraintをdrop / disableしてcorruption fixtureを作らず、corruption behaviorを実行済みとは扱わない。
+- local pgTAPはTST-004 / TST-061のstructural、ACL、negative matrixを対象にするが、Database apply / reset / start / stop / test、linked / remote、Production、formal staging、real dataは別承認である。M2は未合格、actual RLS全体は`NOT READY`のままとする。
+
 ## Secret management
 
 - env file、source、screenshot、issue、chatへproduction secretを貼らない。
@@ -341,3 +348,4 @@ Auditを通常Userが変更・削除できない。DB superuserレベルの完�
 | 0.1.18 | 2026-08-28 | DEC-042 helperのlocal-only prospective-owner承認、apply、actual-owner一致、27-test PASSと未実施RLS / remote境界を同期 |
 | 0.1.19 | 2026-08-28 | DEC-043に基づきid-only public.groups SELECT policy、authenticated最小grant、private直接権限禁止境界を追加 |
 | 0.1.20 | 2026-08-30 | DEC-043 local-only RLS / ACL適用、owner一致、31-test / corrected 27-test evidenceと未実施broader / remote境界を同期 |
+| 0.1.21 | 2026-09-07 | DEC-044のGroup Post SELECT-only RLS、最小grant、private直接権限禁止とlocal-only実行Gateを追加 |

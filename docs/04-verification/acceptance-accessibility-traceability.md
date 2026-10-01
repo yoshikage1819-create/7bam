@@ -1,13 +1,13 @@
 # Acceptance, Accessibility, and Traceability
 
 **Status:** DRAFT  
-**Version:** 0.1.23
-**Last updated:** 2026-08-30
+**Version:** 0.1.24
+**Last updated:** 2026-09-07
 **Owner:** QA / Product Owner / Accessibility reviewer  
 **Canonical responsibility:** Acceptance Test、Accessibility基準、Requirement追跡表、品質Gate  
 **Related documents:** [Product](../00-governance/product-scope-terms.md)、[Flows](../01-experience/flows-and-states.md)、[Security](../03-architecture/access-privacy-security.md)  
 **Source references:** SRC-001、W3C WCAG 2.2  
-**Decision references:** DEC-001〜DEC-043
+**Decision references:** DEC-001〜DEC-045
 **Requirement IDs:** TST-001〜TST-085、ACC-001〜ACC-013
 
 ## Test levels
@@ -185,6 +185,8 @@ DEC-042は新しいTest IDを作らず、TST-004とTST-061だけへ追跡する�
 
 DEC-043は新しいTest IDを作らず、最初のactual RLS sliceを既存TST-004とTST-061だけへ追跡する。`705fc5f2bbafe2cedf0813c68853d5dccdba05c5`はid-only `public.groups`、`private.groups(id)`へのprimary-key / RESTRICT foreign-key identity対応、RLS enablement、`private.is_active_group_member(id)`だけを使用するSELECT policy、`authenticated`のtable `SELECT`とhelper `EXECUTE`だけのACLをstatic実装した。migration / focused pgTAP SHA-256は`4b715cd51a2f39f27cbbbf0900330fc3df8230683f186797d6da97fd321de057`、`c9dcb2cf5af6ca2b8917a1974feafff10b809a19ca5f4529f38ac0e3f4556c04`である。isolated local Postgresではapply exit 0、version recorded、actual owner `postgres`一致、unauthenticated / nonmember / inactive / unmapped / 別Group denyを含むfocused RLS pgTAP 31/31 PASSを確認した。更新したhelper pgTAPの初回実行はPUBLIC / authenticated ACL assertionの演算子反転により2/27 FAILしたが、catalog監査ではDatabase ACLが承認境界どおりであることを確認した。`ef48983f9964df0c07b8ace6a5c556505dfe0afa`はtestとrepository guardだけを修正し、corrected SHA-256 `67c0e4ffe1f5fed7c94ac9888be97a3609af662cc3ec70540b5ab3fa85e729be`で27/27 PASSした。`INSERT` / `UPDATE` / `DELETE`、private schema USAGE / private relation直接privilege、Group settings、Post / ZINE / Asset、corruption fixture / behavior、HTTP `NOT_FOUND`実装はこのsliceへ含めない。このlocal-only evidenceをlinked / remote、Production、formal staging、broader actual RLS、M2の合格証拠にしない。
 
+DEC-044は新しいTest IDを作らず、`public.posts`の正確な三column、`private.groups(id)`へのRESTRICT FK、idのDEFAULTなし、RLS enablement、`authenticated` SELECTだけのACL、private直接権限なし、active / nonmember / inactive / other Group / unmappedのnegative matrixを既存TST-004 / TST-061で追跡する。focused pgTAPはproduction constraintを弱めず、duplicate / contradictory behaviorをhelperがfalseとなる既存boundaryとして扱い、corruption fixtureを作成しない。Database apply / reset / start / stop / test、linked / remote、Production、formal staging、real dataは未実行・別承認であり、local static artifactをM2またはactual RLS全体の合格証拠にしない。
+
 ## Accessibility requirements
 
 基準：WCAG 2.2 AAを最低目標とする。https://www.w3.org/TR/WCAG22/
@@ -301,3 +303,4 @@ DEC-043は新しいTest IDを作らず、最初のactual RLS sliceを既存TST-0
 | 0.1.21 | 2026-08-28 | DEC-042 helperの3file static validation、local-only owner / apply / 27-test evidenceと未合格RLS境界を既存IDへ同期 |
 | 0.1.22 | 2026-08-28 | DEC-043のid-only public Group identity SELECT RLSと最小ACLを既存TST-004 / TST-061へ追跡 |
 | 0.1.23 | 2026-08-30 | DEC-043 local-only apply、31-test / corrected 27-test PASS、assertion repairと未検証corruption / remote境界を既存IDへ同期 |
+| 0.1.24 | 2026-09-07 | DEC-044のGroup Post 3-column、SELECT-only RLS、ACL、negative matrixを既存TST-004 / TST-061へ追跡 |

@@ -1,13 +1,13 @@
 # Logical and Physical Data Model
 
 **Status:** DRAFT  
-**Version:** 0.1.19
-**Last updated:** 2026-08-30
+**Version:** 0.1.20
+**Last updated:** 2026-09-07
 **Owner:** Technical reviewer / Data owner  
 **Canonical responsibility:** 論理Entity、関係、物理Schema候補、制約、時刻  
 **Related documents:** [Security](access-privacy-security.md)、[Media](media-publication-lifecycle.md)、[Recovery](../05-operations/recovery-migrations-rollbacks.md)  
 **Source references:** SRC-001  
-**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042〜DEC-043
+**Decision references:** DEC-001、DEC-004〜DEC-006、DEC-009〜DEC-023、DEC-028、DEC-030〜DEC-040、DEC-042〜DEC-045
 **Requirement IDs:** DAT-001〜DAT-034
 
 ## Model原則
@@ -140,6 +140,8 @@ DEC-032〜DEC-034は新Entityや物理schemaを追加せず、論理関係をPri
 この`invites`行を含む物理schema候補はDEC-034またはDEC-035によって確定済みschemaへ格上げされない。DEC-035はGroup relation、active inviter evidence、Email recipient binding、one-time / expiry / revocation / used-state、creation idempotency、最小Auditの意味だけを確定する。Email正規化、token format / entropy、具体的有効期間、hash方式、rate limit、timeout、fieldとconstraint名は後続技術選定へ残す。
 
 ### Theme / Post / Media
+
+`posts`の下記候補は完全physical schemaではない。DEC-044でacceptedなのは、Group Postに限る`public.posts`の`id uuid NOT NULL PRIMARY KEY`（DEFAULTなし）、`group_id uuid NOT NULL REFERENCES private.groups(id) ON DELETE RESTRICT`、`group_local_date date NOT NULL`だけである。`group_id`はこのsliceではNOT NULLで、Group ownershipは`public.posts.group_id → private.groups.id`だけを使う。Solo、author、Asset、content、Theme、type、status、timestamp、deletion、exactly-one-workspace constraintはunresolved / candidateのままとする。
 
 | Table | Key fields | Required constraints |
 |---|---|---|
@@ -275,6 +277,12 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 - `705fc5f2bbafe2cedf0813c68853d5dccdba05c5`がmigration `20260828000000`を含む承認済み4file static artifactを実装した。migration SHA-256は`4b715cd51a2f39f27cbbbf0900330fc3df8230683f186797d6da97fd321de057`で、isolated local Postgresへのapplyはexit 0、recorded=true、actual relation ownerは承認済み`postgres`と一致した。
 - これはlocal-only minimum identity relation checkpointである。linked / remote Supabase、Production、formal staging、real dataへの適用、Group settings / content relation、corruption fixture / behaviorは未実施で、M2は未合格、actual RLS全体は`NOT READY`のままとする。
 
+### DEC-044 Group Post physical foundation local-only checkpoint
+
+- `public.posts`はGroup Postだけを置くbase tableとして、`id`、`group_id`、`group_local_date`の正確な三columnから開始する。`id`はuuid primary keyだがDEFAULTを持たず、write / createのID生成責務は後続Decisionへ残す。
+- `group_id`はNULL不可で`private.groups(id)`への`ON DELETE RESTRICT` foreign keyとする。Solo relation、polymorphic workspace、author、Asset、content、Theme、type、status、timestamp、deletionはこのrelationへ含めない。既存の完全Post candidateは、この三column slice以外をacceptedへ昇格させない。
+- relation、RLS、grantのstatic artifactはlocal-only pgTAP実行承認待ちである。linked / remote / Production / formal staging / real dataへのapply、complete Post schema、Solo schema、write semanticsは未実施・未承認であり、M2は未合格、actual RLS全体は`NOT READY`のままとする。
+
 ## Index candidate
 
 - current_memberships(group_id)（DEC-040 first-package候補。User／Group pair uniqueは別constraintとし、statusをunique keyへ含めない）。
@@ -326,3 +334,4 @@ Doodle stroke encodingは固定penだけを表し、実行可能codeや任意bru
 | 0.1.17 | 2026-08-28 | DEC-042 helperの正確な3file実装、local-only apply、recorded version、actual owner一致と未実施RLS境界を同期 |
 | 0.1.18 | 2026-08-28 | DEC-043に基づきprivate Group identityを参照するid-only public.groupsと非拡張物理境界を追加 |
 | 0.1.19 | 2026-08-30 | DEC-043 id-only public.groupsのlocal-only apply、recorded state、actual owner一致と非拡張境界を同期 |
+| 0.1.20 | 2026-09-07 | DEC-044のGroup Post 3-column physical foundationを完全Post candidateと分離して追加 |
