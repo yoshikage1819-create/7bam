@@ -103,8 +103,10 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
     'migrations/20260810000000_create_group_relation_foundation.sql',
     'migrations/20260827000000_create_group_membership_helper.sql',
     'migrations/20260828000000_create_group_identity_read_rls.sql',
+    'migrations/20260907000000_create_group_post_foundation_rls.sql',
     'tests/group_identity_read_rls.test.sql',
     'tests/group_membership_helper.test.sql',
+    'tests/group_post_foundation_rls.test.sql',
     'tests/group_relation_foundation.test.sql',
   ];
   assert.deepEqual(
@@ -1279,6 +1281,150 @@ test('DEC-043 Group identity read RLS remains a bounded static-only artifact', a
     assert.match(
       focusedTestSource,
       new RegExp(`authenticated cannot ${operation} a Group identity`, 'i'),
+    );
+  }
+  assert.doesNotMatch(
+    focusedTestSource,
+    /\b(?:alter\s+table|drop\s+constraint|disable\s+trigger|set\s+constraints|deferrable|grant|revoke|create\s+(?:or\s+replace\s+)?function|create\s+policy|force\s+row\s+level\s+security|not_found|http)\b/i,
+  );
+  assert.doesNotMatch(focusedTestSource, /(?:^|;)\s*truncate\b/im);
+});
+
+test('DEC-044 Group Post foundation RLS remains a bounded static-only artifact', async () => {
+  const [migrationSourceWithComments, focusedTestSource] =
+    await Promise.all([
+      readFile(
+        'supabase/migrations/20260907000000_create_group_post_foundation_rls.sql',
+        'utf8',
+      ),
+      readFile(
+        'supabase/tests/group_post_foundation_rls.test.sql',
+        'utf8',
+      ),
+    ]);
+  const migrationSource = migrationSourceWithComments.replace(
+    /--[^\r\n]*/g,
+    '',
+  );
+  const statements = migrationSource
+    .split(';')
+    .map((statement) => statement.trim())
+    .filter(Boolean);
+
+  const statementPatterns = [
+    /^begin$/i,
+    /^create\s+table\s+public[.]posts\s*\(\s*id\s+uuid\s+not\s+null,\s*group_id\s+uuid\s+not\s+null\s+references\s+private[.]groups\s*\(\s*id\s*\)\s+on\s+delete\s+restrict,\s*group_local_date\s+date\s+not\s+null,\s*primary\s+key\s*\(\s*id\s*\)\s*\)$/i,
+    /^alter\s+table\s+public[.]posts\s+enable\s+row\s+level\s+security$/i,
+    /^create\s+policy\s+group_post_read_for_active_members\s+on\s+public[.]posts\s+for\s+select\s+to\s+authenticated\s+using\s*\(\s*private[.]is_active_group_member\s*\(\s*group_id\s*\)\s*\)$/i,
+    /^revoke\s+all\s+privileges\s+on\s+table\s+public[.]posts\s+from\s+public$/i,
+    /^revoke\s+all\s+privileges\s+on\s+table\s+public[.]posts\s+from\s+anon$/i,
+    /^revoke\s+all\s+privileges\s+on\s+table\s+public[.]posts\s+from\s+authenticated$/i,
+    /^revoke\s+all\s+privileges\s+on\s+table\s+public[.]posts\s+from\s+service_role$/i,
+    /^grant\s+select\s+on\s+table\s+public[.]posts\s+to\s+authenticated$/i,
+    /^commit$/i,
+  ];
+  assert.equal(statements.length, statementPatterns.length);
+  statements.forEach((statement, index) => {
+    assert.match(statement, statementPatterns[index]);
+  });
+
+  assert.doesNotMatch(migrationSource, /\bdefault\b/i);
+  assert.equal(
+    (migrationSource.match(/\bcreate\s+policy\b/gi) ?? []).length,
+    1,
+  );
+  assert.equal(
+    (migrationSource.match(/\bfor\s+select\b/gi) ?? []).length,
+    1,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\bgrant\s+usage\s+on\s+schema\s+private\b/i,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\bgrant\b[\s\S]*?\bon\s+(?:table\s+)?private[.](?:domain_users|groups|current_memberships)\b/i,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\bgrant\s+(?:insert|update|delete|truncate|references|trigger)\b/i,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\bfor\s+(?:insert|update|delete|all)\b|\bwith\s+check\b/i,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\b(?:create\s+(?:or\s+replace\s+)?function|create\s+(?:role|trigger|view|materialized\s+view|schema|index)|alter\s+(?:function|owner)|owner\s+to|format\s*\(|quote_ident|language\s+plpgsql|leakproof)\b/i,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /(?:^|;)\s*(?:insert|update|delete|merge|copy)\b/im,
+  );
+  assert.doesNotMatch(
+    migrationSource,
+    /\b(?:drop|truncate|rename|reset|seed|not_found|http|solo|author|asset|content|theme|status|created_at|updated_at|deleted_at|corruption)\b/i,
+  );
+
+  assert.match(focusedTestSource, /^\s*begin\s*;/i);
+  assert.match(
+    focusedTestSource,
+    /select\s+\*\s+from\s+finish\(\)\s*;\s*rollback\s*;\s*$/i,
+  );
+  assert.doesNotMatch(focusedTestSource, /\bcommit\b/i);
+  const plan = Number(
+    focusedTestSource.match(/select\s+plan\((\d+)\)\s*;/i)?.[1],
+  );
+  const assertionCount = (
+    focusedTestSource.match(
+      /^select\s+(?:ok|is|has_table|columns_are|col_type_is|col_not_null|col_is_pk|fk_ok|throws_ok)\s*\(/gim,
+    ) ?? []
+  ).length;
+  assert.equal(plan, assertionCount);
+  assert.deepEqual(
+    [...new Set(focusedTestSource.match(/\bTST-\d+\b/g) ?? [])].sort(),
+    ['TST-004', 'TST-061'],
+  );
+  assert.match(
+    focusedTestSource,
+    /array\['id',\s*'group_id',\s*'group_local_date'\]/i,
+  );
+  assert.match(focusedTestSource, /the Post id has no default/i);
+  assert.match(focusedTestSource, /relrowsecurity/i);
+  assert.match(focusedTestSource, /relforcerowsecurity/i);
+  assert.match(focusedTestSource, /policy[.]cmd\s*=\s*'select'/i);
+  assert.match(
+    focusedTestSource,
+    /private[.]is_active_group_member\(group_id\)/i,
+  );
+  assert.match(
+    focusedTestSource,
+    /authenticated has SELECT and no other table privilege/i,
+  );
+  assert.match(
+    focusedTestSource,
+    /authenticated has no direct privilege on the private relations/i,
+  );
+  assert.match(
+    focusedTestSource,
+    /authenticated has no USAGE privilege on the private schema/i,
+  );
+  assert.match(
+    focusedTestSource,
+    /an exact-one active Member reads only Posts for the target Group/i,
+  );
+  assert.match(focusedTestSource, /a mapped nonmember reads no Group Post/i);
+  assert.match(focusedTestSource, /an inactive Member reads no Group Post/i);
+  assert.match(
+    focusedTestSource,
+    /a Member of another Group cannot read the first Group Post/i,
+  );
+  assert.match(focusedTestSource, /an unmapped identity reads no Group Post/i);
+  assert.match(focusedTestSource, /anon cannot read/i);
+  for (const operation of ['insert', 'update', 'delete']) {
+    assert.match(
+      focusedTestSource,
+      new RegExp(`authenticated cannot ${operation} a Group Post`, 'i'),
     );
   }
   assert.doesNotMatch(
