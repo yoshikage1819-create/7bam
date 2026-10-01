@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF", "groupPrototype": "#315A74" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "ZineRow": {
+      "layout": "vertical", "width": 361, "gap": "spacing/xs", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "ZineTitle", "text": "ZINE title", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ZineStatus", "text": "編集中", "fontSize": "typography/context", "color": "color/textSecondary" },
+        { "type": "text", "name": "ZineAction", "text": "Editorで開く", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" }
+      ]
+    },
+    "GroupAction": {
+      "layout": "horizontal", "width": 174, "height": 50, "padding": "spacing/md", "fill": "color/actionPrimary", "radius": "radius/card",
+      "children": [{ "type": "text", "name": "ActionLabel", "text": "Action", "fontSize": "typography/action", "fontWeight": 700, "color": "color/onActionPrimary" }]
+    }
+  },
+  "screens": [{
+    "name": "SCR-GRP-001 / Group / Ready",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/md", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "GroupHeader", "layout": "horizontal", "width": "fill", "gap": "spacing/md", "children": [
+        { "type": "ellipse", "name": "GroupColor", "width": 44, "height": 44, "fill": "color/groupPrototype" },
+        { "type": "frame", "name": "GroupIdentity", "layout": "vertical", "gap": "spacing/xs", "children": [
+          { "type": "text", "name": "GroupName", "text": "午後の3人", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "GroupMode", "text": "設定：Member変更可能・timezone固定", "fontSize": "typography/context", "color": "color/textSecondary" }
+        ] }
+      ] },
+      { "type": "frame", "name": "ActiveMembers", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "type": "text", "name": "MemberA", "text": "あない", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "MemberB", "text": "みのり", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "MemberC", "text": "レイ", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "MemberD", "text": "ユウ", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" }
+      ] },
+      { "type": "frame", "name": "GroupProgress", "layout": "vertical", "width": 361, "gap": "spacing/xs", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card", "children": [
+        { "type": "text", "name": "ProgressLabel", "text": "今日のTheme Post", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "ProgressTitle", "text": "Theme Postがそろいつつあります", "width": 329, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ProgressSummary", "text": "4人中3人がTheme Postを完了", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ] },
+      { "type": "text", "name": "PhotoGridLabel", "text": "今日のPhoto Post", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+      { "type": "frame", "name": "PhotoGrid", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "type": "rectangle", "name": "PhotoPost1", "width": 113, "height": 113, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "rectangle", "name": "PhotoPost2", "width": 113, "height": 113, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "rectangle", "name": "PhotoPost3", "width": 113, "height": 113, "fill": "color/surfaceRaised", "radius": "radius/card" }
+      ] },
+      { "component": "ZineRow", "name": "CurrentZine", "props": { "ZineTitle": "窓辺のメモ", "ZineStatus": "編集中", "ZineAction": "Editorで開く" } },
+      { "type": "frame", "name": "GroupActions", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "component": "GroupAction", "name": "InviteAction", "props": { "ActionLabel": "Invite" } },
+        { "component": "GroupAction", "name": "SettingsAction", "props": { "ActionLabel": "Group Settings" } }
+      ] }
+    ]
+  }]
+}

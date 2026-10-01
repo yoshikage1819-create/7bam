@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "CaptureAction": {
+      "layout": "horizontal", "width": 174, "height": 54, "padding": "spacing/md", "fill": "color/actionPrimary", "radius": "radius/card",
+      "children": [{ "type": "text", "name": "ActionLabel", "text": "Action", "fontSize": "typography/action", "fontWeight": 700, "color": "color/onActionPrimary" }]
+    },
+    "UploadStatus": {
+      "layout": "vertical", "width": 361, "gap": "spacing/sm", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "StatusLabel", "text": "VALIDATING", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "StatusTitle", "text": "写真を確認しています", "width": 329, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "StatusDescription", "text": "完了するまで投稿済みとして表示しません。", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "SCR-CAP-001 / Capture Preview / Photo Ready",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/md", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "frame", "name": "CaptureHeader", "layout": "horizontal", "width": "fill", "gap": "spacing/lg", "children": [
+          { "type": "text", "name": "BackAction", "text": "戻る", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "CaptureTitle", "text": "写真を確認", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" }
+        ] },
+        { "type": "rectangle", "name": "PhotoPreviewPlaceholder", "width": 361, "height": 470, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "frame", "name": "Classification", "layout": "vertical", "width": 361, "gap": "spacing/xs", "children": [
+          { "type": "text", "name": "ClassificationLabel", "text": "THEME POST", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+          { "type": "text", "name": "ThemeTitle", "text": "影のかたち", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" }
+        ] },
+        { "type": "frame", "name": "PreviewActions", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+          { "component": "CaptureAction", "name": "Retake", "props": { "ActionLabel": "撮り直す" } },
+          { "component": "CaptureAction", "name": "Post", "props": { "ActionLabel": "この写真を使う" } }
+        ] }
+      ]
+    },
+    {
+      "name": "SCR-CAP-001 / Capture Preview / Validating",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "text", "name": "CaptureTitle", "text": "写真を確認", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "rectangle", "name": "PhotoPreviewPlaceholder", "width": 361, "height": 430, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "component": "UploadStatus", "name": "ValidatingStatus" }
+      ]
+    }
+  ]
+}

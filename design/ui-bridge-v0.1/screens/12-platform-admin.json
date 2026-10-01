@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "AdminToolRow": {
+      "layout": "vertical", "width": 361, "gap": "spacing/xs", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "ToolTitle", "text": "Tool", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ToolDescription", "text": "Description", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" },
+        { "type": "text", "name": "ToolAction", "text": "確認", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" }
+      ]
+    }
+  },
+  "screens": [{
+    "name": "SCR-ADM-001 / Platform Admin / VISUAL DETAIL TBD",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/md", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "AdminHeader", "layout": "vertical", "width": "fill", "gap": "spacing/xs", "children": [
+        { "type": "text", "name": "AdminEyebrow", "text": "PLATFORM ADMIN", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "AdminTitle", "text": "運用ツール", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ReauthNotice", "text": "重要操作には15分以内の再認証とAuditが必要です。", "width": 361, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ] },
+      { "component": "AdminToolRow", "name": "InviteStateTool", "props": { "ToolTitle": "緊急Invite取消", "ToolDescription": "通常InviteはGroupの全active Memberが作成します。", "ToolAction": "対象を確認" } },
+      { "component": "AdminToolRow", "name": "BetaMonitoringTool", "props": { "ToolTitle": "β monitoring", "ToolDescription": "障害・不正利用・Account状態を確認します。", "ToolAction": "Monitoringを開く" } },
+      { "component": "AdminToolRow", "name": "ThemeCorrectionTool", "props": { "ToolTitle": "Theme correction", "ToolDescription": "対象、理由、期限を確認して訂正します。", "ToolAction": "訂正を開始" } },
+      { "component": "AdminToolRow", "name": "AuditTool", "props": { "ToolTitle": "Audit", "ToolDescription": "管理操作とPrivate Media incident accessを追跡します。", "ToolAction": "Auditを見る" } },
+      { "type": "text", "name": "ResearcherBoundary", "text": "Researcherには仮名化AnalyticsとObservation Noteだけを表示します。", "width": 361, "fontSize": "typography/context", "color": "color/textSecondary" }
+    ]
+  }]
+}

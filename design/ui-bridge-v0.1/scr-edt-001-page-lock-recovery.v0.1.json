@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "specId": "7bam.ui-spec",
+  "specVersion": "0.1.1-draft",
+  "decisionRefs": ["DEC-014", "DEC-041"],
+  "tokens": {
+    "color": {
+      "surface": "#E7E0D3",
+      "surfaceRaised": "#FFFFFF",
+      "textPrimary": "#171717",
+      "textSecondary": "#4A4843",
+      "actionPrimary": "#315A74",
+      "onActionPrimary": "#FFFFFF",
+      "warning": "#7A4E00"
+    },
+    "spacing": {
+      "md": 16,
+      "lg": 24
+    },
+    "radius": {
+      "card": 14
+    }
+  },
+  "components": {},
+  "screens": [{
+    "screenId": "SCR-EDT-001",
+    "name": "SCR-EDT-001 / Editor / Page Lock Recovery",
+    "width": 393,
+    "height": 852,
+    "layout": "vertical",
+    "gap": 16,
+    "padding": 16,
+    "fill": "#E7E0D3",
+    "children": [
+      {
+        "type": "frame",
+        "name": "PageLockRecoveryRoot",
+        "width": "fill",
+        "height": "hug",
+        "layout": "vertical",
+        "gap": 16,
+        "padding": 16,
+        "fill": "#FFFFFF",
+        "children": [
+          {
+            "type": "text",
+            "name": "PageTitle",
+            "text": "ZINE · Page 12",
+            "fontSize": 24,
+            "fontWeight": 700,
+            "color": "#171717"
+          },
+          {
+            "type": "text",
+            "name": "LockState",
+            "text": "Read-only · Connection lost",
+            "fontSize": 18,
+            "fontWeight": 700,
+            "color": "#171717"
+          },
+          {
+            "type": "text",
+            "name": "LockOwner",
+            "text": "Lock owner: unverified",
+            "fontSize": 16,
+            "color": "#4A4843"
+          },
+          {
+            "type": "text",
+            "name": "ConnectionState",
+            "text": "Recovery required. Retry to restore the Page lock.",
+            "fontSize": 16,
+            "color": "#7A4E00"
+          },
+          {
+            "type": "frame",
+            "name": "RecoveryActions",
+            "width": "fill",
+            "height": "hug",
+            "layout": "vertical",
+            "gap": 8,
+            "padding": 16,
+            "fill": "#FFFFFF",
+            "children": [
+              {
+                "type": "text",
+                "name": "RetryAction",
+                "text": "Retry",
+                "fontSize": 17,
+                "fontWeight": 700,
+                "color": "#FFFFFF",
+                "fill": "#315A74",
+                "padding": [12, 16]
+              },
+              {
+                "type": "text",
+                "name": "ShowLatestAction",
+                "text": "Show latest",
+                "fontSize": 17,
+                "fontWeight": 700,
+                "color": "#171717",
+                "fill": "#FFFFFF",
+                "padding": [12, 16]
+              },
+              {
+                "type": "text",
+                "name": "DiscardUnsentAction",
+                "text": "Discard unsent changes",
+                "fontSize": 17,
+                "fontWeight": 700,
+                "color": "#171717",
+                "fill": "#FFFFFF",
+                "padding": [12, 16]
+              }
+            ]
+          },
+          {
+            "type": "text",
+            "name": "ReadOnlyReason",
+            "text": "Writing is disabled until lock and expected revision are verified.",
+            "fontSize": 13,
+            "color": "#4A4843"
+          }
+        ]
+      }
+    ],
+    "lockModel": {
+      "scope": "current-page",
+      "leaseSeconds": 60,
+      "heartbeatSeconds": 20,
+      "lockTokenRequiredForWrite": true,
+      "expectedRevisionRequiredForWrite": true,
+      "failClosedWhenLeaseUnverified": true,
+      "automaticMerge": false,
+      "unconfirmedSaveIsSuccess": false
+    },
+    "editableBoundary": {
+      "whenLockedByMe": {
+        "editingAllowed": true,
+        "writeTarget": "current-page-revision",
+        "writeRequires": ["valid-lock-token", "expected-revision"],
+        "placementMode": "non-destructive"
+      },
+      "whenReadOnly": {
+        "editingAllowed": false,
+        "writeOperationsAllowed": false,
+        "placementAllowed": false,
+        "retryMayAcquireLock": true
+      }
+    },
+    "states": [
+      {
+        "id": "page-lock-acquiring",
+        "name": "acquiring",
+        "editingAllowed": false,
+        "readOnly": true,
+        "lockOwner": "pending",
+        "expectedRevision": "required-after-acquisition",
+        "actions": ["retry-acquire"]
+      },
+      {
+        "id": "page-lock-locked-by-me",
+        "name": "locked_by_me",
+        "editingAllowed": true,
+        "readOnly": false,
+        "lockOwner": "me",
+        "lockExpiry": "visible",
+        "actions": ["edit-current-page", "save"]
+      },
+      {
+        "id": "page-lock-locked-by-other",
+        "name": "locked_by_other",
+        "editingAllowed": false,
+        "readOnly": true,
+        "lockOwner": "other-member",
+        "actions": ["retry-acquire"]
+      },
+      {
+        "id": "page-lock-connection-lost",
+        "name": "connection_lost",
+        "editingAllowed": false,
+        "readOnly": true,
+        "lockOwner": "unverified",
+        "writeOperationsAllowed": false,
+        "actions": ["retry-recover", "stay-read-only"]
+      },
+      {
+        "id": "page-lock-recovering",
+        "name": "recovering",
+        "editingAllowed": false,
+        "readOnly": true,
+        "lockOwner": "revalidating",
+        "expectedRevision": "compare-with-server-revision",
+        "automaticMerge": false,
+        "actions": ["retry-recover", "discard-unsent", "stay-read-only"]
+      },
+      {
+        "id": "page-lock-retrying",
+        "name": "retrying",
+        "editingAllowed": false,
+        "readOnly": true,
+        "retryRequiresStatusCheck": true,
+        "actions": ["retry-acquire", "retry-recover", "stay-read-only"]
+      },
+      {
+        "id": "page-lock-expired",
+        "name": "expired",
+        "editingAllowed": false,
+        "readOnly": true,
+        "lockOwner": "none",
+        "writeOperationsAllowed": false,
+        "actions": ["retry-acquire", "stay-read-only"]
+      },
+      {
+        "id": "page-lock-saving",
+        "name": "saving",
+        "editingAllowed": false,
+        "readOnly": true,
+        "writeStatus": "in-flight",
+        "lockTokenRequired": true,
+        "expectedRevisionRequired": true,
+        "unconfirmedSaveIsSuccess": false,
+        "actions": ["stay-read-only"]
+      },
+      {
+        "id": "page-lock-saved",
+        "name": "saved",
+        "editingAllowed": true,
+        "readOnly": false,
+        "writeStatus": "server-confirmed",
+        "lockTokenRequired": true,
+        "expectedRevisionRequired": true,
+        "actions": ["continue-editing", "save"]
+      },
+      {
+        "id": "page-lock-stale-conflict",
+        "name": "stale_conflict",
+        "editingAllowed": false,
+        "readOnly": true,
+        "writeOperationsAllowed": false,
+        "automaticMerge": false,
+        "resolution": ["show-latest", "discard-unsent", "retry-after-reacquire"],
+        "actions": ["discard-unsent", "retry-acquire", "stay-read-only"]
+      },
+      {
+        "id": "page-lock-read-only",
+        "name": "read_only",
+        "editingAllowed": false,
+        "readOnly": true,
+        "writeOperationsAllowed": false,
+        "reasonRequired": true,
+        "actions": ["retry-acquire", "stay-read-only"]
+      },
+      {
+        "id": "page-lock-permanently-locked",
+        "name": "permanently_locked",
+        "editingAllowed": false,
+        "readOnly": true,
+        "writeOperationsAllowed": false,
+        "reason": "completed-zine",
+        "actions": ["stay-read-only"]
+      }
+    ]
+  }],
+  "devices": [
+    {
+      "id": "iphone-small",
+      "width": 375,
+      "height": 667,
+      "safeArea": true
+    },
+    {
+      "id": "iphone-standard",
+      "width": 393,
+      "height": 852,
+      "safeArea": true
+    }
+  ],
+  "accessibility": {
+    "dynamicType": true,
+    "minimumTouchTarget": 44,
+    "voiceOverOrder": [
+      "PageTitle",
+      "LockState",
+      "LockOwner",
+      "ConnectionState",
+      "RecoveryMessage",
+      "RetryAction",
+      "ReadOnlyReason"
+    ],
+    "lockStateUsesNonColorCue": true,
+    "connectionStateUsesNonColorCue": true,
+    "errorStateUsesNonColorCue": true,
+    "retryActionHasLabel": true,
+    "readOnlyReasonHasLabel": true
+  },
+  "traceability": {
+    "sourceRefs": ["FLW-005", "STA-005"],
+    "acceptanceCriteriaIds": [
+      "TST-014",
+      "TST-015",
+      "TST-016",
+      "TST-049",
+      "TST-050",
+      "TST-051"
+    ],
+    "coverage": "page-lock-and-recovery-only",
+    "evidenceStatus": "unverified"
+  },
+  "humanAestheticReview": {
+    "status": "pending"
+  },
+  "validationStatus": {
+    "status": "draft",
+    "jsonParse": "pass",
+    "screenScope": "pass",
+    "testScope": "pass",
+    "stateCoverage": "pass",
+    "accessibilityReview": "pending"
+  }
+}

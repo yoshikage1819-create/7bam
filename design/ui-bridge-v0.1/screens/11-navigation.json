@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF", "groupPrototype": "#315A74" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "NavigationItem": {
+      "layout": "vertical", "width": 64, "height": 58, "gap": "spacing/xs", "padding": "spacing/sm", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "ellipse", "name": "NavigationDot", "width": 8, "height": 8, "fill": "color/actionPrimary" },
+        { "type": "text", "name": "NavigationLabel", "text": "Today", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" }
+      ]
+    },
+    "GestureRule": {
+      "layout": "vertical", "width": 361, "gap": "spacing/xs", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "RuleTitle", "text": "Rule", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "RuleDescription", "text": "Description", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [{
+    "name": "SCR-NAV-001 / Navigation / Interaction Box",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "NavigationHeader", "layout": "vertical", "width": "fill", "gap": "spacing/xs", "children": [
+        { "type": "text", "name": "NavigationEyebrow", "text": "GESTURE / HIERARCHY TEST", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "NavigationTitle", "text": "Navigation", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "NavigationLoop", "text": "Today ⇄ Group ⇄ ZINE ⇄ Feed ⇄ Profile ⇄ Today", "width": 361, "fontSize": "typography/body", "color": "color/textPrimary" }
+      ] },
+      { "type": "frame", "name": "NavigationBar", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "component": "NavigationItem", "name": "TodayNavigation", "props": { "NavigationLabel": "Today" } },
+        { "component": "NavigationItem", "name": "GroupNavigation", "props": { "NavigationLabel": "Group" } },
+        { "component": "NavigationItem", "name": "ZineNavigation", "props": { "NavigationLabel": "ZINE" } },
+        { "component": "NavigationItem", "name": "FeedNavigation", "props": { "NavigationLabel": "Feed" } },
+        { "component": "NavigationItem", "name": "ProfileNavigation", "props": { "NavigationLabel": "Profile" } }
+      ] },
+      { "component": "GestureRule", "name": "HorizontalSwipeRule", "props": { "RuleTitle": "横Swipe", "RuleDescription": "小さいDotとtap代替を併用し、現在地を色だけで示しません。" } },
+      { "component": "GestureRule", "name": "FeedScrollRule", "props": { "RuleTitle": "Feed縦Scroll", "RuleDescription": "開始方向を判定し、横Navigationとの競合を検証します。" } },
+      { "component": "GestureRule", "name": "EditorGestureRule", "props": { "RuleTitle": "Editor gesture", "RuleDescription": "drag / pinchだけで完結せずbutton代替を用意します。" } },
+      { "component": "GestureRule", "name": "ReaderGestureRule", "props": { "RuleTitle": "Reader tap", "RuleDescription": "Video controlをPage移動より優先します。" } }
+    ]
+  }]
+}

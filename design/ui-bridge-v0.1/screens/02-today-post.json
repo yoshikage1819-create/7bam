@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "ActionButton": {
+      "layout": "horizontal", "width": 174, "height": 52, "padding": "spacing/md", "fill": "color/actionPrimary", "radius": "radius/card",
+      "children": [{ "type": "text", "name": "ActionLabel", "text": "Action", "fontSize": "typography/action", "fontWeight": 700, "color": "color/onActionPrimary" }]
+    },
+    "ProgressCard": {
+      "layout": "vertical", "width": 361, "gap": "spacing/sm", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "ProgressLabel", "text": "GROUP PROGRESS", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "ProgressTitle", "text": "GroupのTheme Postが集まっています", "width": 329, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ProgressSummary", "text": "3人中2人がTheme Postを完了", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [{
+    "name": "SCR-TOD-002 / Today / 投稿後 / Completed",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/md", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "TodayContext", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "type": "text", "name": "CurrentUser", "text": "あなた", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "GroupName", "text": "いつもの3人", "fontSize": "typography/context", "color": "color/textSecondary" },
+        { "type": "text", "name": "DayLabel", "text": "7月21日", "fontSize": "typography/context", "color": "color/textSecondary" }
+      ] },
+      { "type": "frame", "name": "OwnThemePost", "layout": "vertical", "width": 361, "gap": "spacing/sm", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card", "children": [
+        { "type": "text", "name": "PostStatus", "text": "投稿済み", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "ThemeTitle", "text": "影のかたち", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "rectangle", "name": "OwnPhotoPlaceholder", "width": 329, "height": 260, "fill": "color/surface", "radius": "radius/card" }
+      ] },
+      { "component": "ProgressCard", "name": "GroupProgress" },
+      { "type": "frame", "name": "PostActions", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "component": "ActionButton", "name": "RetakeAction", "props": { "ActionLabel": "もう一枚撮る" } },
+        { "component": "ActionButton", "name": "OtherAction", "props": { "ActionLabel": "Otherを追加" } }
+      ] },
+      { "type": "text", "name": "OtherAvailability", "text": "自分のTheme Postが完了したためOtherを追加できます。", "width": 361, "fontSize": "typography/context", "color": "color/textSecondary" }
+    ]
+  }]
+}

@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": {
+      "todayThemeSurface": "#E7E0D3",
+      "surfaceRaised": "#FFFFFF",
+      "textPrimary": "#171717",
+      "textSecondary": "#4A4843",
+      "actionPrimary": "#171717",
+      "onActionPrimary": "#FFFFFF"
+    },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "action": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "stateTitle": 28, "theme": 58 }
+  },
+  "components": {
+    "PrimaryCameraCTA": {
+      "description": "CMP-001 structural placeholder",
+      "layout": "horizontal",
+      "width": 361,
+      "height": 56,
+      "padding": "spacing/md",
+      "fill": "color/actionPrimary",
+      "radius": "radius/action",
+      "children": [
+        { "type": "text", "name": "ActionLabel", "text": "写真を撮る", "fontSize": "typography/action", "fontWeight": 700, "color": "color/onActionPrimary" }
+      ]
+    },
+    "StatePanel": {
+      "layout": "vertical",
+      "width": 361,
+      "gap": "spacing/md",
+      "padding": "spacing/lg",
+      "fill": "color/surfaceRaised",
+      "radius": "radius/action",
+      "children": [
+        { "type": "text", "name": "StateLabel", "text": "状態", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "StateTitle", "text": "確認が必要です", "width": 313, "fontSize": "typography/stateTitle", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "StateDescription", "text": "安全のため現在は利用できません。", "width": 313, "fontSize": "typography/body", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "SCR-TOD-001 / Today / 投稿前 / Ready",
+      "width": 393,
+      "height": 852,
+      "layout": "vertical",
+      "gap": "spacing/lg",
+      "padding": [52, 16, 24, 16],
+      "fill": "color/todayThemeSurface",
+      "children": [
+        { "type": "frame", "name": "TodayContext", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+          { "type": "text", "name": "CurrentUser", "text": "あなた", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "GroupName", "text": "いつもの3人", "fontSize": "typography/context", "color": "color/textSecondary" },
+          { "type": "text", "name": "DayLabel", "text": "7月21日", "fontSize": "typography/context", "color": "color/textSecondary" }
+        ] },
+        { "type": "frame", "name": "ThemeBlock", "layout": "vertical", "width": "fill", "gap": "spacing/md", "children": [
+          { "type": "text", "name": "ThemeEyebrow", "text": "TODAY'S THEME", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+          { "type": "text", "name": "ThemeTitle", "text": "影のかたち", "width": 361, "fontSize": "typography/theme", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "ThemeDescription", "text": "いつもの道で、気になった影を一枚。", "width": 361, "fontSize": "typography/body", "color": "color/textPrimary" }
+        ] },
+        { "type": "frame", "name": "TodaySpacer", "width": 361, "height": 250 },
+        { "type": "text", "name": "Deadline", "text": "今日 23:59まで", "fontSize": "typography/context", "color": "color/textSecondary" },
+        { "component": "PrimaryCameraCTA", "name": "CameraCTA", "props": { "ActionLabel": "写真を撮る" } }
+      ]
+    },
+    {
+      "name": "SCR-TOD-001 / Today / Timezone Error",
+      "width": 393,
+      "height": 852,
+      "layout": "vertical",
+      "gap": "spacing/lg",
+      "padding": [52, 16, 24, 16],
+      "fill": "color/todayThemeSurface",
+      "children": [
+        { "type": "text", "name": "Context", "text": "いつもの3人・7月21日", "fontSize": "typography/context", "color": "color/textSecondary" },
+        { "type": "frame", "name": "ErrorSpacer", "width": 361, "height": 140 },
+        { "component": "StatePanel", "name": "TimezoneError", "props": { "StateLabel": "日付設定エラー", "StateTitle": "Groupの日付設定を確認できませんでした", "StateDescription": "安全のため、今日のThemeと投稿は利用できません。" } },
+        { "component": "PrimaryCameraCTA", "name": "RetryTimezone", "props": { "ActionLabel": "もう一度確認する" } }
+      ]
+    },
+    {
+      "name": "SCR-TOD-001 / Today / Camera Permission",
+      "width": 393,
+      "height": 852,
+      "layout": "vertical",
+      "gap": "spacing/lg",
+      "padding": [52, 16, 24, 16],
+      "fill": "color/todayThemeSurface",
+      "children": [
+        { "type": "text", "name": "ThemeTitle", "text": "影のかたち", "width": 361, "fontSize": "typography/theme", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "frame", "name": "PermissionSpacer", "width": 361, "height": 80 },
+        { "component": "StatePanel", "name": "CameraPermissionError", "props": { "StateLabel": "Camera利用許可", "StateTitle": "写真を撮るにはCameraの利用許可が必要です", "StateDescription": "現在は写真を撮る操作を利用できません。" } },
+        { "component": "PrimaryCameraCTA", "name": "RetryPermission", "props": { "ActionLabel": "もう一度確認する" } }
+      ]
+    }
+  ]
+}

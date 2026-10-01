@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "ReaderControl": {
+      "layout": "horizontal", "width": 80, "height": 48, "padding": "spacing/sm", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [{ "type": "text", "name": "ControlLabel", "text": "Control", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" }]
+    },
+    "ReaderState": {
+      "layout": "vertical", "width": 361, "gap": "spacing/md", "padding": "spacing/lg", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "StateTitle", "text": "ZINEを表示できませんでした", "width": 313, "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "StateDescription", "text": "ページやデータは変更されていません。", "width": 313, "fontSize": "typography/body", "color": "color/textSecondary" },
+        { "type": "text", "name": "StateAction", "text": "もう一度試す", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" }
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "SCR-RDR-001 / Reader / Completed ZINE",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/sm", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "frame", "name": "ReaderHeader", "layout": "horizontal", "width": "fill", "gap": "spacing/lg", "children": [
+          { "type": "text", "name": "BackAction", "text": "戻る", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "frame", "name": "WorkInfo", "layout": "vertical", "gap": "spacing/xs", "children": [
+            { "type": "text", "name": "ZineTitle", "text": "午後の窓辺", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+            { "type": "text", "name": "CompletedLabel", "text": "Completed ZINE", "fontSize": "typography/context", "color": "color/textSecondary" }
+          ] }
+        ] },
+        { "type": "rectangle", "name": "CurrentPageArtwork", "width": 361, "height": 620, "fill": "color/surfaceRaised" },
+        { "type": "frame", "name": "ReaderControls", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+          { "component": "ReaderControl", "name": "Previous", "props": { "ControlLabel": "Previous" } },
+          { "component": "ReaderControl", "name": "Next", "props": { "ControlLabel": "Next" } },
+          { "component": "ReaderControl", "name": "Sound", "props": { "ControlLabel": "Sound" } },
+          { "component": "ReaderControl", "name": "Replay", "props": { "ControlLabel": "Replay" } }
+        ] }
+      ]
+    },
+    {
+      "name": "SCR-RDR-001 / Reader / Unavailable",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "text", "name": "BackAction", "text": "戻る", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "frame", "name": "UnavailableSpacer", "width": 361, "height": 160 },
+        { "component": "ReaderState", "name": "UnavailableState", "props": { "StateTitle": "このZINEはまだReaderで開けません", "StateDescription": "Completedではないため、作品の内容は表示しません。", "StateAction": "Groupへ戻る" } }
+      ]
+    },
+    {
+      "name": "SCR-RDR-001 / Reader / Error",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "text", "name": "BackAction", "text": "戻る", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "frame", "name": "ErrorSpacer", "width": 361, "height": 160 },
+        { "component": "ReaderState", "name": "ReaderError", "props": { "StateTitle": "ZINEを表示できませんでした", "StateDescription": "ページやデータは変更されていません。", "StateAction": "もう一度試す" } }
+      ]
+    }
+  ]
+}

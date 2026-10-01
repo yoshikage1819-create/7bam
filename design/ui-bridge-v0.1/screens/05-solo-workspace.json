@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "SoloWorkCard": {
+      "layout": "vertical", "width": 361, "gap": "spacing/sm", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "CardLabel", "text": "SECTION", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "CardTitle", "text": "Title", "width": 329, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "CardDescription", "text": "Description", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" },
+        { "type": "text", "name": "CardAction", "text": "開く", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" }
+      ]
+    }
+  },
+  "screens": [{
+    "name": "SCR-SOLO-001 / Solo Workspace / PROVISIONAL",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "SoloHeader", "layout": "vertical", "width": "fill", "gap": "spacing/sm", "children": [
+        { "type": "text", "name": "SoloEyebrow", "text": "SOLO WORKSPACE", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "SoloTitle", "text": "ひとりの制作室", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "SoloDescription", "text": "Postから完成まで、自分のペースで進めます。", "width": 361, "fontSize": "typography/body", "color": "color/textSecondary" }
+      ] },
+      { "component": "SoloWorkCard", "name": "SoloPost", "props": { "CardLabel": "TODAY", "CardTitle": "今日のPost", "CardDescription": "自分だけのPrivate Workspaceへ追加します。", "CardAction": "写真を追加" } },
+      { "component": "SoloWorkCard", "name": "SoloZine", "props": { "CardLabel": "CURRENT ZINE", "CardTitle": "名前のないノート", "CardDescription": "3 Pages・編集中", "CardAction": "Editorで開く" } },
+      { "component": "SoloWorkCard", "name": "SoloCompletion", "props": { "CardLabel": "COMPLETION", "CardTitle": "自分で完成を確定", "CardDescription": "確定前に固定revisionを確認します。", "CardAction": "Final Reviewへ" } }
+    ]
+  }]
+}

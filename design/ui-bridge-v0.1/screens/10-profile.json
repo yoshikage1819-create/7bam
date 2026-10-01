@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF", "groupPrototype": "#315A74" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "ArchiveRow": {
+      "layout": "vertical", "width": 361, "gap": "spacing/xs", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "ArchiveLabel", "text": "TYPE", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "ArchiveTitle", "text": "Title", "width": 329, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ArchiveMeta", "text": "Metadata", "width": 329, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [{
+    "name": "SCR-PRF-001 / Profile / PRIVATE BETA CANDIDATE",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "ProfileHeader", "layout": "horizontal", "width": "fill", "gap": "spacing/md", "children": [
+        { "type": "ellipse", "name": "AvatarPlaceholder", "width": 72, "height": 72, "fill": "color/groupPrototype" },
+        { "type": "frame", "name": "ProfileIdentity", "layout": "vertical", "gap": "spacing/xs", "children": [
+          { "type": "text", "name": "ProfileName", "text": "あなたのArchive", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "ProfileScope", "text": "本人と参加中Private Groupだけ", "width": 260, "fontSize": "typography/context", "color": "color/textSecondary" }
+        ] }
+      ] },
+      { "component": "ArchiveRow", "name": "RecentTheme", "props": { "ArchiveLabel": "RECENT THEME", "ArchiveTitle": "影のかたち", "ArchiveMeta": "7月21日・いつもの3人" } },
+      { "component": "ArchiveRow", "name": "ParticipatingZine", "props": { "ArchiveLabel": "PRIVATE ZINE", "ArchiveTitle": "窓辺のメモ", "ArchiveMeta": "編集中・午後の3人" } },
+      { "component": "ArchiveRow", "name": "DoodleArchive", "props": { "ArchiveLabel": "DOODLE / STICKER", "ArchiveTitle": "Page上の表現", "ArchiveMeta": "人気数値やRankingを表示しない" } },
+      { "type": "text", "name": "ProfileBoundary", "text": "Public ZINE / Public Group / follower数は初期βでは表示しません。", "width": 361, "fontSize": "typography/context", "color": "color/textSecondary" }
+    ]
+  }]
+}

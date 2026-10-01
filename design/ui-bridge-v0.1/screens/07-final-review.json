@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "ApprovalRow": {
+      "layout": "horizontal", "width": 361, "gap": "spacing/md", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "MemberName", "text": "Member", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ApprovalState", "text": "未回答", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" }
+      ]
+    },
+    "ReviewAction": {
+      "layout": "horizontal", "width": 361, "height": 52, "padding": "spacing/md", "fill": "color/actionPrimary", "radius": "radius/card",
+      "children": [{ "type": "text", "name": "ActionLabel", "text": "Action", "fontSize": "typography/action", "fontWeight": 700, "color": "color/onActionPrimary" }]
+    }
+  },
+  "screens": [{
+    "name": "SCR-REV-001 / Final Review / Pending",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/md", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "ReviewHeader", "layout": "vertical", "width": "fill", "gap": "spacing/xs", "children": [
+        { "type": "text", "name": "ReviewEyebrow", "text": "FINAL REVIEW・REVISION 12", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "ZineTitle", "text": "窓辺のメモ", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "RevisionNotice", "text": "このrevisionは固定されています。", "width": 361, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ] },
+      { "type": "frame", "name": "PrimaryTheme", "layout": "vertical", "width": 361, "gap": "spacing/xs", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card", "children": [
+        { "type": "text", "name": "PrimaryThemeLabel", "text": "PRIMARY THEME・必須", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "PrimaryThemeValue", "text": "影のかたち", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" }
+      ] },
+      { "type": "frame", "name": "PageSequence", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "type": "rectangle", "name": "Page1", "width": 82, "height": 116, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "rectangle", "name": "Page2", "width": 82, "height": 116, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "rectangle", "name": "Page3", "width": 82, "height": 116, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "rectangle", "name": "Page4", "width": 82, "height": 116, "fill": "color/surfaceRaised", "radius": "radius/card" }
+      ] },
+      { "type": "text", "name": "ApprovalLabel", "text": "承認状況", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+      { "component": "ApprovalRow", "name": "ApprovalSelf", "props": { "MemberName": "あなた", "ApprovalState": "未回答" } },
+      { "component": "ApprovalRow", "name": "ApprovalMinori", "props": { "MemberName": "みのり", "ApprovalState": "承認済み" } },
+      { "component": "ApprovalRow", "name": "ApprovalRei", "props": { "MemberName": "レイ", "ApprovalState": "未回答" } },
+      { "component": "ReviewAction", "name": "ApproveAction", "props": { "ActionLabel": "このrevisionを承認" } },
+      { "type": "frame", "name": "SecondaryReviewActions", "layout": "horizontal", "width": "fill", "gap": "spacing/lg", "children": [
+        { "type": "text", "name": "RequestChanges", "text": "変更を依頼", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "CancelProposal", "text": "Proposalを取り消す", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" }
+      ] }
+    ]
+  }]
+}

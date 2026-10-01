@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "specId": "7bam.ui-spec",
+  "specVersion": "0.1.1-draft",
+  "decisionRefs": ["DEC-041"],
+  "tokens": {
+    "color": {
+      "surface": "#E7E0D3",
+      "surfaceRaised": "#FFFFFF",
+      "textPrimary": "#171717",
+      "actionPrimary": "#171717",
+      "onActionPrimary": "#FFFFFF"
+    },
+    "spacing": {
+      "md": 16,
+      "lg": 24
+    },
+    "radius": {
+      "card": 14
+    }
+  },
+  "components": {},
+  "screens": [
+    {
+      "screenId": "SCR-GRP-001",
+      "name": "SCR-GRP-001 / Group Home / Current ZINE Editor Entry",
+      "width": 393,
+      "height": 852,
+      "layout": "vertical",
+      "gap": 16,
+      "padding": 16,
+      "fill": "#E7E0D3",
+      "children": [
+        {
+          "type": "frame",
+          "name": "GroupEditorEntryRoot",
+          "width": "fill",
+          "height": "hug",
+          "layout": "vertical",
+          "gap": 16,
+          "padding": 16,
+          "fill": "#FFFFFF",
+          "children": [
+            {
+              "type": "text",
+              "name": "CurrentZINEContext",
+              "text": "Current ZINE · Private Group",
+              "fontSize": 24,
+              "fontWeight": 700,
+              "color": "#171717"
+            },
+            {
+              "type": "frame",
+              "name": "CurrentZINEEntry",
+              "width": "fill",
+              "height": "hug",
+              "layout": "vertical",
+              "gap": 8,
+              "padding": 16,
+              "fill": "#FFFFFF",
+              "children": [
+                {
+                  "type": "text",
+                  "name": "CurrentZINETitle",
+                  "text": "Current ZINE",
+                  "fontSize": 18,
+                  "fontWeight": 700,
+                  "color": "#171717"
+                },
+                {
+                  "type": "text",
+                  "name": "EditorEntry",
+                  "text": "Open Current ZINE in Editor",
+                  "fontSize": 17,
+                  "fontWeight": 700,
+                  "color": "#FFFFFF",
+                  "fill": "#171717",
+                  "padding": [12, 16]
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "name": "EntryStateNote",
+              "text": "Active member · existing Editor entry",
+              "fontSize": 13,
+              "color": "#4A4843"
+            }
+          ]
+        }
+      ],
+      "context": {
+        "visibility": "private-group",
+        "membership": "active-required",
+        "contentContext": "current-zine",
+        "source": "current-zine"
+      },
+      "entry": {
+        "id": "group-current-zine-editor-entry",
+        "destinationScreenId": "SCR-EDT-001",
+        "trigger": "existing Current ZINE Editor entry",
+        "assetTrayIncluded": false,
+        "editorLayoutIncluded": false
+      },
+      "states": [
+        {
+          "id": "group-editor-entry-loading",
+          "name": "loading",
+          "entryEnabled": false,
+          "contentDisclosure": "none",
+          "message": "Loading Current ZINE"
+        },
+        {
+          "id": "group-editor-entry-unavailable",
+          "name": "unavailable",
+          "entryEnabled": false,
+          "contentDisclosure": "none",
+          "message": "Current ZINE is unavailable"
+        },
+        {
+          "id": "group-editor-entry-permission-denied",
+          "name": "permission-denied",
+          "entryEnabled": false,
+          "contentDisclosure": "metadata-free",
+          "message": "This private Group content is unavailable"
+        },
+        {
+          "id": "group-editor-entry-read-only",
+          "name": "read-only",
+          "entryEnabled": true,
+          "destinationScreenId": "SCR-EDT-001",
+          "editorMode": "read-only",
+          "message": "Editor will open read-only"
+        }
+      ]
+    }
+  ],
+  "navigation": {
+    "entryId": "group-current-zine-editor-entry",
+    "fromScreenId": "SCR-GRP-001",
+    "toScreenId": "SCR-EDT-001",
+    "route": null,
+    "assetLibrary": false
+  },
+  "devices": [
+    {
+      "id": "iphone-small",
+      "width": 375,
+      "height": 667,
+      "safeArea": true
+    },
+    {
+      "id": "iphone-standard",
+      "width": 393,
+      "height": 852,
+      "safeArea": true
+    }
+  ],
+  "accessibility": {
+    "dynamicType": true,
+    "minimumTouchTarget": 44,
+    "voiceOverOrder": [
+      "CurrentZINEContext",
+      "EditorEntry"
+    ],
+    "entryAccessibilityLabel": "Open Current ZINE in Editor",
+    "stateUsesNonColorCue": true,
+    "permissionUsesNonColorCue": true
+  },
+  "traceability": [
+    {
+      "id": "trace-group-editor-entry",
+      "screenId": "SCR-GRP-001",
+      "destinationScreenId": "SCR-EDT-001",
+      "acceptanceCriteriaIds": ["TST-037"],
+      "applicability": "applicable",
+      "coverage": "entry-only",
+      "evidenceStatus": "unverified"
+    }
+  ],
+  "humanAestheticReview": {
+    "status": "pending"
+  },
+  "validationStatus": {
+    "status": "draft",
+    "jsonParse": "pass",
+    "screenScope": "pass",
+    "stateScope": "pass",
+    "accessibilityReview": "pending"
+  }
+}

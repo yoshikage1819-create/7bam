@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF", "groupPrototype": "#315A74" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "ToolButton": {
+      "layout": "vertical", "width": 108, "height": 56, "gap": "spacing/xs", "padding": "spacing/sm", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "ToolLabel", "text": "Tool", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "ToolState", "text": "Ready", "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    },
+    "PageChip": {
+      "layout": "vertical", "width": 64, "height": 54, "gap": "spacing/xs", "padding": "spacing/sm", "fill": "color/surfaceRaised", "radius": "radius/card",
+      "children": [
+        { "type": "text", "name": "PageLabel", "text": "P1", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "LockLabel", "text": "mine", "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [
+    {
+      "name": "SCR-EDT-001 / Editor / Mine Lock",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/md", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "frame", "name": "EditorHeader", "layout": "horizontal", "width": "fill", "gap": "spacing/lg", "children": [
+          { "type": "text", "name": "ZineTitle", "text": "窓辺のメモ", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "SaveState", "text": "保存済み", "fontSize": "typography/context", "color": "color/textSecondary" }
+        ] },
+        { "type": "frame", "name": "CurrentPageStatus", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+          { "type": "text", "name": "CurrentPage", "text": "Page 1", "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "LockBadge", "text": "あなたがlock中・残り00:42", "fontSize": "typography/context", "fontWeight": 700, "color": "color/groupPrototype" }
+        ] },
+        { "type": "frame", "name": "PageCanvas", "layout": "vertical", "width": 361, "height": 360, "gap": "spacing/sm", "padding": "spacing/md", "fill": "color/surfaceRaised", "radius": "radius/card", "children": [
+          { "type": "rectangle", "name": "PhotoPlacement", "width": 329, "height": 210, "fill": "color/surface", "radius": "radius/card" },
+          { "type": "text", "name": "DoodleLayer", "text": "Doodle layer / fixed pen", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+          { "type": "text", "name": "StickerPlacement", "text": "Bundled Sticker placement", "fontSize": "typography/context", "color": "color/textSecondary" }
+        ] },
+        { "type": "frame", "name": "ToolTray", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+          { "component": "ToolButton", "name": "AssetTool", "props": { "ToolLabel": "Asset", "ToolState": "Tray" } },
+          { "component": "ToolButton", "name": "DoodleTool", "props": { "ToolLabel": "Doodle", "ToolState": "固定pen" } },
+          { "component": "ToolButton", "name": "StickerTool", "props": { "ToolLabel": "Sticker", "ToolState": "Bundled" } }
+        ] },
+        { "type": "frame", "name": "PageList", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+          { "component": "PageChip", "name": "Page1", "props": { "PageLabel": "P1", "LockLabel": "mine" } },
+          { "component": "PageChip", "name": "Page2", "props": { "PageLabel": "P2", "LockLabel": "free" } },
+          { "component": "PageChip", "name": "Page3", "props": { "PageLabel": "P3", "LockLabel": "みのり" } },
+          { "component": "PageChip", "name": "Page4", "props": { "PageLabel": "P4", "LockLabel": "expired" } }
+        ] },
+        { "type": "frame", "name": "EditorFooter", "layout": "horizontal", "width": "fill", "gap": "spacing/lg", "children": [
+          { "type": "text", "name": "UndoAction", "text": "Undo", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "RedoAction", "text": "Redo", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" },
+          { "type": "text", "name": "FinalReviewAction", "text": "Final Reviewへ", "fontSize": "typography/action", "fontWeight": 700, "color": "color/textPrimary" }
+        ] }
+      ]
+    },
+    {
+      "name": "SCR-EDT-001 / Editor / Read-only",
+      "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+      "children": [
+        { "type": "text", "name": "EditorTitle", "text": "Page 3", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "LockBadge", "text": "みのりが編集中・read-only", "width": 361, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "rectangle", "name": "ReadOnlyCanvas", "width": 361, "height": 540, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "text", "name": "ReadOnlyReason", "text": "自分がlockしていないPageは変更できません。", "width": 361, "fontSize": "typography/body", "color": "color/textSecondary" }
+      ]
+    }
+  ]
+}

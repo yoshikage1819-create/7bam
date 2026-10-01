@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "tokens": {
+    "color": { "surface": "#E7E0D3", "surfaceRaised": "#FFFFFF", "textPrimary": "#171717", "textSecondary": "#4A4843", "actionPrimary": "#171717", "onActionPrimary": "#FFFFFF", "groupPrototype": "#315A74" },
+    "spacing": { "xs": 6, "sm": 10, "md": 16, "lg": 24, "xl": 36 },
+    "radius": { "card": 14 },
+    "typography": { "context": 13, "body": 16, "action": 17, "title": 28 }
+  },
+  "components": {
+    "FeedCard": {
+      "layout": "vertical", "width": 174, "gap": "spacing/sm", "children": [
+        { "type": "rectangle", "name": "CoverPlaceholder", "width": 174, "height": 220, "fill": "color/surfaceRaised", "radius": "radius/card" },
+        { "type": "text", "name": "ZineTitle", "text": "ZINE title", "width": 174, "fontSize": "typography/body", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "GroupName", "text": "Group name", "width": 174, "fontSize": "typography/context", "color": "color/textSecondary" }
+      ]
+    }
+  },
+  "screens": [{
+    "name": "SCR-FED-001 / Feed / DESIGN CANDIDATE / PUBLIC OFF",
+    "width": 393, "height": 852, "layout": "vertical", "gap": "spacing/lg", "padding": [52, 16, 24, 16], "fill": "color/surface",
+    "children": [
+      { "type": "frame", "name": "FeedHeader", "layout": "vertical", "width": "fill", "gap": "spacing/xs", "children": [
+        { "type": "text", "name": "FeedEyebrow", "text": "EDITED SHELF・DESIGN CANDIDATE", "fontSize": "typography/context", "fontWeight": 700, "color": "color/textSecondary" },
+        { "type": "text", "name": "FeedTitle", "text": "Feed", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" }
+      ] },
+      { "type": "frame", "name": "HeroBlock", "layout": "vertical", "width": 361, "gap": "spacing/sm", "children": [
+        { "type": "rectangle", "name": "HeroCover", "width": 361, "height": 300, "fill": "color/groupPrototype", "radius": "radius/card" },
+        { "type": "text", "name": "HeroTitle", "text": "午後の窓辺", "fontSize": "typography/title", "fontWeight": 700, "color": "color/textPrimary" },
+        { "type": "text", "name": "HeroGroup", "text": "午後の3人", "fontSize": "typography/context", "color": "color/textSecondary" }
+      ] },
+      { "type": "frame", "name": "PairBlock", "layout": "horizontal", "width": "fill", "gap": "spacing/sm", "children": [
+        { "component": "FeedCard", "name": "FriendFeature", "props": { "ZineTitle": "雨のあと", "GroupName": "友人が参加" } },
+        { "component": "FeedCard", "name": "DiscoveryFeature", "props": { "ZineTitle": "遠い昼", "GroupName": "まだ知らないGroup" } }
+      ] }
+    ]
+  }]
+}

@@ -1,0 +1,409 @@
+{
+  "schemaVersion": 1,
+  "specId": "7bam.ui-spec",
+  "specVersion": "0.1.1-draft",
+  "decisionRefs": [
+    "DEC-041",
+    "DEC-014",
+    "DEC-022",
+    "DEC-023",
+    "DEC-032"
+  ],
+  "provenance": {
+    "sourceOfTruth": "C:\\7bam canonical documentation",
+    "uiBridgeContractSource": [
+      "design/ui-bridge-v0.1/README.md",
+      "design/ui-bridge-v0.1/screens/06-editor.json"
+    ],
+    "samplePurpose": "SCR-EDT-001 Editor Asset tray only"
+  },
+  "tokens": {
+    "color": {
+      "surface": "#E7E0D3",
+      "surfaceRaised": "#FFFFFF",
+      "textPrimary": "#171717",
+      "textSecondary": "#4A4843",
+      "actionPrimary": "#171717",
+      "onActionPrimary": "#FFFFFF",
+      "focus": "#315A74",
+      "error": "#B42318",
+      "permission": "#7A4E00",
+      "selectedFill": "#E6F0F5"
+    },
+    "spacing": {
+      "xs": 6,
+      "sm": 10,
+      "md": 16,
+      "lg": 24,
+      "xl": 36
+    },
+    "radius": {
+      "card": 14,
+      "thumbnail": 10
+    },
+    "typography": {
+      "context": 13,
+      "body": 16,
+      "action": 17,
+      "title": 28
+    }
+  },
+  "components": {
+    "AssetToolButton": {
+      "layout": "vertical",
+      "width": 108,
+      "height": 56,
+      "gap": "spacing/xs",
+      "padding": "spacing/sm",
+      "fill": "color/surfaceRaised",
+      "radius": "radius/card",
+      "minimumTouchTarget": 44,
+      "children": [
+        {
+          "type": "text",
+          "name": "ToolLabel",
+          "text": "Asset",
+          "fontSize": "typography/context",
+          "fontWeight": 700,
+          "color": "color/textPrimary"
+        },
+        {
+          "type": "text",
+          "name": "ToolState",
+          "text": "Photo",
+          "fontSize": "typography/context",
+          "color": "color/textSecondary"
+        }
+      ]
+    },
+    "PhotoAssetThumbnail": {
+      "layout": "vertical",
+      "width": 104,
+      "height": 132,
+      "gap": "spacing/xs",
+      "padding": "spacing/xs",
+      "fill": "color/surfaceRaised",
+      "radius": "radius/thumbnail",
+      "minimumTouchTarget": 44,
+      "children": [
+        {
+          "type": "rectangle",
+          "name": "PhotoPreview",
+          "width": 96,
+          "height": 96,
+          "fill": "color/surface",
+          "radius": "radius/thumbnail"
+        },
+        {
+          "type": "text",
+          "name": "PhotoLabel",
+          "text": "Photo",
+          "fontSize": "typography/context",
+          "color": "color/textSecondary"
+        }
+      ]
+    },
+    "UseInPageButton": {
+      "layout": "horizontal",
+      "width": "fill",
+      "height": 48,
+      "padding": "spacing/sm",
+      "fill": "color/actionPrimary",
+      "color": "color/onActionPrimary",
+      "minimumTouchTarget": 44,
+      "label": "Use in Page"
+    }
+  },
+  "navigation": {
+    "id": "nav-core",
+    "entries": [
+      {
+        "id": "nav-group-editor-entry",
+        "fromScreenId": "SCR-GRP-001",
+        "toScreenId": "SCR-EDT-001",
+        "trigger": "existing Editor entry"
+      }
+    ],
+    "assetTray": {
+      "location": "inside-editor",
+      "independentScreen": false,
+      "independentPage": false,
+      "route": null
+    }
+  },
+  "screens": [
+    {
+      "screenId": "SCR-EDT-001",
+      "name": "SCR-EDT-001 / Editor / Asset Tray",
+      "width": 393,
+      "height": 852,
+      "layout": "vertical",
+      "gap": "spacing/md",
+      "padding": [52, 16, 24, 16],
+      "fill": "color/surface",
+      "contentScope": {
+        "mediaType": "photo",
+        "assetScope": "group-scoped",
+        "visibility": "private-group",
+        "activeMembershipRequired": true,
+        "privateParentReferenceRequired": true,
+        "nonDestructivePlacement": true
+      },
+      "states": [
+        {
+          "id": "asset-tray-loading",
+          "name": "loading",
+          "assetItems": [],
+          "actions": [],
+          "announcement": "Loading group photos"
+        },
+        {
+          "id": "asset-tray-empty",
+          "name": "empty",
+          "assetItems": [],
+          "actions": ["return-to-editor"],
+          "message": "No photos are available in this Group yet"
+        },
+        {
+          "id": "asset-tray-ready",
+          "name": "ready",
+          "assetItems": [
+            {
+              "id": "asset-item-01",
+              "component": "PhotoAssetThumbnail",
+              "placeholder": true,
+              "selected": false,
+              "accessibilityLabel": "Group photo, not selected"
+            },
+            {
+              "id": "asset-item-02",
+              "component": "PhotoAssetThumbnail",
+              "placeholder": true,
+              "selected": false,
+              "accessibilityLabel": "Group photo, not selected"
+            }
+          ],
+          "actions": ["select-photo", "return-to-editor"],
+          "selectionRequiresDrag": false
+        },
+        {
+          "id": "asset-tray-selected",
+          "name": "selected",
+          "selectedAssetIndex": 0,
+          "assetItems": [
+            {
+              "component": "PhotoAssetThumbnail",
+              "placeholder": true,
+              "selected": true,
+              "selectedIndicator": "fill-and-label",
+              "accessibilityLabel": "Group photo, selected"
+            }
+          ],
+          "actions": ["select-photo", "use-in-page", "return-to-editor"],
+          "selectionRequiresDrag": false,
+          "placement": {
+            "operation": "non-destructive-placement",
+            "target": "current-page",
+            "requiresPageLock": true,
+            "requiresExpectedRevision": true
+          }
+        },
+        {
+          "id": "asset-tray-error",
+          "name": "error",
+          "assetItems": [],
+          "actions": ["retry", "return-to-editor"],
+          "message": "Photos could not be loaded",
+          "statusUsesColorOnly": false
+        },
+        {
+          "id": "asset-tray-retry",
+          "name": "retry",
+          "assetItems": [],
+          "actions": ["retry", "return-to-editor"],
+          "message": "Try loading Group photos again"
+        },
+        {
+          "id": "asset-tray-offline",
+          "name": "offline",
+          "assetItems": [],
+          "actions": ["return-to-editor"],
+          "privateContentCacheStatus": "tbd",
+          "privateCachedContent": [],
+          "privateContentRenderingApproved": false,
+          "message": "Private offline cache policy is TBD; no cached private content is displayed"
+        },
+        {
+          "id": "asset-tray-permission-denied",
+          "name": "permission-denied",
+          "assetItems": [],
+          "actions": ["return-to-editor"],
+          "message": "This private Group content is unavailable",
+          "statusUsesColorOnly": false,
+          "metadataDisclosure": "none"
+        },
+        {
+          "id": "asset-tray-read-only",
+          "name": "read-only",
+          "assetItems": [],
+          "actions": ["return-to-editor"],
+          "selectionEnabled": false,
+          "placementEnabled": false,
+          "message": "Editing is unavailable while this Page is read-only"
+        }
+      ],
+      "children": [
+        {
+          "type": "frame",
+          "name": "EditorHeader",
+          "layout": "horizontal",
+          "width": "fill",
+          "gap": "spacing/lg",
+          "children": [
+            {
+              "type": "text",
+              "name": "EditorTitle",
+              "text": "Editor",
+              "fontSize": "typography/title",
+              "fontWeight": 700,
+              "color": "color/textPrimary"
+            },
+            {
+              "type": "text",
+              "name": "AssetTrayState",
+              "text": "Photo assets",
+              "fontSize": "typography/context",
+              "color": "color/textSecondary"
+            }
+          ]
+        },
+        {
+          "type": "frame",
+          "name": "AssetTray",
+          "layout": "vertical",
+          "width": "fill",
+          "gap": "spacing/sm",
+          "padding": "spacing/md",
+          "fill": "color/surfaceRaised",
+          "radius": "radius/card",
+          "children": [
+            {
+              "type": "text",
+              "name": "AssetTrayTitle",
+              "text": "Group photos",
+              "fontSize": "typography/body",
+              "fontWeight": 700,
+              "color": "color/textPrimary"
+            },
+            {
+              "type": "frame",
+              "name": "PhotoAssetGrid",
+              "layout": "horizontal",
+              "width": "fill",
+              "gap": "spacing/sm",
+              "children": [
+                {
+                  "component": "PhotoAssetThumbnail",
+                  "name": "AssetItem01",
+                  "props": {
+                    "accessibilityLabel": "Group photo, not selected"
+                  }
+                },
+                {
+                  "component": "PhotoAssetThumbnail",
+                  "name": "AssetItem02",
+                  "props": {
+                    "accessibilityLabel": "Group photo, not selected"
+                  }
+                }
+              ]
+            },
+            {
+              "component": "UseInPageButton",
+              "name": "UseInPage",
+              "props": {
+                "label": "Use in Page"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "devices": [
+    {
+      "id": "iphone-small",
+      "width": 375,
+      "height": 667,
+      "safeArea": true
+    },
+    {
+      "id": "iphone-standard",
+      "width": 393,
+      "height": 852,
+      "safeArea": true
+    }
+  ],
+  "accessibility": {
+    "dynamicType": true,
+    "voiceOverOrder": [
+      "EditorTitle",
+      "AssetTrayTitle",
+      "AssetItem01",
+      "AssetItem02",
+      "UseInPage"
+    ],
+    "minimumTouchTarget": 44,
+    "selectionUsesNonColorCue": true,
+    "errorUsesNonColorCue": true,
+    "permissionUsesNonColorCue": true,
+    "dragAlternative": "labelled select-photo and Use in Page actions",
+    "thumbnailLabelRequired": true
+  },
+  "traceability": [
+    {
+      "id": "trace-scr-edt-001-asset-tray",
+      "screenId": "SCR-EDT-001",
+      "canonicalComponentIds": ["CMP-002", "CMP-005"],
+      "requirementIds": ["PER-008", "PER-009", "PER-029", "PER-031", "STA-005", "STA-009", "STA-013"],
+      "acceptanceCriteriaIds": ["TST-004", "TST-014", "TST-015", "TST-016", "TST-037", "TST-049", "TST-050", "TST-051"],
+      "applicability": "partial",
+      "coverage": "partial",
+      "gate": "none",
+      "excludedPortion": [
+        "private offline cache policy remains TBD",
+        "photo cutout Sticker is not represented",
+        "other-author Sticker reuse is not represented",
+        "real-time co-editing is not represented",
+        "Sticker tray and fixed Sticker operations are not represented or enabled in this Asset tray",
+        "Doodle-Sticker operation accessibility is not represented or enabled in this Asset tray"
+      ],
+      "evidenceStatus": "unverified"
+    }
+  ],
+  "excludedFeatures": [
+    "independent-asset-library",
+    "public",
+    "video",
+    "photo-cutout-sticker",
+    "other-author-sticker-reuse",
+    "realtime-co-editing"
+  ],
+  "humanAestheticReview": {
+    "status": "pending",
+    "decisionsRequired": [
+      "thumbnail crop and visual rhythm",
+      "color and typography refinement",
+      "selected, error, permission, and read-only visual treatment",
+      "Japanese copy and final content tone"
+    ]
+  },
+  "validationStatus": {
+    "status": "draft",
+    "jsonParse": "pass",
+    "contractValidation": "not_available_no_schema_found",
+    "stableIdValidation": "pass_definitions_unique",
+    "scopeValidation": "pass",
+    "humanReview": "pending"
+  }
+}
