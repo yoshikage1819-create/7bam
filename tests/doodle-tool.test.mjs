@@ -166,9 +166,10 @@ test(`approved react-native-svg is pinned while unapproved drawing stacks remain
     assert.equal(packageJson.dependencies[packageName], undefined);
     assert.equal(packageLock.packages[`node_modules/${packageName}`], undefined);
   }
+  const approvedSvgSources = ['src/screens/DoodleTool.tsx', 'src/demo/DemoPageCanvas.tsx'];
   for (const [path, source] of sourceEntries) {
     const svgImports = source.match(/from 'react-native-svg'/g) ?? [];
-    assert.equal(svgImports.length, path === 'src/screens/DoodleTool.tsx' ? 1 : 0);
+    assert.equal(svgImports.length, approvedSvgSources.includes(path) ? 1 : 0);
     assert.doesNotMatch(source, /@shopify\/react-native-skia|react-native-gesture-handler|react-native-reanimated|react-native-webview|PencilKit|signature[- ]canvas|custom native module/i);
   }
 });

@@ -128,6 +128,14 @@ Reader、Group、Editorはそれぞれloading / ready / error / retryingをlocal
 
 Editorの現在Pageのlock表示は、Doodleの編集可否を決める同じaccess stateから導出する。lock喪失、lease確認不能、Completedでは表示とDoodleの両方がread-onlyになる。実Server lock、lease、heartbeatには接続していないため、`TST-049`〜`TST-050`を完了扱いにしない。
 
+### Web demo（一人用・端末内保存）の範囲
+
+2026-10-09のProduct Owner判断により、最初の友人へ早く触ってもらうためのWeb demoを追加した。`npm.cmd run build:web`で`dist-web`へ静的出力する。Webでは`src/demo`のdemoが起動し、iOS等のnativeでは従来のM1 local mock previewが起動する（`EXPO_PUBLIC_7BAM_APP_MODE`で`demo` / `mock`を明示できる）。
+
+demoは、今日のThemeに写真を一枚投稿（その日の一枚目がTheme、二枚目以降がOther）→ 写真をえらんでZINE作成 → Page上の固定pen DoodleとSticker配置 → 完成 → Readerまでを一人で通せる。写真とZINEはその端末のブラウザ内（IndexedDB）だけに保存し、Serverへ送信しない。Completed ZINEは編集できず、ZINEが参照中の写真は削除できない。
+
+これはAuth、Group、Membership、Invite、共同編集、Page lock、Server保存、RLS、Storageを実装・検証するものではなく、M2〜M4のどのTest IDも完了扱いにしない。demoのThemeと文言、色、Sticker図形は暫定で、Brand / copyの確定ではない。実機iOS Safariでのcamera起動、touch描画、VoiceOver、Dynamic Typeは未確認である。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。

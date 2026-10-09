@@ -5,7 +5,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import {
   todayCameraPermissionMock,
@@ -54,6 +54,7 @@ import {
   type ReaderPreviewZine,
   type TodayPreviewStateId,
 } from './src/mocks/preview';
+import { DemoApp } from './src/demo/DemoApp';
 import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { LocalPreviewSwitcher } from './src/screens/LocalPreviewSwitcher';
@@ -61,7 +62,17 @@ import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 import { VisionCutoutPrototypeScreen } from './src/screens/VisionCutoutPrototypeScreen';
 
+// The web build is the single-device demo handed to first users. Native keeps
+// the M1 local mock preview until its photo input is wired.
+const appMode =
+  process.env.EXPO_PUBLIC_7BAM_APP_MODE ??
+  (Platform.OS === 'web' ? 'demo' : 'mock');
+
 export default function App() {
+  return appMode === 'demo' ? <DemoApp /> : <LocalMockApp />;
+}
+
+function LocalMockApp() {
   const [selectedLocalMockPreview, setLocalMockPreview] =
     useState<LocalMockPreview>(editorMock.initialPreview);
   const [visionCutoutPrototypeClosed, setVisionCutoutPrototypeClosed] =
