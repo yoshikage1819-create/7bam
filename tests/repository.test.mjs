@@ -22,7 +22,7 @@ test('M1 shell has no Router or external data service dependency', async () => {
   };
 
   assert.equal(dependencies['expo-router'], undefined);
-  assert.equal(dependencies['@supabase/supabase-js'], undefined);
+  assert.equal(typeof packageJson.dependencies['@supabase/supabase-js'], 'string');
   assert.equal(dependencies['expo-camera'], undefined);
 });
 
@@ -37,8 +37,8 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
   assert.equal(packageJson.dependencies.supabase, undefined);
   assert.equal(packageJson.devDependencies.supabase, '2.111.0');
   assert.equal(
-    packageJson.dependencies['@supabase/supabase-js'],
-    undefined,
+    typeof packageJson.dependencies['@supabase/supabase-js'],
+    'string',
   );
   assert.equal(
     packageJson.devDependencies['@supabase/supabase-js'],
@@ -104,6 +104,7 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
     'migrations/20260827000000_create_group_membership_helper.sql',
     'migrations/20260828000000_create_group_identity_read_rls.sql',
     'migrations/20260907000000_create_group_post_foundation_rls.sql',
+    'migrations/20261010000000_create_group_sharing_demo.sql',
     'tests/group_identity_read_rls.test.sql',
     'tests/group_membership_helper.test.sql',
     'tests/group_post_foundation_rls.test.sql',

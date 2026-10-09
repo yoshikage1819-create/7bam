@@ -1,0 +1,365 @@
+import {
+  createPageDecorationSnapshot,
+  validatePageDecorationSnapshot,
+  type PageDecorationSnapshot,
+} from '../stickers/stickerSchema.ts';
+
+// Pure mappers for rows and RPC results that come back from the Server. The
+// Server is untrusted input here: anything malformed becomes undefined (or is
+// dropped from a list) and is never repaired or defaulted.
+export const maxJpegBytes = 1_000_000;
+
+export type GroupSummary = { id: string; name: string; timezone: string };
+export type GroupMember = { memberId: string; displayName: string };
+export type GroupPost = {
+  id: string;
+  groupId: string;
+  authorId: string;
+  kind: 'theme' | 'other';
+  localDate: string;
+  objectPath: string;
+  createdAt: string;
+};
+export type GroupZine = {
+  id: string;
+  groupId: string;
+  title: string;
+  status: 'editing' | 'completed';
+  revision: number;
+  createdBy: string;
+  createdAt: string;
+  completedAt?: string;
+};
+export type GroupZinePage = {
+  id: string;
+  zineId: string;
+  position: number;
+  postId: string;
+  decoration: PageDecorationSnapshot;
+  revision: number;
+  lockHolder?: string;
+  lockExpiresAt?: string;
+};
+export type GroupApproval = { memberId: string; zineRevision: number };
+export type PageLockResult = {
+  acquired: boolean;
+  zineStatus: 'editing' | 'completed';
+  revision: number;
+  decoration: PageDecorationSnapshot;
+  lockHolder?: string;
+  lockExpiresAt?: string;
+};
+export type SavePageResult = {
+  saved: boolean;
+  reason?: 'completed' | 'lock-lost' | 'stale-revision';
+  revision: number;
+};
+export type ApproveZineResult = {
+  status: 'editing' | 'completed';
+  reason?: 'completed' | 'stale-revision' | 'editing-in-progress';
+  approved: number;
+  required: number;
+};
+export type GroupApiErrorCode =
+  | 'NOT_FOUND'
+  | 'INVALID_INPUT'
+  | 'LIMIT_REACHED'
+  | 'NETWORK'
+  | 'NOT_CONFIGURED'
+  | 'UNKNOWN';
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export function isUuid(value: unknown): value is string {
+  return typeof value === 'string' && uuidPattern.test(value);
+}
+
+export function mapGroupSummary(row: unknown): GroupSummary | undefined {
+  if (!isRecord(row)) return undefined;
+  const { group_id: id, name, timezone } = row;
+  return isUuid(id) && isNonEmptyString(name) && isNonEmptyString(timezone)
+    ? { id, name, timezone }
+    : undefined;
+}
+
+export function mapGroupMember(row: unknown): GroupMember | undefined {
+  if (!isRecord(row)) return undefined;
+  const { member_id: memberId, display_name: displayName } = row;
+  return isUuid(memberId) && isNonEmptyString(displayName)
+    ? { memberId, displayName }
+    : undefined;
+}
+
+export function mapGroupPost(row: unknown): GroupPost | undefined {
+  if (!isRecord(row)) return undefined;
+  const {
+    id,
+    group_id: groupId,
+    author_id: authorId,
+    kind,
+    group_local_date: localDate,
+    object_path: objectPath,
+    created_at: createdAt,
+  } = row;
+  if (
+    !isUuid(id) ||
+    !isUuid(groupId) ||
+    !isUuid(authorId) ||
+    (kind !== 'theme' && kind !== 'other') ||
+    typeof localDate !== 'string' ||
+    !datePattern.test(localDate) ||
+    !isNonEmptyString(objectPath) ||
+    !isNonEmptyString(createdAt)
+  ) {
+    return undefined;
+  }
+  return { id, groupId, authorId, kind, localDate, objectPath, createdAt };
+}
+
+export function mapGroupZine(row: unknown): GroupZine | undefined {
+  if (!isRecord(row)) return undefined;
+  const {
+    id,
+    group_id: groupId,
+    title,
+    status,
+    revision,
+    created_by: createdBy,
+    created_at: createdAt,
+    completed_at: completedAt,
+  } = row;
+  if (
+    !isUuid(id) ||
+    !isUuid(groupId) ||
+    !isNonEmptyString(title) ||
+    (status !== 'editing' && status !== 'completed') ||
+    !isPositiveInteger(revision) ||
+    !isUuid(createdBy) ||
+    !isNonEmptyString(createdAt) ||
+    !isOptionalString(completedAt)
+  ) {
+    return undefined;
+  }
+  return {
+    id,
+    groupId,
+    title,
+    status,
+    revision,
+    createdBy,
+    createdAt,
+    ...(typeof completedAt === 'string' ? { completedAt } : {}),
+  };
+}
+
+export function mapGroupZinePage(row: unknown): GroupZinePage | undefined {
+  if (!isRecord(row)) return undefined;
+  const {
+    id,
+    zine_id: zineId,
+    position,
+    post_id: postId,
+    decoration: rawDecoration,
+    revision,
+    lock_holder: lockHolder,
+    lock_expires_at: lockExpiresAt,
+  } = row;
+  if (
+    !isUuid(id) ||
+    !isUuid(zineId) ||
+    !isPositiveInteger(position) ||
+    !isUuid(postId) ||
+    !isPositiveInteger(revision) ||
+    !isOptionalUuid(lockHolder) ||
+    !isOptionalString(lockExpiresAt)
+  ) {
+    return undefined;
+  }
+  const decoration = rebuildDecoration(rawDecoration);
+  if (!decoration) return undefined;
+  return {
+    id,
+    zineId,
+    position,
+    postId,
+    decoration,
+    revision,
+    ...(typeof lockHolder === 'string' ? { lockHolder } : {}),
+    ...(typeof lockExpiresAt === 'string' ? { lockExpiresAt } : {}),
+  };
+}
+
+export function mapGroupApproval(row: unknown): GroupApproval | undefined {
+  if (!isRecord(row)) return undefined;
+  const { member_id: memberId, zine_revision: zineRevision } = row;
+  return isUuid(memberId) && isPositiveInteger(zineRevision)
+    ? { memberId, zineRevision }
+    : undefined;
+}
+
+// The jsonb returned by acquire_page_lock uses camelCase keys.
+export function mapPageLockResult(value: unknown): PageLockResult | undefined {
+  if (!isRecord(value)) return undefined;
+  const { acquired, zineStatus, revision, lockHolder, lockExpiresAt } = value;
+  if (
+    typeof acquired !== 'boolean' ||
+    (zineStatus !== 'editing' && zineStatus !== 'completed') ||
+    !isPositiveInteger(revision) ||
+    !isOptionalUuid(lockHolder) ||
+    !isOptionalString(lockExpiresAt)
+  ) {
+    return undefined;
+  }
+  const decoration = rebuildDecoration(value.decoration);
+  if (!decoration) return undefined;
+  return {
+    acquired,
+    zineStatus,
+    revision,
+    decoration,
+    ...(typeof lockHolder === 'string' ? { lockHolder } : {}),
+    ...(typeof lockExpiresAt === 'string' ? { lockExpiresAt } : {}),
+  };
+}
+
+export function mapSavePageResult(value: unknown): SavePageResult | undefined {
+  if (!isRecord(value)) return undefined;
+  const { saved, reason, revision } = value;
+  if (
+    typeof saved !== 'boolean' ||
+    !isPositiveInteger(revision) ||
+    (reason !== undefined &&
+      reason !== null &&
+      reason !== 'completed' &&
+      reason !== 'lock-lost' &&
+      reason !== 'stale-revision')
+  ) {
+    return undefined;
+  }
+  // saved and reason are mutually exclusive.
+  if (saved === (typeof reason === 'string')) return undefined;
+  return { saved, revision, ...(typeof reason === 'string' ? { reason } : {}) };
+}
+
+export function mapApproveZineResult(
+  value: unknown,
+): ApproveZineResult | undefined {
+  if (!isRecord(value)) return undefined;
+  const { status, reason, approved, required } = value;
+  if (
+    (status !== 'editing' && status !== 'completed') ||
+    (reason !== undefined &&
+      reason !== null &&
+      reason !== 'completed' &&
+      reason !== 'stale-revision' &&
+      reason !== 'editing-in-progress') ||
+    !isNonNegativeInteger(approved) ||
+    !isNonNegativeInteger(required)
+  ) {
+    return undefined;
+  }
+  return {
+    status,
+    approved,
+    required,
+    ...(typeof reason === 'string' ? { reason } : {}),
+  };
+}
+
+export function mapRows<T>(
+  rows: unknown,
+  mapper: (row: unknown) => T | undefined,
+): T[] {
+  if (!Array.isArray(rows)) return [];
+  const mapped: T[] = [];
+  for (const row of rows) {
+    const value = mapper(row);
+    if (value !== undefined) mapped.push(value);
+  }
+  return mapped;
+}
+
+// The SQL functions raise exactly these messages; any other server text is
+// intentionally never surfaced to callers.
+export function toGroupApiErrorCode(error: unknown): GroupApiErrorCode {
+  if (error instanceof TypeError) return 'NETWORK';
+  if (!isRecord(error)) return 'UNKNOWN';
+
+  const { message, status } = error;
+  if (
+    message === 'NOT_FOUND' ||
+    message === 'INVALID_INPUT' ||
+    message === 'LIMIT_REACHED'
+  ) {
+    return message;
+  }
+  if (status === 0) return 'NETWORK';
+  if (
+    typeof message === 'string' &&
+    /fetch|network/i.test(message)
+  ) {
+    return 'NETWORK';
+  }
+  return 'UNKNOWN';
+}
+
+export function dataUriToJpegBytes(dataUri: string): Uint8Array | undefined {
+  const prefix = 'data:image/jpeg;base64,';
+  if (typeof dataUri !== 'string' || !dataUri.startsWith(prefix)) {
+    return undefined;
+  }
+  const encoded = dataUri.slice(prefix.length);
+  // Reject oversize before decoding: 4 base64 characters carry at most 3 bytes.
+  if (
+    encoded.length === 0 ||
+    encoded.length % 4 !== 0 ||
+    encoded.length > Math.ceil(maxJpegBytes / 3) * 4 + 4 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)
+  ) {
+    return undefined;
+  }
+  try {
+    const binary = atob(encoded);
+    if (binary.length === 0 || binary.length > maxJpegBytes) return undefined;
+    const bytes = new Uint8Array(binary.length);
+    for (let index = 0; index < binary.length; index += 1) {
+      bytes[index] = binary.charCodeAt(index);
+    }
+    return bytes;
+  } catch {
+    return undefined;
+  }
+}
+
+// createPageDecorationSnapshot fills missing parts with defaults, so the exact
+// shape is checked first: a malformed decoration must never turn into an empty one.
+function rebuildDecoration(value: unknown) {
+  return validatePageDecorationSnapshot(value)
+    ? createPageDecorationSnapshot(value)
+    : undefined;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function isOptionalString(value: unknown) {
+  return value === undefined || value === null || isNonEmptyString(value);
+}
+
+function isOptionalUuid(value: unknown) {
+  return value === undefined || value === null || isUuid(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

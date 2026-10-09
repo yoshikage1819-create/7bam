@@ -1,0 +1,328 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+import type { PageDecorationSnapshot } from '../stickers/stickerSchema.ts';
+import {
+  dataUriToJpegBytes,
+  isUuid,
+  mapApproveZineResult,
+  mapGroupApproval,
+  mapGroupMember,
+  mapGroupPost,
+  mapGroupSummary,
+  mapGroupZine,
+  mapGroupZinePage,
+  mapPageLockResult,
+  mapRows,
+  mapSavePageResult,
+  toGroupApiErrorCode,
+  type ApproveZineResult,
+  type GroupApiErrorCode,
+  type GroupApproval,
+  type GroupMember,
+  type GroupPost,
+  type GroupSummary,
+  type GroupZine,
+  type GroupZinePage,
+  type PageLockResult,
+  type SavePageResult,
+} from './groupApiMapping.ts';
+
+const photoBucket = 'group-photos';
+const signedUrlSeconds = 3600;
+const signedUrlRefreshMarginMs = 5 * 60_000;
+
+// Callers only ever see a code, never raw server text.
+export class GroupApiError extends Error {
+  readonly code: GroupApiErrorCode;
+
+  constructor(code: GroupApiErrorCode) {
+    super(code);
+    this.name = 'GroupApiError';
+    this.code = code;
+  }
+}
+
+export type GroupApi = {
+  acquirePageLock(pageId: string): Promise<PageLockResult>;
+  approveZine(zineId: string, zineRevision: number): Promise<ApproveZineResult>;
+  claimInvite(token: string, displayName: string): Promise<string>;
+  createGroup(input: {
+    name: string;
+    displayName: string;
+    timezone: string;
+  }): Promise<string>;
+  createInvite(groupId: string): Promise<string>;
+  createZine(
+    groupId: string,
+    title: string,
+    postIds: readonly string[],
+  ): Promise<string>;
+  ensureSession(): Promise<{ memberId: string }>;
+  getPhotoUrls(objectPaths: readonly string[]): Promise<Record<string, string>>;
+  getToday(groupId: string): Promise<string>;
+  listApprovals(zineId: string): Promise<GroupApproval[]>;
+  listGroups(): Promise<GroupSummary[]>;
+  listMembers(groupId: string): Promise<GroupMember[]>;
+  listPosts(groupId: string): Promise<GroupPost[]>;
+  listZinePages(zineId: string): Promise<GroupZinePage[]>;
+  listZines(groupId: string): Promise<GroupZine[]>;
+  releasePageLock(pageId: string): Promise<void>;
+  savePage(
+    pageId: string,
+    expectedRevision: number,
+    decoration: PageDecorationSnapshot,
+  ): Promise<SavePageResult>;
+  uploadPost(
+    groupId: string,
+    jpegDataUri: string,
+    postId?: string,
+  ): Promise<GroupPost>;
+};
+
+type ServerResult = { data: unknown; error: unknown };
+
+export function isGroupApiConfigured() {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  return (
+    typeof url === 'string' &&
+    url.startsWith('https://') &&
+    typeof key === 'string' &&
+    key.length > 0
+  );
+}
+
+let api: GroupApi | undefined;
+
+export function getGroupApi(): GroupApi {
+  if (api) return api;
+  // Expo only inlines literal `process.env.EXPO_PUBLIC_*` accesses.
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  if (!isGroupApiConfigured() || !url || !key) {
+    throw new GroupApiError('NOT_CONFIGURED');
+  }
+  api = createApi(
+    createClient(url, key, {
+      auth: { autoRefreshToken: true, detectSessionInUrl: false, persistSession: true },
+    }),
+  );
+  return api;
+}
+
+function createApi(client: SupabaseClient): GroupApi {
+  const urlCache = new Map<string, { expiresAtMs: number; url: string }>();
+
+  // Runs one server call and turns every failure into a GroupApiError.
+  async function call<T>(run: () => PromiseLike<ServerResult>, parse: (data: unknown) => T | undefined) {
+    let result: ServerResult;
+    try {
+      result = await run();
+    } catch (error) {
+      throw new GroupApiError(toGroupApiErrorCode(error));
+    }
+    if (result.error) throw new GroupApiError(toGroupApiErrorCode(result.error));
+    const parsed = parse(result.data);
+    if (parsed === undefined) throw new GroupApiError('UNKNOWN');
+    return parsed;
+  }
+
+  const rpc = <T>(
+    name: string,
+    args: Record<string, unknown>,
+    parse: (data: unknown) => T | undefined,
+  ) => call(() => client.rpc(name, args), parse);
+
+  const uuidResult = (data: unknown) => (isUuid(data) ? data : undefined);
+  const stringResult = (data: unknown) =>
+    typeof data === 'string' && data.length > 0 ? data : undefined;
+
+  async function ensureSession() {
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw new GroupApiError(toGroupApiErrorCode(error));
+      if (!data.session) {
+        const signedIn = await client.auth.signInAnonymously();
+        if (signedIn.error) {
+          throw new GroupApiError(toGroupApiErrorCode(signedIn.error));
+        }
+      }
+    } catch (error) {
+      throw error instanceof GroupApiError
+        ? error
+        : new GroupApiError(toGroupApiErrorCode(error));
+    }
+    return { memberId: await rpc('bootstrap_user', {}, uuidResult) };
+  }
+
+  const select = <T>(
+    table: string,
+    filter: { column: string; value: string },
+    orderBy: string,
+    mapper: (row: unknown) => T | undefined,
+  ) =>
+    call(
+      () =>
+        client
+          .from(table)
+          .select('*')
+          .eq(filter.column, filter.value)
+          .order(orderBy, { ascending: true }),
+      (data) => (Array.isArray(data) ? mapRows(data, mapper) : undefined),
+    );
+
+  return {
+    ensureSession,
+
+    listGroups: () =>
+      call(
+        () => client.from('group_details').select('*').order('created_at'),
+        (data) => (Array.isArray(data) ? mapRows(data, mapGroupSummary) : undefined),
+      ),
+
+    createGroup: ({ name, displayName, timezone }) =>
+      rpc(
+        'create_group',
+        { p_name: name, p_display_name: displayName, p_timezone: timezone },
+        uuidResult,
+      ),
+
+    createInvite: (groupId) =>
+      rpc('create_invite', { p_group_id: groupId }, stringResult),
+
+    claimInvite: (token, displayName) =>
+      rpc('claim_invite', { p_token: token, p_display_name: displayName }, uuidResult),
+
+    getToday: (groupId) =>
+      rpc('group_today', { p_group_id: groupId }, (data) =>
+        typeof data === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data) ? data : undefined,
+      ),
+
+    listMembers: (groupId) =>
+      select('group_members', { column: 'group_id', value: groupId }, 'joined_at', mapGroupMember),
+
+    listPosts: (groupId) =>
+      select('posts', { column: 'group_id', value: groupId }, 'created_at', mapGroupPost),
+
+    listZines: (groupId) =>
+      select('zines', { column: 'group_id', value: groupId }, 'created_at', mapGroupZine),
+
+    listZinePages: (zineId) =>
+      select('zine_pages', { column: 'zine_id', value: zineId }, 'position', mapGroupZinePage),
+
+    listApprovals: (zineId) =>
+      select('zine_approvals', { column: 'zine_id', value: zineId }, 'approved_at', mapGroupApproval),
+
+    async uploadPost(groupId, jpegDataUri, postId = crypto.randomUUID()) {
+      const bytes = dataUriToJpegBytes(jpegDataUri);
+      if (!bytes || !isUuid(groupId) || !isUuid(postId)) {
+        throw new GroupApiError('INVALID_INPUT');
+      }
+
+      let uploadError: unknown;
+      try {
+        const upload = await client.storage
+          .from(photoBucket)
+          .upload(`${groupId}/${postId}`, bytes, {
+            contentType: 'image/jpeg',
+            upsert: false,
+          });
+        uploadError = upload.error;
+      } catch (error) {
+        throw new GroupApiError(toGroupApiErrorCode(error));
+      }
+      // A retry of the same post id finds its object already stored; that is
+      // fine, because create_post is idempotent for the same id.
+      if (uploadError && !isAlreadyExists(uploadError)) {
+        throw new GroupApiError(toGroupApiErrorCode(uploadError));
+      }
+
+      return rpc('create_post', { p_post_id: postId, p_group_id: groupId }, mapGroupPost);
+    },
+
+    async getPhotoUrls(objectPaths) {
+      const nowMs = Date.now();
+      const urls: Record<string, string> = {};
+      const missing: string[] = [];
+      for (const path of new Set(objectPaths)) {
+        const cached = urlCache.get(path);
+        if (cached && cached.expiresAtMs - signedUrlRefreshMarginMs > nowMs) {
+          urls[path] = cached.url;
+        } else {
+          missing.push(path);
+        }
+      }
+      if (missing.length === 0) return urls;
+
+      const signed = await call(
+        () => client.storage.from(photoBucket).createSignedUrls(missing, signedUrlSeconds),
+        (data) => (Array.isArray(data) ? data : undefined),
+      );
+      for (const entry of signed) {
+        if (
+          typeof entry === 'object' &&
+          entry !== null &&
+          typeof entry.path === 'string' &&
+          typeof entry.signedUrl === 'string' &&
+          !entry.error &&
+          missing.includes(entry.path)
+        ) {
+          urlCache.set(entry.path, {
+            expiresAtMs: nowMs + signedUrlSeconds * 1000,
+            url: entry.signedUrl,
+          });
+          urls[entry.path] = entry.signedUrl;
+        }
+      }
+      return urls;
+    },
+
+    async createZine(groupId, title, postIds) {
+      const zineId = crypto.randomUUID();
+      await rpc(
+        'create_zine',
+        { p_zine_id: zineId, p_group_id: groupId, p_title: title, p_post_ids: postIds },
+        uuidResult,
+      );
+      return zineId;
+    },
+
+    acquirePageLock: (pageId) =>
+      rpc('acquire_page_lock', { p_page_id: pageId }, mapPageLockResult),
+
+    async releasePageLock(pageId) {
+      await call(
+        () => client.rpc('release_page_lock', { p_page_id: pageId }),
+        () => true,
+      );
+    },
+
+    savePage: (pageId, expectedRevision, decoration) =>
+      rpc(
+        'save_page',
+        {
+          p_page_id: pageId,
+          p_expected_revision: expectedRevision,
+          p_decoration: decoration,
+        },
+        mapSavePageResult,
+      ),
+
+    approveZine: (zineId, zineRevision) =>
+      rpc(
+        'approve_zine',
+        { p_zine_id: zineId, p_zine_revision: zineRevision },
+        mapApproveZineResult,
+      ),
+  };
+}
+
+function isAlreadyExists(error: unknown) {
+  if (typeof error !== 'object' || error === null) return false;
+  const { message, statusCode } = error as Record<string, unknown>;
+  return (
+    statusCode === '409' ||
+    statusCode === 409 ||
+    (typeof message === 'string' && /already exists|duplicate/i.test(message))
+  );
+}
