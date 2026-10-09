@@ -4,6 +4,6 @@ const expoConfig = require('eslint-config-expo/flat');
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ['archive/**', 'dist/**', '.tmp/**'],
+    ignores: ['archive/**', 'dist/**', 'dist-web/**', '.tmp/**'],
   },
 ]);
