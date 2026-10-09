@@ -1,0 +1,888 @@
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+import { DemoPageCanvas } from '../demo/DemoPageCanvas';
+import { demoZineMaxPages, themeForLocalDate } from '../demo/demoState';
+import { DemoButton, DemoNotice, demoColor, demoStyles } from '../demo/demoUi';
+import { createSamplePhoto, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
+import type { GroupApi } from './groupApi';
+import { loadZineBundle, pagePhotoPaths } from './groupData';
+import type {
+  GroupMember,
+  GroupPost,
+  GroupSummary,
+  GroupZine,
+  GroupZinePage,
+} from './groupApiMapping';
+import {
+  buildInviteUrl,
+  defaultZineTitle,
+  errorMessage,
+  formatMonthDay,
+  inviteNoticeText,
+  summarizeThemeProgress,
+} from './groupLogic';
+import {
+  ErrorView,
+  LiveStatus,
+  LoadingView,
+  PhotoPlaceholder,
+  PostTile,
+  createUuid,
+  errorCodeOf,
+  groupStyles,
+  useLiveData,
+  type PhotoUrls,
+} from './groupUi';
+
+export type GroupScreenContext = {
+  api: GroupApi;
+  ensureUrls: (paths: readonly string[]) => void;
+  groupId: string;
+  memberId: string;
+  urls: PhotoUrls;
+};
+
+const refreshIntervalMs = 15_000;
+
+function nameOf(members: readonly GroupMember[], memberId: string) {
+  return members.find((member) => member.memberId === memberId)?.displayName;
+}
+
+function useMountedRef() {
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  return mountedRef;
+}
+
+// ---------------------------------------------------------------------------
+// 今日
+// ---------------------------------------------------------------------------
+
+type PendingPhoto = { postId: string; uri: string };
+
+export function TodayTab({
+  context,
+  groupName,
+  onOpenPhotos,
+}: {
+  context: GroupScreenContext;
+  groupName: string;
+  onOpenPhotos: () => void;
+}) {
+  const { api, ensureUrls, groupId, memberId, urls } = context;
+  const live = useLiveData(async () => {
+    const [today, posts, members] = await Promise.all([
+      api.getToday(groupId),
+      api.listPosts(groupId),
+      api.listMembers(groupId),
+    ]);
+    ensureUrls(
+      posts
+        .filter((post) => post.localDate === today && post.authorId === memberId)
+        .map((post) => post.objectPath),
+    );
+    return { members, posts, today };
+  }, refreshIntervalMs);
+
+  const mountedRef = useMountedRef();
+  const [pending, setPending] = useState<PendingPhoto | undefined>();
+  const [status, setStatus] = useState<'idle' | 'preparing' | 'uploading'>('idle');
+  const [message, setMessage] = useState<string | undefined>();
+  const [pickFailed, setPickFailed] = useState(false);
+  const [lastKind, setLastKind] = useState<GroupPost['kind'] | undefined>();
+  const canPick = isPhotoSourceAvailable();
+
+  if (live.status === 'loading') {
+    return <LoadingView label="今日のテーマを読みこんでいます" testID="group-today-loading" />;
+  }
+  if (!live.data) {
+    return (
+      <ErrorView
+        message={errorMessage(live.errorCode, 'load')}
+        onRetry={live.refresh}
+        testID="group-today-error"
+      />
+    );
+  }
+
+  const { members, posts, today } = live.data;
+  const theme = themeForLocalDate(today);
+  const progress = summarizeThemeProgress(posts, members, today);
+  const myPosts = posts.filter(
+    (post) => post.authorId === memberId && post.localDate === today,
+  );
+  const hasThemePost = myPosts.some((post) => post.kind === 'theme');
+  const busy = status !== 'idle';
+
+  const preparePhoto = (uri: string | undefined) => {
+    if (!uri) return;
+    setPending({ postId: createUuid(), uri });
+    setMessage(undefined);
+    setLastKind(undefined);
+  };
+
+  const choose = () => {
+    setStatus('preparing');
+    setPickFailed(false);
+    pickPhoto().then(
+      (uri) => {
+        if (!mountedRef.current) return;
+        setStatus('idle');
+        preparePhoto(uri);
+      },
+      () => {
+        if (!mountedRef.current) return;
+        setStatus('idle');
+        setPickFailed(true);
+      },
+    );
+  };
+
+  const useSample = () => {
+    setPickFailed(false);
+    const uri = createSamplePhoto(posts.length + myPosts.length + today.length);
+    if (uri) preparePhoto(uri);
+    else setPickFailed(true);
+  };
+
+  const post = () => {
+    if (!pending || busy) return;
+    setStatus('uploading');
+    setMessage(undefined);
+    // The same post id is sent again on retry, so a retry never makes a second post.
+    api.uploadPost(groupId, pending.uri, pending.postId).then(
+      (created) => {
+        if (!mountedRef.current) return;
+        setStatus('idle');
+        setPending(undefined);
+        setLastKind(created.kind);
+        void live.reload();
+      },
+      (error: unknown) => {
+        if (!mountedRef.current) return;
+        setStatus('idle');
+        setMessage(errorMessage(errorCodeOf(error), 'post'));
+      },
+    );
+  };
+
+  return (
+    <ScrollView contentContainerStyle={demoStyles.content} testID="group-today">
+      <Text style={demoStyles.context}>
+        {nameOf(members, memberId) ?? ''}・{groupName}・{formatMonthDay(today)}
+      </Text>
+      <Text accessibilityRole="header" style={demoStyles.themeTitle}>
+        {theme.title}
+      </Text>
+      <Text style={demoStyles.body}>{theme.description}</Text>
+      <Text
+        accessibilityLiveRegion="polite"
+        style={[demoStyles.body, demoStyles.context]}
+        testID="group-today-progress"
+      >
+        {progress.label}
+      </Text>
+
+      {pending ? (
+        <View style={demoStyles.section} testID="group-today-preview">
+          <Image
+            accessibilityLabel="えらんだ写真のプレビュー"
+            resizeMode="cover"
+            source={{ uri: pending.uri }}
+            style={groupStyles.preview}
+          />
+          <Text style={demoStyles.body}>
+            {hasThemePost
+              ? '今日のTheme Postは投稿ずみです。この写真はOtherとして投稿されます。'
+              : '今日はじめての投稿は、Theme Postになります。'}
+          </Text>
+          {message ? (
+            <DemoNotice role="alert" testID="group-today-failed">
+              {message}
+            </DemoNotice>
+          ) : null}
+          <View style={demoStyles.row}>
+            <DemoButton
+              disabled={busy}
+              label={busy ? '投稿しています' : message ? 'もう一度投稿する' : '投稿する'}
+              onPress={post}
+              testID="group-today-post"
+              variant="primary"
+            />
+            <DemoButton
+              disabled={busy}
+              label="えらびなおす"
+              onPress={() => {
+                setPending(undefined);
+                setMessage(undefined);
+              }}
+              testID="group-today-discard"
+            />
+          </View>
+        </View>
+      ) : (
+        <View style={demoStyles.section}>
+          {lastKind ? (
+            <DemoNotice testID="group-today-posted">
+              {lastKind === 'theme'
+                ? 'Theme Postとして投稿しました。'
+                : 'Otherとして投稿しました。'}
+            </DemoNotice>
+          ) : null}
+          {myPosts.length > 0 ? (
+            <View testID="group-today-mine">
+              <Text style={demoStyles.title}>
+                {hasThemePost ? '今日のTheme Postを投稿しました' : '今日の投稿'}
+              </Text>
+              <View style={groupStyles.grid}>
+                {myPosts.map((mine) => (
+                  <PostTile
+                    key={mine.id}
+                    post={mine}
+                    url={urls[mine.objectPath]}
+                  />
+                ))}
+              </View>
+              <Text style={demoStyles.body}>
+                Theme以外の写真も、Otherとして追加できます。
+              </Text>
+            </View>
+          ) : (
+            <Text style={demoStyles.body}>
+              今日のテーマの写真を一枚投稿すると、Otherの写真も追加できるようになります。
+            </Text>
+          )}
+
+          {status === 'preparing' ? (
+            <View
+              accessibilityLabel="写真を準備しています"
+              accessibilityRole="progressbar"
+              accessible
+              style={groupStyles.preparing}
+              testID="group-today-preparing"
+            >
+              <ActivityIndicator color={demoColor.actionPrimary} />
+              <Text style={demoStyles.body}>写真を準備しています</Text>
+            </View>
+          ) : (
+            <View style={demoStyles.row}>
+              {canPick ? (
+                <DemoButton
+                  accessibilityHint="この端末の写真をえらぶか、カメラで撮ります。投稿すると、同じグループのメンバーに見えます。"
+                  label={hasThemePost ? 'Otherを追加する' : '写真をえらぶ・撮る'}
+                  onPress={choose}
+                  testID="group-today-choose"
+                  variant="primary"
+                />
+              ) : null}
+              <DemoButton
+                accessibilityHint="自分の写真のかわりに、絵のサンプルを使って試します。"
+                label="サンプル写真でためす"
+                onPress={useSample}
+                testID="group-today-sample"
+              />
+            </View>
+          )}
+          {pickFailed ? (
+            <DemoNotice role="alert" testID="group-today-pick-failed">
+              写真を読みこめませんでした。写真は保存されていません。もう一度おためしください。
+            </DemoNotice>
+          ) : null}
+          {!canPick ? (
+            <DemoNotice>
+              この環境では写真の選択にまだ対応していません。
+            </DemoNotice>
+          ) : null}
+        </View>
+      )}
+
+      {posts.length > 0 && !pending ? (
+        <View style={demoStyles.row}>
+          <DemoButton
+            label="写真からZINEを作る"
+            onPress={onOpenPhotos}
+            testID="group-today-open-photos"
+          />
+        </View>
+      ) : null}
+      <LiveStatus live={live} testID="group-today-live" />
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 写真
+// ---------------------------------------------------------------------------
+
+export function PhotosTab({
+  context,
+  onOpenEditor,
+  onOpenToday,
+}: {
+  context: GroupScreenContext;
+  onOpenEditor: (zineId: string) => void;
+  onOpenToday: () => void;
+}) {
+  const { api, ensureUrls, groupId, urls } = context;
+  const live = useLiveData(async () => {
+    const [today, posts, members] = await Promise.all([
+      api.getToday(groupId),
+      api.listPosts(groupId),
+      api.listMembers(groupId),
+    ]);
+    ensureUrls(posts.map((post) => post.objectPath));
+    return { members, posts, today };
+  }, refreshIntervalMs);
+
+  const mountedRef = useMountedRef();
+  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [message, setMessage] = useState<string | undefined>();
+
+  if (live.status === 'loading') {
+    return <LoadingView label="写真を読みこんでいます" testID="group-photos-loading" />;
+  }
+  if (!live.data) {
+    return (
+      <ErrorView
+        message={errorMessage(live.errorCode, 'load')}
+        onRetry={live.refresh}
+        testID="group-photos-error"
+      />
+    );
+  }
+
+  const { members, posts, today } = live.data;
+
+  if (posts.length === 0) {
+    return (
+      <ScrollView contentContainerStyle={demoStyles.content} testID="group-photos-empty">
+        <Text accessibilityRole="header" style={demoStyles.title}>
+          写真
+        </Text>
+        <Text style={demoStyles.body}>
+          まだ写真がありません。「今日」から最初の一枚を投稿してください。
+        </Text>
+        <View style={demoStyles.row}>
+          <DemoButton
+            label="今日のテーマを見る"
+            onPress={onOpenToday}
+            testID="group-photos-open-today"
+            variant="primary"
+          />
+        </View>
+        <LiveStatus live={live} testID="group-photos-live" />
+      </ScrollView>
+    );
+  }
+
+  // Drop selections whose post is no longer listed.
+  const selected = selectedIds.filter((id) => posts.some((post) => post.id === id));
+  const atLimit = selected.length >= demoZineMaxPages;
+  const dates = [...new Set(posts.map((post) => post.localDate))].sort((left, right) =>
+    right.localeCompare(left),
+  );
+
+  const toggle = (postId: string) => {
+    setMessage(undefined);
+    setSelectedIds(
+      selected.includes(postId)
+        ? selected.filter((id) => id !== postId)
+        : atLimit
+          ? selected
+          : [...selected, postId],
+    );
+  };
+
+  const createZine = () => {
+    if (creating || selected.length === 0) return;
+    setCreating(true);
+    setMessage(undefined);
+    api.createZine(groupId, defaultZineTitle(today), selected).then(
+      (zineId) => {
+        if (!mountedRef.current) return;
+        setCreating(false);
+        setSelectedIds([]);
+        onOpenEditor(zineId);
+      },
+      (error: unknown) => {
+        if (!mountedRef.current) return;
+        setCreating(false);
+        setMessage(errorMessage(errorCodeOf(error), 'zine'));
+      },
+    );
+  };
+
+  return (
+    <View style={groupStyles.body}>
+      <ScrollView contentContainerStyle={demoStyles.content} testID="group-photos">
+        <Text accessibilityRole="header" style={demoStyles.title}>
+          写真
+        </Text>
+        <Text style={demoStyles.body}>
+          ZINEに入れたい写真を、ページにしたい順にえらんでください（{demoZineMaxPages}枚まで）。
+        </Text>
+        {dates.map((date) => (
+          <View key={date} style={demoStyles.section}>
+            <Text style={demoStyles.context}>
+              {formatMonthDay(date)}・{themeForLocalDate(date).title}
+            </Text>
+            <View style={groupStyles.grid}>
+              {posts
+                .filter((post) => post.localDate === date)
+                .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+                .map((post) => {
+                  const order = selected.indexOf(post.id);
+                  return (
+                    <PostTile
+                      authorName={nameOf(members, post.authorId)}
+                      disabled={order < 0 && atLimit}
+                      key={post.id}
+                      onPress={() => toggle(post.id)}
+                      post={post}
+                      selectionOrder={order < 0 ? undefined : order + 1}
+                      url={urls[post.objectPath]}
+                    />
+                  );
+                })}
+            </View>
+          </View>
+        ))}
+        <LiveStatus live={live} testID="group-photos-live" />
+      </ScrollView>
+      {selected.length > 0 ? (
+        <View style={groupStyles.actionBar} testID="group-photos-actions">
+          <Text accessibilityLiveRegion="polite" style={demoStyles.context}>
+            {selected.length}枚えらんでいます
+            {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
+          </Text>
+          {message ? (
+            <DemoNotice role="alert" testID="group-photos-error-message">
+              {message}
+            </DemoNotice>
+          ) : null}
+          <View style={demoStyles.row}>
+            <DemoButton
+              disabled={creating}
+              label={creating ? 'ZINEを作っています' : 'この順でZINEを作る'}
+              onPress={createZine}
+              testID="group-photos-create-zine"
+              variant="primary"
+            />
+            <DemoButton
+              disabled={creating}
+              label="えらびなおす"
+              onPress={() => setSelectedIds([])}
+              testID="group-photos-clear"
+              variant="quiet"
+            />
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// ZINE
+// ---------------------------------------------------------------------------
+
+type ZineListItem = { coverPath: string | undefined; pageCount: number; zine: GroupZine };
+
+export function ZinesTab({
+  context,
+  onOpen,
+  onOpenPhotos,
+}: {
+  context: GroupScreenContext;
+  onOpen: (zine: GroupZine) => void;
+  onOpenPhotos: () => void;
+}) {
+  const { api, ensureUrls, groupId, urls } = context;
+  const live = useLiveData(async (): Promise<ZineListItem[]> => {
+    const [zines, posts] = await Promise.all([api.listZines(groupId), api.listPosts(groupId)]);
+    const pageLists = await Promise.all(zines.map((zine) => api.listZinePages(zine.id)));
+    const items = zines.map((zine, index) => {
+      const pages: GroupZinePage[] = pageLists[index];
+      const first = pages.slice().sort((left, right) => left.position - right.position)[0];
+      const coverPath = first
+        ? posts.find((post) => post.id === first.postId)?.objectPath
+        : undefined;
+      return { coverPath, pageCount: pages.length, zine };
+    });
+    ensureUrls(items.flatMap((item) => (item.coverPath ? [item.coverPath] : [])));
+    return items;
+  }, refreshIntervalMs);
+
+  if (live.status === 'loading') {
+    return <LoadingView label="ZINEを読みこんでいます" testID="group-zines-loading" />;
+  }
+  if (!live.data) {
+    return (
+      <ErrorView
+        message={errorMessage(live.errorCode, 'load')}
+        onRetry={live.refresh}
+        testID="group-zines-error"
+      />
+    );
+  }
+
+  const items = live.data;
+  const sections = [
+    ['つくりかけ', items.filter((item) => item.zine.status === 'editing')],
+    ['完成したZINE', items.filter((item) => item.zine.status === 'completed')],
+  ] as const;
+
+  return (
+    <ScrollView contentContainerStyle={demoStyles.content} testID="group-zines">
+      <Text accessibilityRole="header" style={demoStyles.title}>
+        ZINE
+      </Text>
+      {items.length === 0 ? (
+        <>
+          <Text style={demoStyles.body}>
+            まだZINEがありません。「写真」で写真をえらぶと、ZINEを作れます。
+          </Text>
+          <View style={demoStyles.row}>
+            <DemoButton
+              label="写真をえらぶ"
+              onPress={onOpenPhotos}
+              testID="group-zines-open-photos"
+              variant="primary"
+            />
+          </View>
+        </>
+      ) : null}
+      {sections.map(([label, section]) =>
+        section.length > 0 ? (
+          <View key={label} style={demoStyles.section}>
+            <Text style={demoStyles.context}>{label}</Text>
+            {section
+              .slice()
+              .sort((left, right) => right.zine.createdAt.localeCompare(left.zine.createdAt))
+              .map(({ coverPath, pageCount, zine }) => {
+                const coverUrl = coverPath ? urls[coverPath] : undefined;
+                return (
+                  <Pressable
+                    accessibilityHint={
+                      zine.status === 'completed'
+                        ? '完成したZINEを読みます。'
+                        : 'つくりかけのZINEを編集します。'
+                    }
+                    accessibilityLabel={`${zine.title}、${pageCount}ページ、${zine.status === 'completed' ? '完成' : '編集中'}`}
+                    accessibilityRole="button"
+                    key={zine.id}
+                    onPress={() => onOpen(zine)}
+                    style={[demoStyles.card, groupStyles.zineCard]}
+                    testID={`group-zine-${zine.status}`}
+                  >
+                    {coverUrl ? (
+                      <Image
+                        accessible={false}
+                        resizeMode="cover"
+                        source={{ uri: coverUrl }}
+                        style={groupStyles.zineCover}
+                      />
+                    ) : (
+                      <View style={groupStyles.zineCoverPlaceholder} />
+                    )}
+                    <View style={groupStyles.zineText}>
+                      <Text style={groupStyles.zineTitle}>{zine.title}</Text>
+                      <Text style={demoStyles.context}>
+                        {pageCount}ページ・{zine.status === 'completed' ? '完成' : '編集中'}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+          </View>
+        ) : null,
+      )}
+      <LiveStatus live={live} testID="group-zines-live" />
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// グループ
+// ---------------------------------------------------------------------------
+
+function inviteBase() {
+  if (typeof window === 'undefined' || !window.location || !window.location.origin) {
+    return undefined;
+  }
+  return { origin: window.location.origin, pathname: window.location.pathname };
+}
+
+export function GroupTab({
+  activeGroupId,
+  context,
+  groups,
+  groupName,
+  onSelectGroup,
+}: {
+  activeGroupId: string;
+  context: GroupScreenContext;
+  groupName: string;
+  groups: readonly GroupSummary[];
+  onSelectGroup: (groupId: string) => void;
+}) {
+  const { api, groupId } = context;
+  const live = useLiveData(() => api.listMembers(groupId), refreshIntervalMs);
+  const mountedRef = useMountedRef();
+  const [inviteUrl, setInviteUrl] = useState<string | undefined>();
+  const [inviting, setInviting] = useState(false);
+  const [message, setMessage] = useState<string | undefined>();
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const canShare = inviteBase() !== undefined;
+
+  const createInvite = () => {
+    const base = inviteBase();
+    if (!base || inviting) return;
+    setInviting(true);
+    setMessage(undefined);
+    setCopyState('idle');
+    api.createInvite(groupId).then(
+      (token) => {
+        if (!mountedRef.current) return;
+        setInviting(false);
+        setInviteUrl(buildInviteUrl(base.origin, base.pathname, token));
+      },
+      (error: unknown) => {
+        if (!mountedRef.current) return;
+        setInviting(false);
+        setMessage(errorMessage(errorCodeOf(error), 'invite'));
+      },
+    );
+  };
+
+  const copy = () => {
+    if (!inviteUrl) return;
+    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+    if (!clipboard) {
+      setCopyState('failed');
+      return;
+    }
+    clipboard.writeText(inviteUrl).then(
+      () => {
+        if (mountedRef.current) setCopyState('copied');
+      },
+      () => {
+        if (mountedRef.current) setCopyState('failed');
+      },
+    );
+  };
+
+  return (
+    <ScrollView contentContainerStyle={demoStyles.content} testID="group-group">
+      <Text accessibilityRole="header" style={demoStyles.title}>
+        {groupName}
+      </Text>
+
+      <View style={demoStyles.section}>
+        <Text style={demoStyles.context}>メンバー</Text>
+        {live.status === 'loading' ? (
+          <ActivityIndicator color={demoColor.actionPrimary} />
+        ) : live.data ? (
+          live.data.map((member) => (
+            <Text key={member.memberId} style={demoStyles.body} testID="group-member">
+              {member.displayName}
+            </Text>
+          ))
+        ) : (
+          <ErrorView
+            message={errorMessage(live.errorCode, 'load')}
+            onRetry={live.refresh}
+            testID="group-members-error"
+          />
+        )}
+      </View>
+
+      <View style={demoStyles.section}>
+        <Text style={demoStyles.context}>招待</Text>
+        <View style={demoStyles.row}>
+          <DemoButton
+            disabled={inviting || !canShare}
+            label={inviting ? '作っています' : '招待リンクを作る'}
+            onPress={createInvite}
+            testID="group-invite-create"
+            variant="primary"
+          />
+        </View>
+        {!canShare ? (
+          <DemoNotice>この環境では招待リンクを作れません。</DemoNotice>
+        ) : null}
+        {message ? (
+          <DemoNotice role="alert" testID="group-invite-error">
+            {message}
+          </DemoNotice>
+        ) : null}
+        {inviteUrl ? (
+          <View testID="group-invite-result">
+            <TextInput
+              accessibilityLabel="招待リンク"
+              editable={false}
+              multiline
+              selectTextOnFocus
+              style={groupStyles.input}
+              testID="group-invite-url"
+              value={inviteUrl}
+            />
+            <View style={demoStyles.row}>
+              <DemoButton label="コピー" onPress={copy} testID="group-invite-copy" />
+            </View>
+            {copyState === 'copied' ? (
+              <DemoNotice testID="group-invite-copied">コピーしました</DemoNotice>
+            ) : null}
+            {copyState === 'failed' ? (
+              <DemoNotice role="alert">
+                コピーできませんでした。リンクを選んで、手でコピーしてください。
+              </DemoNotice>
+            ) : null}
+            <Text style={demoStyles.body}>{inviteNoticeText}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      {groups.length > 1 ? (
+        <View style={demoStyles.section} testID="group-switcher">
+          <Text style={demoStyles.context}>グループをきりかえる</Text>
+          <View style={demoStyles.row}>
+            {groups.map((group) => (
+              <DemoButton
+                key={group.id}
+                label={group.name}
+                onPress={() => onSelectGroup(group.id)}
+                selected={group.id === activeGroupId}
+                testID={`group-switch-${group.id}`}
+              />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      <LiveStatus live={live} testID="group-group-live" />
+    </ScrollView>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reader (completed ZINE only)
+// ---------------------------------------------------------------------------
+
+export function GroupReader({
+  context,
+  onBack,
+  zineId,
+}: {
+  context: GroupScreenContext;
+  onBack: () => void;
+  zineId: string;
+}) {
+  const { api, ensureUrls, groupId, urls } = context;
+  // A completed ZINE never changes, so it is not polled.
+  const live = useLiveData(async () => {
+    const bundle = await loadZineBundle(api, groupId, zineId);
+    ensureUrls(pagePhotoPaths(bundle));
+    return bundle;
+  }, 0);
+  const [pageIndex, setPageIndex] = useState(0);
+
+  if (live.status === 'loading') {
+    return <LoadingView label="ZINEを読みこんでいます" testID="group-reader-loading" />;
+  }
+  if (!live.data) {
+    return (
+      <View style={demoStyles.screen}>
+        <ErrorView
+          message={errorMessage(live.errorCode, 'load')}
+          onRetry={live.refresh}
+          testID="group-reader-error"
+        />
+        <View style={demoStyles.row}>
+          <DemoButton label="← ZINE一覧へ" onPress={onBack} testID="group-reader-back" variant="quiet" />
+        </View>
+      </View>
+    );
+  }
+
+  const { pages, posts, zine } = live.data;
+  if (zine.status !== 'completed' || pages.length === 0) {
+    return (
+      <View style={demoStyles.screen}>
+        <DemoNotice role="alert">このZINEはまだ読めません。</DemoNotice>
+        <View style={demoStyles.row}>
+          <DemoButton label="← ZINE一覧へ" onPress={onBack} testID="group-reader-back" variant="quiet" />
+        </View>
+      </View>
+    );
+  }
+
+  const lastIndex = pages.length - 1;
+  const current = Math.min(pageIndex, lastIndex);
+  const page = pages[current];
+  const post = posts.find((candidate) => candidate.id === page.postId);
+  const url = post ? urls[post.objectPath] : undefined;
+
+  return (
+    <ScrollView
+      contentContainerStyle={demoStyles.content}
+      style={demoStyles.screen}
+      testID="group-reader"
+    >
+      <StatusBar style="dark" />
+      <View style={{ alignItems: 'flex-start' }}>
+        <DemoButton
+          label="← ZINE一覧へ"
+          onPress={onBack}
+          testID="group-reader-back"
+          variant="quiet"
+        />
+      </View>
+      <Text accessibilityRole="header" style={[demoStyles.title, { marginBottom: 16, marginTop: 10 }]}>
+        {zine.title}
+      </Text>
+      {url ? (
+        <DemoPageCanvas
+          accessibilityLabel={`${zine.title}、${pages.length}ページ中${current + 1}ページ目`}
+          photoUri={url}
+          snapshot={page.decoration}
+          testID="group-reader-page"
+        />
+      ) : (
+        <PhotoPlaceholder />
+      )}
+      <View style={[demoStyles.row, groupStyles.pager]}>
+        <DemoButton
+          disabled={current === 0}
+          label="前のページ"
+          onPress={() => setPageIndex(Math.max(0, current - 1))}
+          testID="group-reader-previous"
+        />
+        <Text style={groupStyles.pageLabel}>
+          {current + 1} / {pages.length}
+        </Text>
+        <DemoButton
+          disabled={current >= lastIndex}
+          label="次のページ"
+          onPress={() => setPageIndex(Math.min(lastIndex, current + 1))}
+          testID="group-reader-next"
+        />
+      </View>
+    </ScrollView>
+  );
+}

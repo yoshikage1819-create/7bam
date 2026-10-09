@@ -1,0 +1,785 @@
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { DemoPageCanvas } from '../demo/DemoPageCanvas';
+import { DemoButton, DemoNotice, demoColor, demoStyles } from '../demo/demoUi';
+import { createLocalDoodleStrokeId, type DoodlePoint } from '../doodle/strokeSchema';
+import {
+  createLocalDoodleHistoryState,
+  reduceLocalDoodleHistory,
+  type LocalDoodleHistoryAction,
+  type LocalDoodleHistoryState,
+} from '../mocks/doodleHistory';
+import {
+  bundledStickerCatalog,
+  createLocalBundledStickerPlacementId,
+  provisionalStickerPlacement,
+  type PageDecorationSnapshot,
+} from '../stickers/stickerSchema';
+import { prototypeTokens } from '../theme/tokens';
+import type { GroupApi } from './groupApi';
+import { loadZineBundle, pagePhotoPaths } from './groupData';
+import type { GroupZinePage, PageLockResult } from './groupApiMapping';
+import {
+  canEditPage,
+  errorMessage,
+  initialEditorSyncState,
+  reduceEditorSync,
+  summarizeApprovals,
+} from './groupLogic';
+import type { GroupScreenContext } from './GroupScreens';
+import {
+  ErrorView,
+  LiveStatus,
+  LoadingView,
+  PhotoPlaceholder,
+  errorCodeOf,
+  groupStyles,
+  useLiveData,
+} from './groupUi';
+
+const pollIntervalMs = 10_000;
+const heartbeatIntervalMs = 20_000;
+// Changes are sent after a short pause so a stroke in progress is not split.
+const saveDelayMs = 700;
+
+const stickerLabels: Record<string, string> = {
+  'circle-v1': '○',
+  'square-v1': '□',
+};
+
+function createEditorSessionId() {
+  return `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function ignoreFailure() {
+  // A lock that cannot be released simply expires after its short lease.
+}
+
+// ---------------------------------------------------------------------------
+// One page: lock, local history, saving
+// ---------------------------------------------------------------------------
+
+type SessionView = {
+  confirmed: PageDecorationSnapshot; // last snapshot the server accepted
+  history: LocalDoodleHistoryState;
+};
+
+type PageSessionProps = {
+  api: GroupApi;
+  onDrawingChange: (drawing: boolean) => void;
+  onOpenReader: () => void;
+  onReload: () => void;
+  onUnsavedChange: (unsaved: boolean) => void;
+  page: GroupZinePage;
+  pageLabel: string;
+  photoUrl: string | undefined;
+};
+
+function PageSession({
+  api,
+  onDrawingChange,
+  onOpenReader,
+  onReload,
+  onUnsavedChange,
+  page,
+  pageLabel,
+  photoUrl,
+}: PageSessionProps) {
+  const pageId = page.id;
+  const [sync, dispatchSync] = useReducer(reduceEditorSync, initialEditorSyncState);
+  const [view, setView] = useState<SessionView | undefined>();
+  const viewRef = useRef<SessionView | undefined>(undefined);
+  const mountedRef = useRef(true);
+  const sequenceRef = useRef(0);
+  // Unique per editing session so stroke and placement ids never collide with
+  // ones another session already saved.
+  const [sessionId] = useState(createEditorSessionId);
+  const [selectedPlacementId, setSelectedPlacementId] = useState<string | undefined>();
+  const [retrying, setRetrying] = useState(false);
+  const [savedOnce, setSavedOnce] = useState(false);
+
+  const canEdit = canEditPage(sync);
+  const history = view?.history;
+  const unsaved = view !== undefined && view.history.present !== view.confirmed;
+  const hasUnsaved = unsaved || sync.dirty;
+  const drawing = canEdit && history?.state === 'drawing';
+  // Unsaved local work stays visible; otherwise show what the Server has.
+  const snapshot: PageDecorationSnapshot =
+    view && (canEdit || hasUnsaved) ? view.history.present : page.decoration;
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const commitView = useCallback((next: SessionView) => {
+    viewRef.current = next;
+    setView(next);
+  }, []);
+
+  // Takes a fresh lock result. Local changes that were never saved are kept
+  // (the sync rules decide whether they may still be saved); otherwise the
+  // page restarts from what the server returned.
+  const applyAcquire = useCallback(
+    (result: PageLockResult) => {
+      const current = viewRef.current;
+      if (current && current.history.present !== current.confirmed) {
+        commitView({
+          ...current,
+          history: reduceLocalDoodleHistory(current.history, { type: 'finish-drawing' }),
+        });
+      } else if (result.acquired && result.zineStatus === 'editing') {
+        const next = createLocalDoodleHistoryState({ snapshot: result.decoration });
+        commitView({ confirmed: next.present, history: next });
+      }
+      dispatchSync({ result, type: 'lock-result' });
+    },
+    [commitView],
+  );
+
+  // Take the page lock on entry; give it back on exit.
+  useEffect(() => {
+    let cancelled = false;
+    api.acquirePageLock(pageId).then(
+      (result) => {
+        if (cancelled) {
+          api.releasePageLock(pageId).catch(ignoreFailure);
+          return;
+        }
+        applyAcquire(result);
+      },
+      () => {
+        if (!cancelled) dispatchSync({ type: 'request-failed' });
+      },
+    );
+    return () => {
+      cancelled = true;
+      api.releasePageLock(pageId).catch(ignoreFailure);
+    };
+  }, [api, applyAcquire, pageId]);
+
+  // Heartbeat while the lock is held.
+  useEffect(() => {
+    if (!canEdit) return;
+    let cancelled = false;
+    const timer = setInterval(() => {
+      api.acquirePageLock(pageId).then(
+        (result) => {
+          if (!cancelled) dispatchSync({ result, type: 'lock-result' });
+        },
+        () => {
+          if (!cancelled) dispatchSync({ type: 'request-failed' });
+        },
+      );
+    }, heartbeatIntervalMs);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [api, canEdit, pageId]);
+
+  // At most one save is in flight. Changes made meanwhile are sent afterwards,
+  // using the newest snapshot and the revision the server just returned.
+  useEffect(() => {
+    if (!canEdit || sync.saving || !view || view.history.present === view.confirmed) {
+      return;
+    }
+    const snapshot = view.history.present;
+    const revision = sync.revision;
+    const timer = setTimeout(() => {
+      dispatchSync({ type: 'save-started' });
+      api.savePage(pageId, revision, snapshot).then(
+        (result) => {
+          if (!mountedRef.current) return;
+          const current = viewRef.current;
+          if (result.saved && current) {
+            commitView({ ...current, confirmed: snapshot });
+            setSavedOnce(true);
+          }
+          dispatchSync({ result, type: 'save-result' });
+        },
+        () => {
+          if (mountedRef.current) dispatchSync({ type: 'request-failed' });
+        },
+      );
+    }, saveDelayMs);
+    return () => clearTimeout(timer);
+  }, [api, canEdit, commitView, pageId, sync.revision, sync.saving, view]);
+
+  useEffect(() => {
+    onUnsavedChange(sync.saving || hasUnsaved);
+  }, [hasUnsaved, onUnsavedChange, sync.saving]);
+
+  useEffect(() => {
+    onDrawingChange(drawing);
+  }, [drawing, onDrawingChange]);
+
+  useEffect(
+    () => () => {
+      onUnsavedChange(false);
+      onDrawingChange(false);
+    },
+    [onDrawingChange, onUnsavedChange],
+  );
+
+  const applyActions = (actions: readonly LocalDoodleHistoryAction[]) => {
+    const current = viewRef.current;
+    if (!current || !canEdit) return;
+    const next = actions.reduce(reduceLocalDoodleHistory, current.history);
+    if (next === current.history) return;
+    commitView({ ...current, history: next });
+    if (next.present !== current.history.present) dispatchSync({ type: 'local-change' });
+  };
+
+  // Layer operations need the idle state; keep the pen on afterwards if it was on.
+  const applyIdle = (action: LocalDoodleHistoryAction) => {
+    applyActions(
+      history?.state === 'drawing'
+        ? [{ type: 'finish-drawing' }, action, { type: 'start-drawing' }]
+        : [action],
+    );
+  };
+
+  const handleCompleteStroke = (points: readonly DoodlePoint[]) => {
+    const present = viewRef.current?.history.present;
+    if (!present) return;
+    const strokeId = createLocalDoodleStrokeId(sessionId, sequenceRef.current);
+    if (!strokeId) return;
+    sequenceRef.current += 1;
+    const createdOrder = present.doodleLayer.strokes.reduce(
+      (highest, stroke) => Math.max(highest, stroke.createdOrder + 1),
+      0,
+    );
+    applyActions([{ stroke: { createdOrder, points, strokeId }, type: 'complete-stroke' }]);
+  };
+
+  const handlePlaceSticker = (stickerId: string) => {
+    const present = viewRef.current?.history.present;
+    if (!present) return;
+    const placementId = createLocalBundledStickerPlacementId(sessionId, sequenceRef.current);
+    if (!placementId) return;
+    sequenceRef.current += 1;
+    // Stickers are arranged with the pen off so taps select instead of drawing.
+    applyActions([
+      { type: 'finish-drawing' },
+      {
+        placement: {
+          placementId,
+          rotationDegrees: 0,
+          scale: provisionalStickerPlacement.initialScale,
+          stickerId,
+          x: provisionalStickerPlacement.initialX,
+          y: provisionalStickerPlacement.initialY,
+          zOrder: present.bundledStickerPlacements.length,
+        },
+        type: 'place-bundled-sticker',
+      },
+    ]);
+    setSelectedPlacementId(placementId);
+  };
+
+  const retry = () => {
+    if (retrying) return;
+    setRetrying(true);
+    api.acquirePageLock(pageId).then(
+      (result) => {
+        if (!mountedRef.current) return;
+        setRetrying(false);
+        applyAcquire(result);
+      },
+      () => {
+        if (!mountedRef.current) return;
+        setRetrying(false);
+        dispatchSync({ type: 'request-failed' });
+      },
+    );
+  };
+
+  const strokeCount = snapshot.doodleLayer.strokes.length;
+  const selectedPlacement = snapshot.bundledStickerPlacements.find(
+    (placement) => placement.placementId === selectedPlacementId,
+  );
+  const statusText = sync.saving
+    ? '保存しています'
+    : hasUnsaved
+      ? 'まだ保存されていません'
+      : savedOnce
+        ? '保存しました'
+        : undefined;
+
+  return (
+    <>
+      {photoUrl ? (
+        <DemoPageCanvas
+          accessibilityLabel={`${pageLabel}ページ。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${
+            canEdit
+              ? drawing
+                ? 'ペンで描けます。'
+                : 'Stickerをタップで選べます。'
+              : '編集できません。'
+          }`}
+          drawing={drawing}
+          onCompleteStroke={canEdit ? handleCompleteStroke : undefined}
+          onSelectPlacement={canEdit ? setSelectedPlacementId : undefined}
+          photoUri={photoUrl}
+          selectedPlacementId={canEdit ? selectedPlacementId : undefined}
+          snapshot={snapshot}
+          testID="group-editor-canvas"
+        />
+      ) : (
+        <PhotoPlaceholder />
+      )}
+
+      {statusText ? (
+        <Text
+          accessibilityLiveRegion="polite"
+          style={[demoStyles.context, styles.status]}
+          testID="group-editor-status"
+        >
+          {statusText}
+        </Text>
+      ) : null}
+
+      {sync.mode === 'acquiring' ? (
+        <Text accessibilityLiveRegion="polite" style={demoStyles.body}>
+          ページを確認しています
+        </Text>
+      ) : null}
+
+      {sync.mode === 'read-only' ? (
+        <ReadOnlyPanel
+          hasUnsaved={hasUnsaved}
+          onOpenReader={onOpenReader}
+          onReload={onReload}
+          onRetry={retry}
+          reason={sync.reason}
+          retrying={retrying}
+        />
+      ) : null}
+
+      {canEdit && history ? (
+        <>
+          <View style={demoStyles.row}>
+            <DemoButton
+              accessibilityHint={
+                drawing
+                  ? 'ペンをオフにして、画面をスクロールできるようにします。'
+                  : '写真の上に指やマウスで線を描けるようにします。'
+              }
+              label={drawing ? '描きおわる' : 'ペンで描く'}
+              onPress={() => applyActions([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])}
+              selected={drawing}
+              testID="group-editor-pen"
+            />
+            <DemoButton
+              disabled={history.past.length === 0}
+              label="もどす"
+              onPress={() => applyIdle({ type: 'undo' })}
+              testID="group-editor-undo"
+            />
+            <DemoButton
+              disabled={history.future.length === 0}
+              label="やりなおす"
+              onPress={() => applyIdle({ type: 'redo' })}
+              testID="group-editor-redo"
+            />
+            <DemoButton
+              accessibilityHint="このページの線をすべて消します。「もどす」で元に戻せます。"
+              disabled={strokeCount === 0}
+              label="線をぜんぶ消す"
+              onPress={() => applyIdle({ type: 'clear' })}
+              testID="group-editor-clear"
+            />
+          </View>
+          {drawing ? (
+            <Text style={demoStyles.body}>ペンがオンのあいだは画面をスクロールしません。</Text>
+          ) : null}
+
+          <View style={demoStyles.section}>
+            <Text style={demoStyles.context}>Sticker</Text>
+            <View style={demoStyles.row}>
+              {bundledStickerCatalog.map((definition) => (
+                <DemoButton
+                  key={definition.stickerId}
+                  label={`${stickerLabels[definition.graphicKey] ?? definition.label} を置く`}
+                  onPress={() => handlePlaceSticker(definition.stickerId)}
+                  testID={`group-editor-place-${definition.graphicKey}`}
+                />
+              ))}
+            </View>
+            {selectedPlacement ? (
+              <View style={demoStyles.row} testID="group-editor-sticker-controls">
+                {(
+                  [
+                    ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
+                    ['↑', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
+                    ['↓', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
+                    ['→', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
+                    ['大きく', 'Stickerを大きく', { direction: 'larger', type: 'scale-bundled-sticker' }],
+                    ['小さく', 'Stickerを小さく', { direction: 'smaller', type: 'scale-bundled-sticker' }],
+                    ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
+                    ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
+                  ] as const
+                ).map(([label, hint, action]) => (
+                  <DemoButton
+                    accessibilityHint={hint}
+                    key={hint}
+                    label={label}
+                    onPress={() =>
+                      applyIdle({
+                        ...action,
+                        placementId: selectedPlacement.placementId,
+                      } as LocalDoodleHistoryAction)
+                    }
+                    testID={`group-editor-sticker-${action.type}-${action.direction}`}
+                  />
+                ))}
+                <DemoButton
+                  accessibilityHint="このStickerをページからはがします。「もどす」で元に戻せます。"
+                  label="はがす"
+                  onPress={() => {
+                    applyIdle({
+                      placementId: selectedPlacement.placementId,
+                      type: 'remove-bundled-sticker',
+                    });
+                    setSelectedPlacementId(undefined);
+                  }}
+                  testID="group-editor-sticker-remove"
+                />
+              </View>
+            ) : snapshot.bundledStickerPlacements.length > 0 ? (
+              <Text style={demoStyles.body}>
+                ペンをオフにして、動かしたいStickerをタップしてください。
+              </Text>
+            ) : null}
+          </View>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function ReadOnlyPanel({
+  hasUnsaved,
+  onOpenReader,
+  onReload,
+  onRetry,
+  reason,
+  retrying,
+}: {
+  hasUnsaved: boolean;
+  onOpenReader: () => void;
+  onReload: () => void;
+  onRetry: () => void;
+  reason: 'locked-by-other' | 'lock-lost' | 'stale-revision' | 'completed' | 'offline' | undefined;
+  retrying: boolean;
+}) {
+  switch (reason) {
+    case 'completed':
+      return (
+        <View testID="group-editor-readonly-completed">
+          <DemoNotice role="alert">このZINEは完成しました。もう編集できません。</DemoNotice>
+          <View style={demoStyles.row}>
+            <DemoButton label="ZINEを読む" onPress={onOpenReader} testID="group-editor-open-reader" variant="primary" />
+          </View>
+        </View>
+      );
+    case 'lock-lost':
+    case 'stale-revision':
+      return (
+        <View testID="group-editor-readonly-lost">
+          <DemoNotice role="alert">
+            {hasUnsaved
+              ? 'このページの編集権がなくなりました。直前の変更は保存されていません。'
+              : 'このページの編集権がなくなりました。'}
+          </DemoNotice>
+          <View style={demoStyles.row}>
+            <DemoButton label="最新を読みこむ" onPress={onReload} testID="group-editor-reload" variant="primary" />
+          </View>
+        </View>
+      );
+    case 'offline':
+      return (
+        <View testID="group-editor-readonly-offline">
+          <DemoNotice role="alert">
+            {hasUnsaved
+              ? '通信できませんでした。変更は保存されていません。'
+              : '通信できませんでした。'}
+          </DemoNotice>
+          <View style={demoStyles.row}>
+            <DemoButton
+              disabled={retrying}
+              label={retrying ? '確認しています' : 'もう一度ためす'}
+              onPress={onRetry}
+              testID="group-editor-retry"
+              variant="primary"
+            />
+            {hasUnsaved ? (
+              <DemoButton label="最新を読みこむ" onPress={onReload} testID="group-editor-reload" />
+            ) : null}
+          </View>
+        </View>
+      );
+    default:
+      return (
+        <View testID="group-editor-readonly-locked">
+          <DemoNotice role="alert">ほかのメンバーがこのページを編集しています。</DemoNotice>
+          <View style={demoStyles.row}>
+            <DemoButton
+              disabled={retrying}
+              label={retrying ? '確認しています' : 'もう一度ためす'}
+              onPress={onRetry}
+              testID="group-editor-retry"
+              variant="primary"
+            />
+          </View>
+        </View>
+      );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Editor: pages, completion
+// ---------------------------------------------------------------------------
+
+export function GroupEditor({
+  context,
+  onBack,
+  onCompleted,
+  zineId,
+}: {
+  context: GroupScreenContext;
+  onBack: () => void;
+  onCompleted: () => void;
+  zineId: string;
+}) {
+  const { api, ensureUrls, groupId, memberId, urls } = context;
+  const live = useLiveData(async () => {
+    const bundle = await loadZineBundle(api, groupId, zineId);
+    ensureUrls(pagePhotoPaths(bundle));
+    return bundle;
+  }, pollIntervalMs);
+
+  const mountedRef = useRef(true);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [epoch, setEpoch] = useState(0);
+  const [pageUnsaved, setPageUnsaved] = useState(false);
+  const [pageDrawing, setPageDrawing] = useState(false);
+  const [approving, setApproving] = useState(false);
+  const [notice, setNotice] = useState<{ alert: boolean; text: string } | undefined>();
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const completed = live.data?.zine.status === 'completed';
+  useEffect(() => {
+    if (completed) onCompleted();
+  }, [completed, onCompleted]);
+
+  const reloadPage = useCallback(() => setEpoch((value) => value + 1), []);
+
+  if (live.status === 'loading') {
+    return <LoadingView label="ZINEを読みこんでいます" testID="group-editor-loading" />;
+  }
+  if (!live.data) {
+    return (
+      <View style={demoStyles.screen}>
+        <ErrorView
+          message={errorMessage(live.errorCode, 'load')}
+          onRetry={live.refresh}
+          testID="group-editor-error"
+        />
+        <View style={demoStyles.row}>
+          <DemoButton label="← ZINE一覧へ" onPress={onBack} testID="group-editor-back" variant="quiet" />
+        </View>
+      </View>
+    );
+  }
+
+  const { approvals, members, pages, posts, zine } = live.data;
+  if (completed) {
+    return <LoadingView label="完成したZINEを開いています" testID="group-editor-completed" />;
+  }
+  if (pages.length === 0) {
+    return (
+      <View style={demoStyles.screen}>
+        <DemoNotice role="alert">このZINEにはページがありません。</DemoNotice>
+        <View style={demoStyles.row}>
+          <DemoButton label="← ZINE一覧へ" onPress={onBack} testID="group-editor-back" variant="quiet" />
+        </View>
+      </View>
+    );
+  }
+
+  const index = Math.min(pageIndex, pages.length - 1);
+  const page = pages[index];
+  const post = posts.find((candidate) => candidate.id === page.postId);
+  const photoUrl = post ? urls[post.objectPath] : undefined;
+  const pageLabel = `${index + 1} / ${pages.length}`;
+  const summary = summarizeApprovals(approvals, members, zine.revision);
+  const iApproved = approvals.some(
+    (approval) => approval.memberId === memberId && approval.zineRevision === zine.revision,
+  );
+  const approvalLine =
+    summary.approved === 0
+      ? `${summary.required}人中0人が承認`
+      : `${summary.required}人中${summary.approved}人が承認（${summary.approvedNames.join('、')}）`;
+
+  const changePage = (nextIndex: number) => {
+    setNotice(undefined);
+    setPageIndex(nextIndex);
+  };
+
+  const approve = async () => {
+    if (approving || pageUnsaved) return;
+    setApproving(true);
+    setNotice(undefined);
+    try {
+      // Always approve the revision the Server has right now.
+      const zines = await api.listZines(groupId);
+      if (!mountedRef.current) return;
+      const fresh = zines.find((candidate) => candidate.id === zineId);
+      if (!fresh) {
+        setNotice({ alert: true, text: errorMessage('NOT_FOUND', 'approve') });
+        return;
+      }
+      if (fresh.status === 'completed') {
+        onCompleted();
+        return;
+      }
+      const result = await api.approveZine(fresh.id, fresh.revision);
+      if (!mountedRef.current) return;
+      if (result.status === 'completed' || result.reason === 'completed') {
+        onCompleted();
+        return;
+      }
+      if (result.reason === 'stale-revision') {
+        setNotice({
+          alert: true,
+          text: 'ZINEが更新されたため、もう一度確認してから承認してください。',
+        });
+      } else if (result.reason === 'editing-in-progress') {
+        setNotice({
+          alert: true,
+          text: 'ほかのメンバーが編集中のため、まだ承認できません。',
+        });
+      } else {
+        setNotice({
+          alert: false,
+          text: `承認しました。${result.required}人中${result.approved}人が承認しています。`,
+        });
+      }
+      await live.reload();
+    } catch (error) {
+      if (mountedRef.current) {
+        setNotice({ alert: true, text: errorMessage(errorCodeOf(error), 'approve') });
+      }
+    } finally {
+      if (mountedRef.current) setApproving(false);
+    }
+  };
+
+  return (
+    <ScrollView
+      contentContainerStyle={demoStyles.content}
+      scrollEnabled={!pageDrawing}
+      style={demoStyles.screen}
+      testID="group-editor"
+    >
+      <View style={styles.header}>
+        <DemoButton label="← ZINE一覧へ" onPress={onBack} testID="group-editor-back" variant="quiet" />
+        <Text style={demoStyles.context}>編集中・{pageLabel}</Text>
+      </View>
+      <Text accessibilityRole="header" style={[demoStyles.title, styles.title]}>
+        {zine.title}
+      </Text>
+
+      <PageSession
+        api={api}
+        key={`${page.id}:${epoch}`}
+        onDrawingChange={setPageDrawing}
+        onOpenReader={onCompleted}
+        onReload={reloadPage}
+        onUnsavedChange={setPageUnsaved}
+        page={page}
+        pageLabel={`${index + 1}`}
+        photoUrl={photoUrl}
+      />
+
+      <View style={[demoStyles.row, groupStyles.pager]}>
+        <DemoButton
+          disabled={index === 0}
+          label="前のページ"
+          onPress={() => changePage(index - 1)}
+          testID="group-editor-previous"
+        />
+        <Text style={groupStyles.pageLabel}>{pageLabel}</Text>
+        <DemoButton
+          disabled={index >= pages.length - 1}
+          label="次のページ"
+          onPress={() => changePage(index + 1)}
+          testID="group-editor-next"
+        />
+      </View>
+
+      <View style={demoStyles.section} testID="group-editor-approval">
+        <Text accessibilityRole="header" style={demoStyles.title}>
+          完成の承認
+        </Text>
+        <Text style={demoStyles.body}>
+          全員が承認すると、このZINEは完成して編集できなくなります。
+        </Text>
+        <Text accessibilityLiveRegion="polite" style={demoStyles.body} testID="group-editor-approvals">
+          {approvalLine}
+        </Text>
+        <Text style={demoStyles.body}>ページを変更すると、それまでの承認は取り消されます。</Text>
+        {pageUnsaved ? (
+          <Text style={demoStyles.body}>変更の保存が終わってから承認できます。</Text>
+        ) : null}
+        {notice ? (
+          <DemoNotice role={notice.alert ? 'alert' : 'text'} testID="group-editor-notice">
+            {notice.text}
+          </DemoNotice>
+        ) : null}
+        <View style={demoStyles.row}>
+          <DemoButton
+            disabled={approving || pageUnsaved || iApproved}
+            label={
+              iApproved
+                ? '承認しました'
+                : approving
+                  ? '承認しています'
+                  : 'このZINEの完成を承認する'
+            }
+            onPress={() => {
+              void approve();
+            }}
+            testID="group-editor-approve"
+            variant="primary"
+          />
+        </View>
+      </View>
+
+      <LiveStatus live={live} testID="group-editor-live" />
+    </ScrollView>
+  );
+}
+
+const { space } = prototypeTokens;
+
+const styles = StyleSheet.create({
+  header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  status: { color: demoColor.textSecondary, marginTop: space.sm },
+  title: { marginBottom: space.md, marginTop: space.sm },
+});

@@ -55,6 +55,8 @@ import {
   type TodayPreviewStateId,
 } from './src/mocks/preview';
 import { DemoApp } from './src/demo/DemoApp';
+import { GroupApp } from './src/group/GroupApp';
+import { isGroupApiConfigured } from './src/group/groupApi';
 import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
 import { LocalPreviewSwitcher } from './src/screens/LocalPreviewSwitcher';
@@ -62,14 +64,20 @@ import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 import { VisionCutoutPrototypeScreen } from './src/screens/VisionCutoutPrototypeScreen';
 
-// The web build is the single-device demo handed to first users. Native keeps
-// the M1 local mock preview until its photo input is wired.
+// The web build is the demo handed to first users: Group sharing when the
+// Server is configured, otherwise the single-device demo. EXPO_PUBLIC_7BAM_APP_MODE=solo
+// always keeps the single-device demo. Native keeps the M1 local mock preview
+// until its photo input is wired.
 const appMode =
   process.env.EXPO_PUBLIC_7BAM_APP_MODE ??
   (Platform.OS === 'web' ? 'demo' : 'mock');
 
 export default function App() {
-  return appMode === 'demo' ? <DemoApp /> : <LocalMockApp />;
+  if (appMode === 'solo') return <DemoApp />;
+  if (appMode === 'demo') {
+    return isGroupApiConfigured() ? <GroupApp /> : <DemoApp />;
+  }
+  return <LocalMockApp />;
 }
 
 function LocalMockApp() {
