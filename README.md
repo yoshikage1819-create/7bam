@@ -122,6 +122,12 @@ Reader、Group、Editorはそれぞれloading / ready / error / retryingをlocal
 
 これらは実通信、実Server、timer、component behavior testではない。source構造testは実render、tap、timer、Screen Reader behaviorを保証しない。M-001全体、visual、実機のDynamic Type、Safe Area、VoiceOver acceptanceは未完了であり、人間の視覚的受け入れ確認が必要である。
 
+### Local preview switcher（開発用）の範囲
+
+画面下部の破線で区切った開発用switcherから、Today / Group / Editor / Readerのlocal mockと各表示状態を切り替えられる。これはProductのNavigation、route、Screen階層、文言を確定するものではなく、`SCR-NAV-001`とExpo Router採否は未確定のままである。Vision Cutout prototypeは対象外とする。
+
+Editorの現在Pageのlock表示は、Doodleの編集可否を決める同じaccess stateから導出する。lock喪失、lease確認不能、Completedでは表示とDoodleの両方がread-onlyになる。実Server lock、lease、heartbeatには接続していないため、`TST-049`〜`TST-050`を完了扱いにしない。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。

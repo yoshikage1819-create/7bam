@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import {
   todayCameraPermissionMock,
@@ -6,6 +13,7 @@ import {
   todayThemeMock,
   todayTimezoneMock,
   type TodayCameraPermissionStatus,
+  type TodayOwnThemePostStatus,
   type TodayThemeStatus,
   type TodayTimezoneStatus,
 } from './src/mocks/today';
@@ -33,8 +41,22 @@ import {
   type LocalMockPreview,
   type ReaderPresentationState,
 } from './src/mocks/reader';
+import {
+  matchReaderPreviewState,
+  matchTodayPreviewState,
+  readerPreviewStateIds,
+  resolveReaderPreviewState,
+  screenStatusPreviewStateIds,
+  todayPreviewStateIds,
+  todayPreviewStates,
+  type LocalPreviewScreen,
+  type ReaderPreviewStateId,
+  type ReaderPreviewZine,
+  type TodayPreviewStateId,
+} from './src/mocks/preview';
 import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
+import { LocalPreviewSwitcher } from './src/screens/LocalPreviewSwitcher';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 import { VisionCutoutPrototypeScreen } from './src/screens/VisionCutoutPrototypeScreen';
@@ -46,6 +68,8 @@ export default function App() {
     useState(false);
   const [readerPresentationState, setReaderPresentationState] =
     useState<ReaderPresentationState>(readerMock.initialPresentationState);
+  const [readerPreviewZine, setReaderPreviewZine] =
+    useState<ReaderPreviewZine>('completed');
   const [groupScreenStatus, setGroupScreenStatus] =
     useState<GroupScreenStatus>(groupMock.initialScreenStatus);
   const [editorScreenStatus, setEditorScreenStatus] =
@@ -65,6 +89,10 @@ export default function App() {
   const [cameraPermissionStatus, setCameraPermissionStatus] =
     useState<TodayCameraPermissionStatus>(
       todayCameraPermissionMock.initialStatus,
+    );
+  const [ownThemePostStatus, setOwnThemePostStatus] =
+    useState<TodayOwnThemePostStatus>(
+      todayPostMock.initialOwnThemePostStatus,
     );
   const themeRetryTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined,
@@ -134,6 +162,7 @@ export default function App() {
   }, []);
 
   const handleOpenCompletedGroupZine = useCallback(() => {
+    setReaderPreviewZine('completed');
     setReaderPresentationState('ready');
     setLocalMockPreview('reader');
   }, []);
@@ -148,6 +177,50 @@ export default function App() {
 
   const handleEditorRetry = useCallback(() => {
     setEditorScreenStatus('retrying');
+  }, []);
+
+  const handleSelectPreviewScreen = useCallback(
+    (screen: LocalPreviewScreen) => {
+      setLocalMockPreview(screen);
+    },
+    [],
+  );
+
+  const handleSelectTodayPreviewState = useCallback((stateId: string) => {
+    if (!todayPreviewStateIds.includes(stateId as TodayPreviewStateId)) return;
+    // A pending mock retry must not overwrite the explicitly selected state.
+    for (const timeout of [
+      themeRetryTimeout,
+      timezoneRetryTimeout,
+      cameraPermissionRetryTimeout,
+    ]) {
+      if (timeout.current !== undefined) {
+        clearTimeout(timeout.current);
+        timeout.current = undefined;
+      }
+    }
+    const next = todayPreviewStates[stateId as TodayPreviewStateId];
+    setCameraPermissionStatus(next.cameraPermissionStatus);
+    setOwnThemePostStatus(next.ownThemePostStatus);
+    setThemeStatus(next.themeStatus);
+    setTimezoneStatus(next.timezoneStatus);
+  }, []);
+
+  const handleSelectGroupPreviewState = useCallback((stateId: string) => {
+    const next = screenStatusPreviewStateIds.find((id) => id === stateId);
+    if (next) setGroupScreenStatus(next);
+  }, []);
+
+  const handleSelectEditorPreviewState = useCallback((stateId: string) => {
+    const next = screenStatusPreviewStateIds.find((id) => id === stateId);
+    if (next) setEditorScreenStatus(next);
+  }, []);
+
+  const handleSelectReaderPreviewState = useCallback((stateId: string) => {
+    if (!readerPreviewStateIds.includes(stateId as ReaderPreviewStateId)) return;
+    const next = resolveReaderPreviewState(stateId as ReaderPreviewStateId);
+    setReaderPreviewZine(next.zine);
+    setReaderPresentationState(next.presentationState);
   }, []);
 
   const handleVisionCutoutPrototypeBack = useCallback(() => {
@@ -315,29 +388,47 @@ export default function App() {
     );
   }
 
+  const readerZine =
+    readerPreviewZine === 'not-completed'
+      ? readerMock.unavailableZine
+      : readerMock.completedZine;
+
+  let screen: ReactElement;
+  let previewStateIds: readonly string[];
+  let selectedPreviewStateId: string | undefined;
+  let handleSelectPreviewState: (stateId: string) => void;
+
   if (localMockPreview === 'reader') {
-    return (
+    previewStateIds = readerPreviewStateIds;
+    selectedPreviewStateId = matchReaderPreviewState({
+      presentationState: readerPresentationState,
+      zine: readerPreviewZine,
+    });
+    handleSelectPreviewState = handleSelectReaderPreviewState;
+    screen = (
       <ReaderScreen
         onBack={handleReaderBack}
         onRetry={handleReaderRetry}
         presentationState={readerPresentationState}
-        zine={readerMock.completedZine}
+        zine={readerZine}
       />
     );
-  }
-
-  if (localMockPreview === 'group') {
-    return (
+  } else if (localMockPreview === 'group') {
+    previewStateIds = screenStatusPreviewStateIds;
+    selectedPreviewStateId = groupScreenStatus;
+    handleSelectPreviewState = handleSelectGroupPreviewState;
+    screen = (
       <GroupScreen
         onOpenCompletedZine={handleOpenCompletedGroupZine}
         onRetry={handleGroupRetry}
         status={groupScreenStatus}
       />
     );
-  }
-
-  if (localMockPreview === 'editor') {
-    return (
+  } else if (localMockPreview === 'editor') {
+    previewStateIds = screenStatusPreviewStateIds;
+    selectedPreviewStateId = editorScreenStatus;
+    handleSelectPreviewState = handleSelectEditorPreviewState;
+    screen = (
       <EditorLockScreen
         doodleHistory={doodleHistory}
         onDoodleAcknowledgeSave={handleDoodleAcknowledgeSave}
@@ -366,18 +457,44 @@ export default function App() {
         screenStatus={editorScreenStatus}
       />
     );
+  } else {
+    previewStateIds = todayPreviewStateIds;
+    selectedPreviewStateId = matchTodayPreviewState({
+      cameraPermissionStatus,
+      ownThemePostStatus,
+      themeStatus,
+      timezoneStatus,
+    });
+    handleSelectPreviewState = handleSelectTodayPreviewState;
+    screen = (
+      <TodayPrePostScreen
+        cameraPermissionStatus={cameraPermissionStatus}
+        groupProgressStatus={todayPostMock.initialGroupProgressStatus}
+        onCameraPermissionRetry={handleCameraPermissionRetry}
+        onThemeRetry={handleThemeRetry}
+        onTimezoneRetry={handleTimezoneRetry}
+        ownThemePostStatus={ownThemePostStatus}
+        themeStatus={themeStatus}
+        timezoneStatus={timezoneStatus}
+      />
+    );
   }
 
   return (
-    <TodayPrePostScreen
-      cameraPermissionStatus={cameraPermissionStatus}
-      groupProgressStatus={todayPostMock.initialGroupProgressStatus}
-      onCameraPermissionRetry={handleCameraPermissionRetry}
-      onThemeRetry={handleThemeRetry}
-      onTimezoneRetry={handleTimezoneRetry}
-      ownThemePostStatus={todayPostMock.initialOwnThemePostStatus}
-      themeStatus={themeStatus}
-      timezoneStatus={timezoneStatus}
-    />
+    <View style={styles.root}>
+      <View style={styles.screen}>{screen}</View>
+      <LocalPreviewSwitcher
+        onSelectScreen={handleSelectPreviewScreen}
+        onSelectState={handleSelectPreviewState}
+        screen={localMockPreview}
+        selectedStateId={selectedPreviewStateId}
+        stateIds={previewStateIds}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  screen: { flex: 1 },
+});

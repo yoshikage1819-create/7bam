@@ -486,8 +486,9 @@ test('Today pre-post switch requires own completed Theme Post in source structur
   );
   assert.match(
     appSource,
-    /ownThemePostStatus={todayPostMock\.initialOwnThemePostStatus}/,
+    /useState<TodayOwnThemePostStatus>\(\s*todayPostMock\.initialOwnThemePostStatus,?\s*\)/,
   );
+  assert.match(appSource, /ownThemePostStatus={ownThemePostStatus}/);
   assert.match(
     gateSource,
     /const isOwnThemePostCompleted = ownThemePostStatus === 'completed'/,
@@ -619,7 +620,11 @@ test('Reader local mock is an explicit completed-only preview with Photo pages',
   );
   assert.match(appSource, /useState<LocalMockPreview>\(editorMock\.initialPreview\)/);
   assert.match(appSource, /localMockPreview === 'reader'/);
-  assert.match(appSource, /<ReaderScreen[\s\S]*zine={readerMock\.completedZine}/);
+  assert.match(appSource, /<ReaderScreen[\s\S]*zine={readerZine}/);
+  assert.match(
+    appSource,
+    /readerPreviewZine === 'not-completed'\s*\? readerMock\.unavailableZine\s*: readerMock\.completedZine/,
+  );
 });
 
 test('Reader, Group, and Editor local presentation states are connected without new timers in source structure', async () => {
