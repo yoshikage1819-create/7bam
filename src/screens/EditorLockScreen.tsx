@@ -15,10 +15,14 @@ import {
   type EditorLockStatus,
   type EditorScreenStatus,
 } from '../mocks/editor';
+import { deriveCurrentPageLock } from '../editor/currentPageLock';
 import {
   doodleMock,
 } from '../mocks/doodle';
-import type { LocalDoodleHistoryState } from '../mocks/doodleHistory';
+import {
+  createLocalDoodleHistoryState,
+  type LocalDoodleHistoryState,
+} from '../mocks/doodleHistory';
 import type { DoodleStroke } from '../doodle/strokeSchema';
 import type { BundledStickerPlacement } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
@@ -81,20 +85,7 @@ export function EditorLockScreen({
 }: EditorLockScreenProps) {
   const localDoodleHistory =
     doodleHistory ??
-    ({
-      access: {
-        leaseStatus: 'confirmed',
-        lockStatus: 'mine',
-        screenStatus: 'ready',
-        zineStatus: 'editing',
-      },
-      expectedRevision: 1,
-      future: [],
-      lastSavedSnapshot: doodleMock.initialSnapshot,
-      past: [],
-      present: doodleMock.initialSnapshot,
-      state: doodleMock.initialState,
-    } satisfies LocalDoodleHistoryState);
+    createLocalDoodleHistoryState({ snapshot: doodleMock.initialSnapshot });
   if (screenStatus === 'loading') {
     return <EditorLoadingState />;
   }
@@ -108,8 +99,19 @@ export function EditorLockScreen({
     );
   }
 
-  const currentPage = editorMock.pages.find(
+  const mockCurrentPage = editorMock.pages.find(
     (page) => page.id === editorMock.currentPageId,
+  );
+  // The lock shown for the current Page follows the same access state that gates Doodle editing.
+  const currentPage = mockCurrentPage
+    ? deriveCurrentPageLock(
+        mockCurrentPage,
+        editorMock.pages,
+        localDoodleHistory.access,
+      )
+    : undefined;
+  const pages = editorMock.pages.map((page) =>
+    currentPage && page.id === currentPage.id ? currentPage : page,
   );
 
   return (
@@ -134,7 +136,11 @@ export function EditorLockScreen({
             testID="editor-current-page"
           >
             <View
-              accessibilityLabel={editorMock.currentPageDescription}
+              accessibilityLabel={
+                currentPage === mockCurrentPage
+                  ? editorMock.currentPageDescription
+                  : currentPage.lockAccessibilityLabel
+              }
               accessibilityRole="summary"
               accessible
             >
@@ -180,7 +186,7 @@ export function EditorLockScreen({
           <Text accessibilityRole="header" style={styles.sectionTitle}>
             Page一覧
           </Text>
-          {editorMock.pages.map((page) => (
+          {pages.map((page) => (
             <View key={page.id} style={styles.pageRow} testID={`editor-page-${page.lockStatus}`}>
               <Text style={styles.pageLabel}>{page.pageLabel}</Text>
               <LockBadge page={page} />
