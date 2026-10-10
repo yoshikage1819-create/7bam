@@ -275,9 +275,10 @@ test('save with a stale revision is refused; the right revision bumps both revis
     ],
   });
 
-  // Without the lock nothing is saved.
-  const noLock = await api.savePage(free.id, free.revision, decoration);
-  assert.deepEqual(noLock, { reason: 'lock-lost', revision: free.revision, saved: false });
+  // A Page another Member holds cannot be saved.
+  const held = pages.find((page) => page.lockHolder);
+  const noLock = await api.savePage(held.id, held.revision, decoration);
+  assert.deepEqual(noLock, { reason: 'lock-lost', revision: held.revision, saved: false });
   assert.ok(mapSavePageResult(noLock));
 
   await api.acquirePageLock(free.id);

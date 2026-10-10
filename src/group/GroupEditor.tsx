@@ -61,6 +61,17 @@ function createEditorSessionId() {
 // Saves and lock releases still running for pages that were just left.
 const pendingPageExits = new Map<string, Promise<void>>();
 
+// Exits of one page are waited for together, so a later visit never takes the
+// lock while an earlier visit can still release it.
+function trackPageExit(pageId: string, exit: Promise<void>) {
+  const earlier = pendingPageExits.get(pageId) ?? Promise.resolve();
+  const all = Promise.all([earlier, exit]).then(() => undefined);
+  pendingPageExits.set(pageId, all);
+  void all.then(() => {
+    if (pendingPageExits.get(pageId) === all) pendingPageExits.delete(pageId);
+  });
+}
+
 function ignoreFailure() {
   // A lock that cannot be released simply expires after its short lease.
 }
@@ -111,8 +122,10 @@ function PageSession({
   const inFlightRef = useRef<
     { promise: Promise<SavePageResult | undefined>; snapshot: PageDecorationSnapshot } | undefined
   >(undefined);
+  const onSavedRef = useRef(onSaved);
   useEffect(() => {
     syncRef.current = sync;
+    onSavedRef.current = onSaved;
   });
   // The snapshot the Server refused as too large, until the Member changes it.
   const [rejected, setRejected] = useState<PageDecorationSnapshot | undefined>();
@@ -128,7 +141,9 @@ function PageSession({
   const canEdit = canEditPage(sync);
   const history = view?.history;
   const unsaved = view !== undefined && view.history.present !== view.confirmed;
-  const hasUnsaved = unsaved || sync.dirty;
+  // While editable, "dirty" can outlive a change that was undone before it
+  // was sent; only the snapshots decide then.
+  const hasUnsaved = unsaved || (sync.dirty && !canEdit);
   const drawing = canEdit && history?.state === 'drawing';
   // Unsaved local work stays visible; otherwise show what the Server has.
   const snapshot: PageDecorationSnapshot =
@@ -172,11 +187,12 @@ function PageSession({
     // Coming straight back to a page: let the earlier visit finish saving and
     // releasing first, so its release cannot undo the lock taken here.
     (pendingPageExits.get(pageId) ?? Promise.resolve())
-      .then(() => api.acquirePageLock(pageId))
+      .then(() => (cancelled ? undefined : api.acquirePageLock(pageId)))
       .then(
       (result) => {
+        if (!result) return;
         if (cancelled) {
-          api.releasePageLock(pageId).catch(ignoreFailure);
+          trackPageExit(pageId, api.releasePageLock(pageId).catch(ignoreFailure));
           return;
         }
         applyAcquire(result);
@@ -187,12 +203,7 @@ function PageSession({
     );
     return () => {
       cancelled = true;
-      const track = (exit: Promise<void>) => {
-        pendingPageExits.set(pageId, exit);
-        void exit.then(() => {
-          if (pendingPageExits.get(pageId) === exit) pendingPageExits.delete(pageId);
-        });
-      };
+      const track = (exit: Promise<void>) => trackPageExit(pageId, exit);
       const release = () => api.releasePageLock(pageId).catch(ignoreFailure);
       // A change made just before leaving has not been sent yet (saves wait a
       // moment to batch). Send it first, then give the lock back.
@@ -213,6 +224,10 @@ function PageSession({
             if (inFlight && inFlight.snapshot === pending) return undefined;
             if (previous && !previous.saved) return undefined;
             return api.savePage(pageId, previous ? previous.revision : leaving.revision, pending);
+          })
+          .then((result) => {
+            // The parent outlives this page: let it count the save as ours.
+            if (result?.saved) onSavedRef.current();
           })
           .catch(ignoreFailure)
           .then(release),
@@ -664,7 +679,11 @@ function ReadOnlyPanel({
     case 'completed':
       return (
         <View testID="group-editor-readonly-completed">
-          <DemoNotice role="alert">このZINEは完成しました。もう編集できません。</DemoNotice>
+          <DemoNotice role="alert">
+            {hasUnsaved
+              ? 'このZINEは完成しました。保存されていなかった直前の変更は、反映されていません。'
+              : 'このZINEは完成しました。もう編集できません。'}
+          </DemoNotice>
           <View style={demoStyles.row}>
             <DemoButton label="ZINEを読む" onPress={onOpenReader} testID="group-editor-open-reader" variant="primary" />
           </View>
@@ -846,6 +865,8 @@ export function GroupEditor({
     setApproving(true);
     setNotice(undefined);
     try {
+      // A page that was just left may still be saving its last change.
+      await pendingPageExits.get(page.id);
       // Approve only the revision shown on this screen: if another member
       // changed the ZINE in the meantime, show the new state first.
       const zines = await api.listZines(groupId);

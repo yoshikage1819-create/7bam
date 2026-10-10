@@ -440,7 +440,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         const reason =
           zine.status !== 'editing'
             ? 'completed'
-            : page.lockHolder !== fakeCurrentUserId
+            : page.lockHolder !== undefined && page.lockHolder !== fakeCurrentUserId
               ? 'lock-lost'
               : page.revision !== expectedRevision
                 ? 'stale-revision'
@@ -449,6 +449,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
 
         page.decoration = must(createPageDecorationSnapshot(decoration));
         page.revision += 1;
+        page.lockHolder = fakeCurrentUserId;
         page.lockExpiresAtMs = now() + lockLeaseMs;
         zine.revision += 1;
         for (let index = state.approvals.length - 1; index >= 0; index -= 1) {
