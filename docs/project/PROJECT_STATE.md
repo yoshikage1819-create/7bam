@@ -47,6 +47,17 @@ Maintain `DEC-043` as the completed local-only checkpoint for the first actual R
 - `DEC-041`: Group Homeから入る`SCR-EDT-001` Editor内Asset trayをβのGroup-scoped Photo選択境界として承認し、独立Asset Library画面・route・Product scopeと新しいScreen / Test / Work package IDを追加しない。
 - Page-local fixed-pen Doodle, shared 20-operation history, local revision/conflict mock, and SVG freehand slice.
 - 2026-10-10 Group sharing slice (code complete, NOT yet verified against a Server): by explicit Product Owner judgment (Group sharing within the one-week demo; a new Supabase project; anonymous sign-in plus one-time invite links instead of Email OTP for this demo; migrations applied directly to that new project; photos in a private bucket readable only by active Members of the same Group; an in-app notice instead of the formal REV-001 review; one editor per Page), `supabase/migrations/20261010000000_create_group_sharing_demo.sql` adds group details / members / invites / post columns / ZINEs / Pages with a 60-second Page lock / approvals / private Storage policies with SELECT-only RLS and SECURITY DEFINER write functions, `src/group` adds the client API and UI, and `scripts/group-sharing-integration.mjs` is a three-user (two Members, one outsider) negative test against the live project. The migrations are NOT applied yet (the automated apply was blocked and awaits the Product Owner), so the integration script and every network path are unexecuted. Deviations from canonical decisions that still need to be recorded or reversed: Email OTP (DEC-008 / 016) is not used, invites are not Email-recipient-bound (DEC-035), Completion uses currently active Members rather than a proposal-time snapshot and has no Primary Theme (DEC-010 / 013), there is no Page revision history, and Docker-local verification (DEC-038) is skipped. M2〜M4 remain unpassed.
+- 2026-10-10 afternoon demo polish slice (commits `3e9cdef`〜`f37291f`; implemented by Claude Code with Sonnet subagents at the Product Owner's direction "friends demo, modern UI, light animation"; verified only by unit tests, typecheck, lint, and web export unless stated in Verification Status):
+  - UI kit `src/ui/kit.tsx` (tokens, PressableScale, FadeInView, PopInView, Skeleton, Avatar / AvatarStack, Chip, ProgressSegments, ProgressBar, Confetti, Toast, FadeImage; honours reduced motion) and line icons `src/ui/icons.tsx`. These are demo-only values and do not confirm a brand palette; the provisional `src/theme/tokens.ts` is unchanged.
+  - Solo demo (`src/demo/DemoApp.tsx`, `DemoEditor.tsx`) and Group screens (`src/group/GroupApp.tsx`, `GroupOnboarding.tsx`, `GroupScreens.tsx`, `GroupEditor.tsx`, `groupUi.tsx`) restyled: icon tab bar, hero Today card, photo grid, ZINE cards, immersive dark Reader with page segments, tap left / right to turn pages, confetti when a completed ZINE opens.
+  - Bundled Sticker set extended from 2 to 11 fixed artworks (`src/stickers/stickerSchema.ts`, `stickerGraphics.ts`), still provisional fixtures with fixed colours and no palette. Stickers are dragged with one finger and resized / rotated with two; one gesture is one Undo step (`set-bundled-sticker-transform` in `src/mocks/doodleHistory.ts`). Pen lines are drawn smoothed (`pointsToSmoothSvgPath`); stored points are unchanged except that a finished stroke is compacted (`src/doodle/compactStroke.ts`: 4 decimals, near-duplicate points dropped).
+  - Reader "このページを画像で保存" renders photo, lines, and Stickers into one JPEG and hands it to the share sheet or downloads it (`src/demo/pageImage.ts`, `SavePageImageButton.tsx`). It exists only in the Reader (solo: any ZINE opened in the Reader; Group: completed ZINEs only).
+  - Group: 「みんなの今日」 feed of other members' posts for today on the Today tab; three-step explainer in onboarding; invite link can go through the phone's share sheet when available; approval applies only to the ZINE revision shown on screen (if another member changed it, the user is asked to look again).
+  - Group Editor robustness: a save whose response was lost is recognised as saved on retry (`resolveRetryAfterUnknownSave` in `src/group/groupLogic.ts`); a pending change is sent before the Page lock is released when leaving a page; a heartbeat answered during our own save no longer reports a stale revision.
+  - `save_page` in `supabase/migrations/20261010000000_create_group_sharing_demo.sql` now validates the decoration shape (exactly the two layers, bounded counts) and caps its size at 1,000,000 bytes. The migration is still NOT applied to any Supabase project.
+  - Group preview mode: `EXPO_PUBLIC_7BAM_APP_MODE=group-preview` runs the Group screens on an in-memory fake (`src/group/groupApiFake.ts`) with seeded members, posts, and ZINEs. Development aid only; data is lost on reload; never selected in a normal build.
+  - Web shell `public/index.html` (Japanese locale, safe areas, boot wordmark, no white flash), `public/manifest.json` and icons for "Add to Home Screen", top-level error boundary `src/ui/AppErrorBoundary.tsx`, and photo picking that decodes through an image element so phone photos keep their rotation.
+  - Hosting preparation: `app.config.js` (optional `SEVENBAM_WEB_BASE_URL` for subfolder hosts) and `scripts/build-web-demo.mjs` / `npm run build:web:demo` (`--mode demo|solo|group-preview`, `--base /repo`), which builds `dist-web/` with `.nojekyll` and `404.html`. Nothing has been deployed. This completes no M2〜M4 Test ID.
 - 2026-10-09 Web demo slice: by explicit Product Owner judgment (demo in friends' hands within about one week; web is acceptable if TestFlight is slow; commit and push approved), `react-native-web` / `react-dom` / `@expo/metro-runtime` were added and `src/demo` implements a single-device flow: daily Theme photo → Other → select photos → ZINE → fixed-pen Doodle and bundled Sticker → Complete → Reader, stored only in the browser's IndexedDB with no network calls. Web starts the demo; native keeps the M1 mock preview. Verified by unit tests and a manual Chrome run on desktop (sample photo, mouse drawing, sticker, completion, reload persistence); the real file / camera chooser, iOS Safari touch drawing, and accessibility on a device are not verified. It is not hosted or distributed yet, and it completes no M2〜M4 Test ID. Web as a platform is outside the iOS / TestFlight baseline and is not yet recorded as a Decision.
 - 2026-10-09 Phase 1-A (committed `e3e4f5f` / `4c3d551` / `6a7df39`): development-only preview switcher makes the Today / Group / Editor / Reader mocks and their presentation states reachable at runtime; the Editor current-Page lock display is derived from the same Doodle access state that gates editing; full lint now passes because `.tmp/**` is ignored. This is not Product navigation and does not decide `SCR-NAV-001` or Expo Router. By explicit Product Owner judgment on 2026-10-09, Claude Code performed this implementation instead of Codex; `AGENTS.md` OPS-CODEX-014 / DEC-045 have not yet been updated to record that change.
 - Provisional code-native bundled Sticker Placement sharing the Doodle history.
@@ -145,6 +156,13 @@ Maintain `DEC-043` as the completed local-only checkpoint for the first actual R
 5. Obtain explicit Product Owner acceptance before treating full rebuild of disposable `7bam-dev` as the recovery path. If all High findings are later resolved, keep apply、post-apply history read、and Database test as distinct approvals.
 6. Continue visual-designer review independently using the current local mocks and [`PROJECT_PROGRESS_PLAIN_LANGUAGE.md`](PROJECT_PROGRESS_PLAIN_LANGUAGE.md).
 
+Friends-demo track (2026-10-10, separate from the items above):
+
+7. Product Owner applies the migrations to the new Supabase project (`npx supabase db push --linked`) and confirms "Allow anonymous sign-ins" is on.
+8. Run `npm run test:integration`, fix failures, then walk the Group flow with two browser sessions.
+9. Product Owner creates the public hosting repository (or chooses another host); build with `npm run build:web:demo -- --base /<repo>` and publish `dist-web/`.
+10. Real-phone check: photo picker, drawing, Sticker drag / pinch, image saving, invite share.
+
 ## Active Decisions
 
 - `DEC-021` — current 7bam is isolated from old Mewri / old 7bam and their skills, handoffs, code, schemas, and prompts.
@@ -185,6 +203,15 @@ Maintain `DEC-043` as the completed local-only checkpoint for the first actual R
 - DEC-040 and `167b193` fix the initial static artifact contents. Local-only migration and pgTAP execution is complete, while linked/remote apply、linked Database test、forward-fix implementation、and Project rebuild remain separately gated.
 
 ## Verification Status
+
+2026-10-10 afternoon demo polish slice (HEAD `f37291f`):
+
+- Freshly executed: `node --test --test-isolation=none` — passed, 295 pass / 0 fail. `npm.cmd run typecheck` — passed. `npx eslint .` — passed. `node scripts/build-web-demo.mjs --mode solo` — built (writes only the Git-ignored `dist-web/`).
+- Migration dry run: all five migrations were applied to an in-process Postgres (PGlite, kept outside the repository, with minimal stand-ins for the Supabase `auth` and `storage` schemas), and about 45 permission / rule checks passed (outsider sees nothing, direct writes refused, lock / save / approve rules, invite single use). This is NOT a substitute for the real project: real Supabase auth, Storage, PostgREST, and RLS on `storage.objects` remain unverified. `scripts/group-sharing-integration.mjs` has still never been run. The PGlite run was not repeated in this documentation update.
+- Browser checks (desktop Chrome, local static server): solo demo Welcome → Today → post → Photos → create ZINE → Editor with Stickers was seen and looked right; Group preview Today and Photos (with the selection sheet) were seen; ZINE list, Group tab, and invite creation were confirmed through the DOM only.
+- NOT verified: Sticker drag / pinch / drawing after this slice's gesture rewrite (the browser window was hidden, so the canvas never received layout), image saving, share sheet, Reader, Group Editor and approval flow on screen, any real phone (iOS Safari / Android Chrome), the real photo picker, screen readers. Visual, Dynamic Type, Safe Area, and VoiceOver acceptance remain open.
+- Known open issues: closing the tab does not release a Page lock (it expires after 60 s); a save response arriving late after a heartbeat failure can confuse a newer save (rare, data safe); if the user keeps editing after a lost save, the retry is reported as stale; the governance document `AGENTS.md` still names Codex as the executor although the Product Owner switched implementation to Claude Code on 2026-10-09 (not edited, needs Owner decision); the deviations listed under the 2026-10-10 Group sharing slice (no email auth, invites not bound to a recipient, approvals by current members, no page history) are unchanged.
+- No M2〜M4 Test ID, actual RLS readiness (`NOT READY`), or Gate state changed; nothing was deployed, applied, or pushed by this documentation update.
 
 DEC-043 docs-only minimum Group identity read RLS checkpoint on 2026-08-28:
 
@@ -465,7 +492,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-09-08 JST
+2026-10-10 JST
 
 ## Latest Handoff
 

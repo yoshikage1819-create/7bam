@@ -1,8 +1,8 @@
 # 7bam Closed Beta Documentation
 
 **Status:** IMPLEMENTATION BASELINE  
-**Version:** 0.1.7
-**Last updated:** 2026-07-22
+**Version:** 0.1.8
+**Last updated:** 2026-10-10
 **Owner:** Founder / Product Owner  
 **Canonical responsibility:** 非エンジニア向け入口と現在地  
 **Related documents:** [文書索引](docs/INDEX.md)、[Codex作業規則](AGENTS.md)  
@@ -136,6 +136,22 @@ demoは、今日のThemeに写真を一枚投稿（その日の一枚目がTheme
 
 これはAuth、Group、Membership、Invite、共同編集、Page lock、Server保存、RLS、Storageを実装・検証するものではなく、M2〜M4のどのTest IDも完了扱いにしない。demoのThemeと文言、色、Sticker図形は暫定で、Brand / copyの確定ではない。実機iOS Safariでのcamera起動、touch描画、VoiceOver、Dynamic Typeは未確認である。
 
+### Group sharing demo（Web）の範囲
+
+2026-10-10のProduct Owner判断により、一週間以内の友人向けdemoにGroup共有を含めた。匿名sign-inと一回限りのInvite linkでGroupに入り、「みんなの今日」で他Memberの当日の投稿を見て、Page単位lock（60秒）の順番制EditorでZINEを作り、完成したZINEをReaderで読む。承認は画面に表示中のZINE revisionにだけ有効で、他のMemberが変更していた場合は見直しを求める。Invite linkは端末が対応していれば共有シートから送れる。DBは`supabase/migrations/20261010000000_create_group_sharing_demo.sql`、client APIとUIは`src/group`、負のintegration testは`scripts/group-sharing-integration.mjs`にある。
+
+`save_page`はdecorationが「固定Stickerの配置」と「Doodle layer」の二層だけで件数が上限内であることをServer側で検証し、サイズ上限は約1 MB（1,000,000 byte）である。この移行は**どのSupabase Projectにも未適用**であり、実Supabaseのauth、Storage、PostgREST、`storage.objects`のRLSは未確認である。`EXPO_PUBLIC_7BAM_APP_MODE=group-preview`は、種データ入りの端末内fake（`src/group/groupApiFake.ts`）でGroup画面を動かす開発補助であり、reloadでデータは消え、通常のbuildでは選ばれない。email認証なし、Inviteが受信者に結び付かない、承認が現在のMemberによる、Page履歴なし、は正本Decisionからの既知の逸脱で、`docs/project/PROJECT_STATE.md`に記録している。M2〜M4のTest IDは完了扱いにしない。
+
+### Demo UI・Editor操作の範囲
+
+`src/ui/kit.tsx`（token、PressableScale、FadeInView、PopInView、Skeleton、Avatar、Chip、ProgressSegments、Confetti、Toast、FadeImage等。reduced motionに従う）と`src/ui/icons.tsx`（線icon）で、一人用demoとGroup画面（icon付きtab bar、Today hero card、写真grid、ZINE card、暗い没入型Reader、Page progress、左右tapでページ送り、完成ZINEを開いた時のconfetti）を作り直した。これらの色・寸法はdemo専用の値であり、Brand paletteの確定ではない（暫定の`src/theme/tokens.ts`は変更していない）。
+
+固定Stickerは2種から11種になった（暫定fixture、固定色、paletteなし）。Stickerは指一本で移動、二本指で拡大縮小・回転でき、一回の操作がUndo一手になる。pen線は滑らかに描画し、保存点は変えずに、確定時にだけ4桁へ丸めて近接点を除く（`src/doodle/compactStroke.ts`）。Readerの「このページを画像で保存」は写真・線・Stickerを一枚のJPEGにして共有シートへ渡すかdownloadする（一人用はReaderで開いた全ZINE、Groupは完成ZINEのみ）。Web shell（`public/index.html`、`public/manifest.json`とicon）はホーム画面追加に対応し、最上位のerror boundaryと、撮影向きを保つ写真読込を備える。
+
+### Web demoのbuildと公開準備の範囲
+
+`app.config.js`は、subfolder公開用の任意の`SEVENBAM_WEB_BASE_URL`を受け取る。`npm.cmd run build:web:demo`（`scripts/build-web-demo.mjs`）は`--mode demo|solo|group-preview`と`--base /repo`を受け取り、`.nojekyll`と`404.html`を含む`dist-web/`を作る。**公開・deployは行っていない。**公開先のRepositoryまたはhostはProduct Ownerの判断待ちである。
+
 ### 確認済みcommand
 
 PowerShell / Windowsで次を実測した。
@@ -148,6 +164,16 @@ PowerShell / Windowsで次を実測した。
 | typecheck | `npm.cmd run typecheck` | 成功。Error 0 |
 | unit smoke test | `npm.cmd test` | 成功。4 tests passed |
 | non-destructive iOS bundle | `$env:EXPO_NO_TELEMETRY='1'; npm.cmd run build:ios` | 成功。584 modulesをbundleし`dist`へexport。生成物はGit除外 |
+
+2026-10-10にWeb demoの追加後、次を実測した。
+
+| Check | Command | Result |
+|---|---|---|
+| unit test | `node --test --test-isolation=none` | 成功。295 pass / 0 fail |
+| typecheck | `npm.cmd run typecheck` | 成功。Error 0 |
+| lint | `npx eslint .` | 成功。Error 0 |
+| Web export | `node scripts/build-web-demo.mjs --mode solo` | 成功。Git除外の`dist-web/`へ出力 |
+| Group integration test | `npm.cmd run test:integration` | **未実行**。Migration未適用のため、一度も実行していない |
 
 `npm audit`はCritical 0 / High 0 / Moderate 10。ModerateはExpo CLIが間接利用する`uuid` advisoryで、`npm audit fix --force`はExpo 46への破壊的downgradeを提示するため適用していない。Windows環境ではiOS Simulator / 実機表示とScreenshotは未検証で、M1のvisual acceptanceで確認する。
 
@@ -281,3 +307,4 @@ The move, scale, rotation, center, and local safety values are provisional local
 | 0.1.5 | 2026-07-21 | Recovery、Group操作、Platform Roleを確定し、Critical 0 / High 0とPHASE 6判定を反映 |
 | 0.1.6 | 2026-07-22 | DEC-022のDoodle / Sticker Editor計画と他作者再利用Gateを追加 |
 | 0.1.7 | 2026-07-22 | DEC-023のPage直接Doodle、固定Sticker、Photo切り抜き技術Gate、同一Group再利用境界を反映 |
+| 0.1.8 | 2026-10-10 | Web demoの現在地（Group sharing、Demo UI・Editor操作、build・公開準備）と実測commandを追加。Migration未適用・実機未確認を明記 |

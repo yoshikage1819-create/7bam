@@ -42,6 +42,8 @@ type DemoPageCanvasProps = {
 // readable on any photo without offering a color choice.
 const { outlineColor, outlineWidth, penColor, penWidth, stickerBorderWidth, stickerSizeRatio } =
   pageStyle;
+const drawWidth = pageStyle.referenceWidth;
+const drawHeight = pageStyle.referenceWidth / pageStyle.aspectRatio;
 const tapSelectRadius = 0.14;
 const tapMovementLimit = 0.02;
 
@@ -228,7 +230,7 @@ export function DemoPageCanvas({
         left.zOrder - right.zOrder ||
         left.placementId.localeCompare(right.placementId),
     );
-  const activePath = pointsToSmoothSvgPath(activePoints, bounds.width, bounds.height);
+  const activePath = pointsToSmoothSvgPath(activePoints, drawWidth, drawHeight);
 
   return (
     <View
@@ -256,38 +258,39 @@ export function DemoPageCanvas({
           source={{ uri: photoUri }}
           style={StyleSheet.absoluteFill}
         />
-        {hasBounds ? (
-          // Positioned explicitly: an unpositioned layer paints under the photo on web.
-          <View style={StyleSheet.absoluteFill}>
-            <Svg
-              accessible={false}
-              height="100%"
-              viewBox={`0 0 ${bounds.width} ${bounds.height}`}
-              width="100%"
-            >
-              {snapshot.doodleLayer.strokes.map((stroke) => (
-                <StrokePath
-                  d={pointsToSmoothSvgPath(stroke.points, bounds.width, bounds.height)}
-                  key={stroke.strokeId}
-                />
-              ))}
-              {activePath ? <StrokePath d={activePath} /> : null}
-              {orderedPlacements.map((placement) => (
-                <StickerGraphic
-                  height={bounds.height}
-                  key={placement.placementId}
-                  placement={
-                    preview?.placementId === placement.placementId
-                      ? { ...placement, ...preview }
-                      : placement
-                  }
-                  selected={placement.placementId === selectedPlacementId}
-                  width={bounds.width}
-                />
-              ))}
-            </Svg>
-          </View>
-        ) : null}
+        {/* Positioned explicitly: an unpositioned layer paints under the photo on web. */}
+        <View style={StyleSheet.absoluteFill}>
+          {/* Drawn in fixed Page units, so lines and Stickers keep the same
+              proportions at every size and need no measured layout. */}
+          <Svg
+            accessible={false}
+            height="100%"
+            preserveAspectRatio="none"
+            viewBox={`0 0 ${drawWidth} ${drawHeight}`}
+            width="100%"
+          >
+            {snapshot.doodleLayer.strokes.map((stroke) => (
+              <StrokePath
+                d={pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight)}
+                key={stroke.strokeId}
+              />
+            ))}
+            {activePath ? <StrokePath d={activePath} /> : null}
+            {orderedPlacements.map((placement) => (
+              <StickerGraphic
+                height={drawHeight}
+                key={placement.placementId}
+                placement={
+                  preview?.placementId === placement.placementId
+                    ? { ...placement, ...preview }
+                    : placement
+                }
+                selected={placement.placementId === selectedPlacementId}
+                width={drawWidth}
+              />
+            ))}
+          </Svg>
+        </View>
       </View>
     </View>
   );
