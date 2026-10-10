@@ -98,10 +98,12 @@ type PendingPhoto = { postId: string; uri: string };
 export function TodayTab({
   context,
   groupName,
+  onOpenGroup,
   onOpenPhotos,
 }: {
   context: GroupScreenContext;
   groupName: string;
+  onOpenGroup: () => void;
   onOpenPhotos: () => void;
 }) {
   const { api, ensureUrls, groupId, memberId, urls } = context;
@@ -345,6 +347,25 @@ export function TodayTab({
           ) : null}
         </FadeInView>
       )}
+
+      {/* A Group of one: inviting someone is what makes the rest worth doing. */}
+      {!pending && members.length === 1 ? (
+        <FadeInView style={demoStyles.card} testID="group-today-invite">
+          <Text style={groupStyles.sectionLabel}>まだ、あなただけのグループです</Text>
+          <Text style={demoStyles.body}>
+            友だちを招待すると、みんなの写真でZINEを作れます。
+          </Text>
+          <View style={groupStyles.stack}>
+            <DemoButton
+              icon="users"
+              label="友だちを招待する"
+              onPress={onOpenGroup}
+              testID="group-today-open-group"
+              variant="primary"
+            />
+          </View>
+        </FadeInView>
+      ) : null}
 
       {!pending ? (
         <View style={demoStyles.section} testID="group-today-others">

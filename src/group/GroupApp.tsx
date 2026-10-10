@@ -282,6 +282,7 @@ function GroupHome({
           <TodayTab
             context={context}
             groupName={group.name}
+            onOpenGroup={() => setRoute({ name: 'group' })}
             onOpenPhotos={() => setRoute({ name: 'photos' })}
           />
         ) : null}
