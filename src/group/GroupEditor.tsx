@@ -189,18 +189,18 @@ function PageSession({
     (pendingPageExits.get(pageId) ?? Promise.resolve())
       .then(() => (cancelled ? undefined : api.acquirePageLock(pageId)))
       .then(
-      (result) => {
-        if (!result) return;
-        if (cancelled) {
-          trackPageExit(pageId, api.releasePageLock(pageId).catch(ignoreFailure));
-          return;
-        }
-        applyAcquire(result);
-      },
-      () => {
-        if (!cancelled) dispatchSync({ type: 'request-failed' });
-      },
-    );
+        (result) => {
+          if (!result) return;
+          if (cancelled) {
+            trackPageExit(pageId, api.releasePageLock(pageId).catch(ignoreFailure));
+            return;
+          }
+          applyAcquire(result);
+        },
+        () => {
+          if (!cancelled) dispatchSync({ type: 'request-failed' });
+        },
+      );
     return () => {
       cancelled = true;
       const track = (exit: Promise<void>) => trackPageExit(pageId, exit);
