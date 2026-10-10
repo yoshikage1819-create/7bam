@@ -82,6 +82,7 @@ type PageSessionProps = {
   onReload: () => void;
   onSaved: () => void;
   onUnsavedChange: (unsaved: boolean) => void;
+  onZineChanged: () => void;
   page: GroupZinePage;
   pageLabel: string;
   photoUrl: string | undefined;
@@ -95,6 +96,7 @@ function PageSession({
   onReload,
   onSaved,
   onUnsavedChange,
+  onZineChanged,
   page,
   pageLabel,
   photoUrl,
@@ -310,8 +312,8 @@ function PageSession({
   // again; ask for fresh data so the Reader opens right away.
   const completedHere = sync.mode === 'read-only' && sync.reason === 'completed';
   useEffect(() => {
-    if (completedHere) onSaved();
-  }, [completedHere, onSaved]);
+    if (completedHere) onZineChanged();
+  }, [completedHere, onZineChanged]);
 
   useEffect(
     () => () => {
@@ -766,7 +768,24 @@ export function GroupEditor({
   const reloadPage = useCallback(() => setEpoch((value) => value + 1), []);
   // After our own save the ZINE revision and approvals on screen are out of date.
   const reloadLive = live.reload;
+  const handleZineChanged = useCallback(() => {
+    void reloadLive();
+  }, [reloadLive]);
+  // Each save of ours raises the ZINE revision by one. Counting them lets an
+  // approval right after our own edit go through before the reload lands,
+  // while a change by someone else is still noticed.
+  const shownRevisionRef = useRef<number | undefined>(undefined);
+  const ownSavesRef = useRef({ base: -1, count: 0 });
+  useEffect(() => {
+    shownRevisionRef.current = live.data?.zine.revision;
+  });
   const handleSaved = useCallback(() => {
+    const shown = shownRevisionRef.current;
+    if (shown !== undefined) {
+      const own = ownSavesRef.current;
+      ownSavesRef.current =
+        own.base === shown ? { base: shown, count: own.count + 1 } : { base: shown, count: 1 };
+    }
     void reloadLive();
   }, [reloadLive]);
 
@@ -840,10 +859,12 @@ export function GroupEditor({
         onCompleted();
         return;
       }
-      if (fresh.revision !== zine.revision) {
+      const own = ownSavesRef.current;
+      const seenRevision = own.base === zine.revision ? zine.revision + own.count : zine.revision;
+      if (fresh.revision !== seenRevision) {
         setNotice({
           alert: true,
-          text: 'ほかのメンバーがZINEを変更しました。最新の内容を確認してから承認してください。',
+          text: 'ZINEが更新されました。最新の内容を確認してから、もう一度承認してください。',
         });
         reloadPage();
         await live.reload();
@@ -974,6 +995,7 @@ export function GroupEditor({
       onOpenReader={onCompleted}
       onReload={reloadPage}
       onSaved={handleSaved}
+      onZineChanged={handleZineChanged}
       onUnsavedChange={setPageUnsaved}
       page={page}
       pageLabel={`${index + 1}`}
