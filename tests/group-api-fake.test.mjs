@@ -429,3 +429,12 @@ test('creating a ZINE again with the same id returns the same ZINE', async () =>
   assert.equal(zines.filter((zine) => zine.id === zineId).length, 1);
   assert.equal((await api.listZinePages(zineId)).length, 1);
 });
+
+test('an empty preview starts with no Group and can create one', async () => {
+  const api = createFakeGroupApi({ delayMs: 0, startEmpty: true });
+  assert.deepEqual(await api.listGroups(), []);
+  const groupId = await api.createGroup({ displayName: 'あ', name: 'はじめて', timezone: 'Asia/Tokyo' });
+  assert.equal((await api.listGroups()).length, 1);
+  assert.equal((await api.listMembers(groupId)).length, 1);
+  assert.deepEqual(await api.listPosts(groupId), []);
+});

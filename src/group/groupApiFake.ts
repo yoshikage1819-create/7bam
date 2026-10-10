@@ -30,6 +30,8 @@ export type FakeGroupApiOptions = {
   // Artificial latency per call so loading states are visible.
   delayMs?: number;
   now?: () => number;
+  // No Group yet: the first-run screens are shown.
+  startEmpty?: boolean;
 };
 
 export const fakeCurrentUserId = fixedUuid(1);
@@ -90,8 +92,14 @@ type FakeState = {
 let sharedFake: GroupApi | undefined;
 
 // One instance for the page lifetime, so every screen sees the same data.
+// Opening the preview with ?preview=new starts with no Group at all, which
+// shows the first-run screens (create a Group, then invite).
 export function getFakeGroupApi(): GroupApi {
-  sharedFake ??= createFakeGroupApi();
+  const startEmpty =
+    typeof window !== 'undefined' &&
+    typeof window.location?.search === 'string' &&
+    new URLSearchParams(window.location.search).get('preview') === 'new';
+  sharedFake ??= createFakeGroupApi({ startEmpty });
   return sharedFake;
 }
 
@@ -101,8 +109,20 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
     createPhoto = createSamplePhoto,
     delayMs = 150,
     now = () => Date.now(),
+    startEmpty = false,
   } = options;
-  const state = createSeed(now());
+  const state: FakeState = startEmpty
+    ? {
+        approvals: [],
+        groups: [],
+        invites: [],
+        pages: [],
+        photoSeeds: new Map(),
+        photos: new Map(),
+        posts: [],
+        zines: [],
+      }
+    : createSeed(now());
 
   async function run<T>(work: () => T): Promise<T> {
     if (delayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
