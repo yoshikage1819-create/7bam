@@ -255,14 +255,25 @@ function PageSession({
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') beat();
     };
+    // Closing the tab or leaving the browser gives the Page back at once
+    // instead of holding it until the lease runs out. Coming back renews it.
+    const handlePageHide = () => {
+      api.releasePageLock(pageId).catch(ignoreFailure);
+    };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', handleVisibility);
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('pagehide', handlePageHide);
     }
     return () => {
       cancelled = true;
       clearInterval(timer);
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', handleVisibility);
+      }
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('pagehide', handlePageHide);
       }
     };
   }, [api, canEdit, pageId]);

@@ -128,7 +128,10 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
   if (upstream?.aborted) controller.abort();
   upstream?.addEventListener('abort', forwardAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
-  return fetch(input, { ...init, signal: controller.signal })
+  // Giving a Page lock back must survive the tab being closed.
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const keepalive = url.endsWith('/rpc/release_page_lock') ? true : init?.keepalive;
+  return fetch(input, { ...init, keepalive, signal: controller.signal })
     .catch((error: unknown) => {
       if (controller.signal.aborted && !upstream?.aborted) {
         throw new TypeError('request timed out');
