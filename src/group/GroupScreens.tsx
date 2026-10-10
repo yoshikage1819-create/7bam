@@ -42,6 +42,7 @@ import {
   errorMessage,
   formatMonthDay,
   inviteNoticeText,
+  selectOthersTodayPosts,
   summarizeThemeProgress,
 } from './groupLogic';
 import {
@@ -50,6 +51,7 @@ import {
   GroupHeader,
   LiveStatus,
   LoadingView,
+  OthersPostItem,
   PhotoPlaceholder,
   PostTile,
   createUuid,
@@ -106,10 +108,9 @@ export function TodayTab({
       api.listPosts(groupId),
       api.listMembers(groupId),
     ]);
+    // Own posts and the other Members' posts of today are both shown here.
     ensureUrls(
-      posts
-        .filter((post) => post.localDate === today && post.authorId === memberId)
-        .map((post) => post.objectPath),
+      posts.filter((post) => post.localDate === today).map((post) => post.objectPath),
     );
     return { members, posts, today };
   }, refreshIntervalMs);
@@ -142,6 +143,7 @@ export function TodayTab({
     (post) => post.authorId === memberId && post.localDate === today,
   );
   const hasThemePost = myPosts.some((post) => post.kind === 'theme');
+  const othersToday = selectOthersTodayPosts(posts, today, memberId);
   const busy = status !== 'idle';
 
   const preparePhoto = (uri: string | undefined) => {
@@ -273,8 +275,9 @@ export function TodayTab({
           ) : null}
           {heroPost ? (
             <View testID="group-today-mine">
+              {/* Right after posting, the notice above is the one confirmation. */}
               <Text style={groupStyles.sectionTitle}>
-                {hasThemePost ? '今日のTheme Postを投稿しました' : '今日の投稿'}
+                {hasThemePost && !lastKind ? '今日のTheme Postを投稿しました' : '今日の投稿'}
               </Text>
               <PostTile large post={heroPost} url={urls[heroPost.objectPath]} />
               {otherPosts.length > 0 ? (
@@ -339,6 +342,31 @@ export function TodayTab({
           ) : null}
         </FadeInView>
       )}
+
+      {!pending ? (
+        <View style={demoStyles.section} testID="group-today-others">
+          <Text accessibilityRole="header" style={groupStyles.sectionTitle}>
+            みんなの今日
+          </Text>
+          {othersToday.length > 0 ? (
+            othersToday.map((other, index) => (
+              <FadeInView delay={Math.min(index * 60, 300)} key={other.id}>
+                <OthersPostItem
+                  authorName={nameOf(members, other.authorId) ?? 'メンバー'}
+                  post={other}
+                  url={urls[other.objectPath]}
+                />
+              </FadeInView>
+            ))
+          ) : (
+            <Text style={groupStyles.feedEmpty}>
+              {myPosts.length > 0
+                ? 'ほかのメンバーの投稿を待っています。'
+                : 'まだだれも投稿していません。最初の一枚をどうぞ。'}
+            </Text>
+          )}
+        </View>
+      ) : null}
 
       {posts.length > 0 && !pending ? (
         <View style={groupStyles.stack}>

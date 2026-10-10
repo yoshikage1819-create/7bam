@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { demoProfileNameMaxLength } from '../demo/demoState';
 import { DemoButton, DemoNotice, demoStyles } from '../demo/demoUi';
+import { Icon, type IconName } from '../ui/icons';
 import { FadeInView, ui } from '../ui/kit';
 import type { GroupApi } from './groupApi';
 import {
@@ -32,6 +33,30 @@ function Wordmark({ caption }: { caption: string }) {
         <View style={onboardStyles.wordmarkDot} />
       </View>
       <Text style={groupStyles.onboardCaption}>{caption}</Text>
+    </View>
+  );
+}
+
+const howItWorksSteps: readonly { icon: IconName; text: string }[] = [
+  { icon: 'camera', text: '毎日のテーマで、写真を一枚。' },
+  { icon: 'book', text: 'たまった写真で、みんなのZINEを作る。' },
+  { icon: 'sparkle', text: '全員がOKしたら、ZINEの完成。' },
+];
+
+// Three short lines under the intro. The icons are decoration only.
+function HowItWorks() {
+  return (
+    <View style={onboardStyles.steps} testID="group-onboarding-steps">
+      {howItWorksSteps.map((step, index) => (
+        <FadeInView delay={90 + index * 30} key={step.icon}>
+          <View style={onboardStyles.step}>
+            <View accessible={false} style={onboardStyles.stepCircle}>
+              <Icon color={ui.color.accent} name={step.icon} size={18} />
+            </View>
+            <Text style={onboardStyles.stepText}>{step.text}</Text>
+          </View>
+        </FadeInView>
+      ))}
     </View>
   );
 }
@@ -108,6 +133,7 @@ export function JoinScreen({
           毎日のテーマで写真を一枚ずつ投稿して、みんなで小さなZINEにまとめます。ニックネームを決めて、参加してください。
         </Text>
       </FadeInView>
+      <HowItWorks />
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
       </FadeInView>
@@ -196,6 +222,7 @@ export function StartScreen({
           小さなグループをつくって、その日のテーマで写真を一枚ずつ投稿します。たまった写真から、みんなでZINEを作れます。
         </Text>
       </FadeInView>
+      <HowItWorks />
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
       </FadeInView>
@@ -240,6 +267,23 @@ export function StartScreen({
 }
 
 const onboardStyles = StyleSheet.create({
+  step: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 32 },
+  stepCircle: {
+    alignItems: 'center',
+    backgroundColor: ui.color.accentSoft,
+    borderRadius: 16,
+    height: 32,
+    justifyContent: 'center',
+    width: 32,
+  },
+  steps: { gap: 8, marginTop: 16 },
+  stepText: {
+    color: ui.color.ink,
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    lineHeight: 20,
+  },
   wordmark: {
     color: ui.color.ink,
     fontSize: 56,

@@ -16,6 +16,7 @@ import { Icon, type IconName } from '../ui/icons';
 import {
   Avatar,
   AvatarStack,
+  Chip,
   FadeImage,
   PopInView,
   PressableScale,
@@ -572,6 +573,42 @@ export function PostTile({
   );
 }
 
+// One Member's photo in the "みんなの今日" feed: who, which kind, then the photo.
+// The whole item is a single labelled element; the photo stays inside the group.
+export function OthersPostItem({
+  authorName,
+  post,
+  url,
+}: {
+  authorName: string;
+  post: GroupPost;
+  url: string | undefined;
+}) {
+  const kindLabel = post.kind === 'theme' ? 'Theme' : 'Other';
+  return (
+    <View
+      accessibilityLabel={`${authorName}さんの今日の写真、${kindLabel}`}
+      accessibilityRole="image"
+      accessible
+      style={groupStyles.feedItem}
+      testID="group-today-other-post"
+    >
+      <View style={groupStyles.feedHeader}>
+        <Avatar name={authorName} seed={post.authorId} size={32} />
+        <Text numberOfLines={1} style={groupStyles.feedName}>
+          {authorName}
+        </Text>
+        <Chip label={kindLabel} tone={post.kind === 'theme' ? 'accent' : 'neutral'} />
+      </View>
+      {url ? (
+        <FadeImage style={groupStyles.feedPhoto} uri={url} />
+      ) : (
+        <Skeleton style={groupStyles.feedPhoto} />
+      )}
+    </View>
+  );
+}
+
 const { space, type } = prototypeTokens;
 
 const monospace = Platform.select({
@@ -634,6 +671,22 @@ export const groupStyles = StyleSheet.create({
   },
   errorCompact: { alignItems: 'flex-start' },
   errorNotice: { maxWidth: 420, width: '100%' },
+  feedEmpty: { color: ui.color.inkMuted, ...type.body },
+  feedHeader: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.sm,
+    marginBottom: space.sm,
+    minHeight: 36,
+  },
+  feedItem: { marginTop: space.md },
+  feedName: { color: ui.color.ink, flexShrink: 1, fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  feedPhoto: {
+    aspectRatio: 3 / 4,
+    backgroundColor: ui.color.skeleton,
+    borderRadius: ui.radius.photo,
+    width: '100%',
+  },
   field: { marginTop: space.md },
   fieldLabel: {
     color: ui.color.inkMuted,
@@ -728,7 +781,7 @@ export const groupStyles = StyleSheet.create({
     borderRadius: 16,
     color: ui.color.ink,
     fontFamily: monospace,
-    fontSize: 13,
+    fontSize: 16,
     lineHeight: 20,
     minHeight: 96,
     paddingHorizontal: space.md,

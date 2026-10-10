@@ -12,6 +12,7 @@ import {
   privacyNoticeText,
   reduceEditorSync,
   resolveRetryAfterUnknownSave,
+  selectOthersTodayPosts,
   summarizeApprovals,
   summarizeThemeProgress,
 } from '../src/group/groupLogic.ts';
@@ -106,6 +107,36 @@ test('summarizeThemeProgress counts Members who posted a Theme today without nam
     '4人中0人が今日のTheme Postを投稿',
   );
   assert.equal(summarizeThemeProgress([], [], '2026-10-10').memberCount, 0);
+});
+
+test('selectOthersTodayPosts keeps only other Members posts from today, newest first', () => {
+  const at = (authorId, localDate, createdAt, id) => ({ ...post(authorId, 'theme', localDate, id), createdAt });
+  const posts = [
+    at(userA, '2026-10-10', '2026-10-10T09:00:00Z', 'mine'),
+    at(userB, '2026-10-10', '2026-10-10T08:00:00Z', 'older'),
+    at(userC, '2026-10-10', '2026-10-10T10:30:00Z', 'newest'),
+    at(userB, '2026-10-09', '2026-10-09T23:00:00Z', 'yesterday'),
+    at(userD, '2026-10-10', '2026-10-10T09:30:00+00:00', 'middle'),
+  ];
+  const input = [...posts];
+
+  assert.deepEqual(
+    selectOthersTodayPosts(posts, '2026-10-10', userA).map((item) => item.id),
+    ['newest', 'middle', 'older'],
+  );
+  // The input list is not reordered.
+  assert.deepEqual(posts, input);
+  // The viewer is the only author filtered out; another viewer sees the first post.
+  assert.deepEqual(
+    selectOthersTodayPosts(posts, '2026-10-10', userB).map((item) => item.id),
+    ['newest', 'middle', 'mine'],
+  );
+  assert.deepEqual(selectOthersTodayPosts(posts, '2026-10-11', userA), []);
+  assert.deepEqual(selectOthersTodayPosts([], '2026-10-10', userA), []);
+  assert.deepEqual(
+    selectOthersTodayPosts([at(userA, '2026-10-10', '2026-10-10T09:00:00Z', 'only')], '2026-10-10', userA),
+    [],
+  );
 });
 
 test('summarizeApprovals counts only approvals at the current revision', () => {

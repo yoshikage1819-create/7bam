@@ -124,6 +124,26 @@ export function summarizeThemeProgress(
   };
 }
 
+// Today's posts by Members other than the viewer, newest first. Time is the
+// only order: nothing here ranks, counts, or names who has not posted.
+export function selectOthersTodayPosts(
+  posts: readonly GroupPost[],
+  today: string,
+  memberId: string,
+): GroupPost[] {
+  return posts
+    .filter((post) => post.localDate === today && post.authorId !== memberId)
+    .sort((left, right) => {
+      const leftTime = Date.parse(left.createdAt);
+      const rightTime = Date.parse(right.createdAt);
+      if (Number.isFinite(leftTime) && Number.isFinite(rightTime) && leftTime !== rightTime) {
+        return rightTime - leftTime;
+      }
+      const byText = right.createdAt.localeCompare(left.createdAt);
+      return byText !== 0 ? byText : right.id.localeCompare(left.id);
+    });
+}
+
 // An approval only counts for the revision it was given on.
 export function summarizeApprovals(
   approvals: readonly GroupApproval[],
