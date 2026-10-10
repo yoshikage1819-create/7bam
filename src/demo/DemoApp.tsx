@@ -14,6 +14,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
@@ -51,7 +52,7 @@ import {
   type DemoZine,
 } from './demoState';
 import { loadDemoState, saveDemoState } from './demoStorage';
-import { DemoButton, DemoNotice, demoColor, demoStyles } from './demoUi';
+import { DemoButton, DemoNotice, demoColor, demoStyles, fittedReaderWidth } from './demoUi';
 import {
   createSamplePhoto,
   isPhotoSourceAvailable,
@@ -871,6 +872,7 @@ function Reader({
   const photo = photos.find((candidate) => candidate.id === page.photoId);
   const goPrevious = () => setPageIndex((index) => Math.max(0, index - 1));
   const goNext = () => setPageIndex((index) => Math.min(lastIndex, index + 1));
+  const readerWidth = fittedReaderWidth(useWindowDimensions());
 
   return (
     <View style={styles.readerScreen}>
@@ -895,7 +897,7 @@ function Reader({
           </Text>
         </View>
         {photo ? (
-          <View style={styles.readerPage}>
+          <View style={[styles.readerPage, { alignSelf: 'center', width: readerWidth }]}>
             <DemoPageCanvas
               accessibilityLabel={`${zine.title}、${zine.pages.length}ページ中${pageIndex + 1}ページ目`}
               photoUri={photo.uri}

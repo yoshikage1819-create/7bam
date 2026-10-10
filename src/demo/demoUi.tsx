@@ -159,6 +159,14 @@ export function fittedCanvasWidth(
   return Math.max(200, Math.min(contentWidth, (window.height - reserved) * 0.75));
 }
 
+// Reader: leaves room for the title bar, the pager and the save button.
+const reservedHeightInReader = 230;
+
+export function fittedReaderWidth(window: { height: number; width: number }) {
+  const contentWidth = Math.min(window.width, contentMaxWidth) - 2 * space.lg;
+  return Math.max(200, Math.min(contentWidth, (window.height - reservedHeightInReader) * 0.75));
+}
+
 export const demoStyles = StyleSheet.create({
   screen: { backgroundColor: color.todayThemeSurface, flex: 1 },
   content: {

@@ -7,13 +7,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
 import { SavePageImageButton } from '../demo/SavePageImageButton';
 import { demoZineMaxPages, themeForLocalDate } from '../demo/demoState';
-import { DemoButton, DemoNotice, demoStyles } from '../demo/demoUi';
+import { DemoButton, DemoNotice, demoStyles, fittedReaderWidth } from '../demo/demoUi';
 import { createSamplePhoto, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
 import { Icon } from '../ui/icons';
 import {
@@ -935,6 +936,7 @@ export function GroupReader({
     return bundle;
   }, 0);
   const [pageIndex, setPageIndex] = useState(0);
+  const readerWidth = fittedReaderWidth(useWindowDimensions());
 
   if (live.status === 'loading') {
     return <LoadingView label="ZINEを読みこんでいます" testID="group-reader-loading" />;
@@ -995,7 +997,7 @@ export function GroupReader({
             {zine.title}
           </Text>
         </View>
-        <FadeInView style={groupStyles.readerCanvas}>
+        <FadeInView style={[groupStyles.readerCanvas, { alignSelf: 'center', width: readerWidth }]}>
           {url ? (
             <DemoPageCanvas
               accessibilityLabel={`${zine.title}、${pages.length}ページ中${current + 1}ページ目`}

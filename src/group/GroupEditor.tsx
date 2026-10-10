@@ -306,6 +306,13 @@ function PageSession({
     onUnsavedChange(sync.saving || hasUnsaved);
   }, [hasUnsaved, onUnsavedChange, sync.saving]);
 
+  // The lock answer can report completion before the ZINE list is polled
+  // again; ask for fresh data so the Reader opens right away.
+  const completedHere = sync.mode === 'read-only' && sync.reason === 'completed';
+  useEffect(() => {
+    if (completedHere) onSaved();
+  }, [completedHere, onSaved]);
+
   useEffect(
     () => () => {
       onUnsavedChange(false);
