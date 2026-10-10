@@ -212,6 +212,14 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+2026-10-10 evening, first run against the real Server (HEAD `a6c0ade`, new Supabase project, migrations applied by the Product Owner with `npx supabase db push --linked`):
+
+- `npx supabase migration list --linked`: all five migrations are applied.
+- `node scripts/group-sharing-integration.mjs`: 37 passed, 0 failed (three anonymous users; outsider sees nothing, direct writes refused, Storage upload and read limited to the Group, lock / save / approve rules, completion). Anonymous sign-in was already enabled.
+- Two-member walk-through of the real demo build (`--mode demo`, headless Chrome with touch emulation, two separate browser contexts, 390x760): A creates a Group and posts → A creates an invite → B opens the invite link, joins, and sees A's photo → B posts → A makes a ZINE from both photos, places a Sticker, and it is saved → B sees A's Page as being edited by another Member and edits Page 2 → both approve → the Reader opens for both with both Pages decorated. No console errors.
+- This left test data in the project (the walk-through Group and the integration test's Groups, posts, photos, and anonymous users); there is no delete path in the demo.
+- Still NOT verified: any real phone (photo picker, real fingers, share sheet), in-app browsers, hosting under a public URL.
+
 2026-10-10 afternoon demo polish slice (HEAD `f37291f`):
 
 - Freshly executed: `node --test --test-isolation=none` — passed, 295 pass / 0 fail. `npm.cmd run typecheck` — passed. `npx eslint .` — passed. `node scripts/build-web-demo.mjs --mode solo` — built (writes only the Git-ignored `dist-web/`).
