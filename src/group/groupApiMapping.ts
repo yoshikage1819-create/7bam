@@ -10,7 +10,8 @@ import {
 export const maxJpegBytes = 1_000_000;
 
 export type GroupSummary = { id: string; name: string; timezone: string };
-export type GroupMember = { memberId: string; displayName: string };
+// avatarPath is the Storage path of the Member's icon photo, when they set one.
+export type GroupMember = { memberId: string; displayName: string; avatarPath?: string };
 export type GroupPost = {
   id: string;
   groupId: string;
@@ -75,6 +76,12 @@ export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && uuidPattern.test(value);
 }
 
+// <group uuid>/<object uuid>, the only shape the photo bucket accepts.
+function isObjectPath(value: string) {
+  const [groupId, objectId, ...rest] = value.split('/');
+  return rest.length === 0 && isUuid(groupId) && isUuid(objectId);
+}
+
 export function mapGroupSummary(row: unknown): GroupSummary | undefined {
   if (!isRecord(row)) return undefined;
   const { group_id: id, name, timezone } = row;
@@ -85,10 +92,12 @@ export function mapGroupSummary(row: unknown): GroupSummary | undefined {
 
 export function mapGroupMember(row: unknown): GroupMember | undefined {
   if (!isRecord(row)) return undefined;
-  const { member_id: memberId, display_name: displayName } = row;
-  return isUuid(memberId) && isNonEmptyString(displayName)
-    ? { memberId, displayName }
-    : undefined;
+  const { avatar_path: avatarPath, member_id: memberId, display_name: displayName } = row;
+  if (!isUuid(memberId) || !isNonEmptyString(displayName)) return undefined;
+  // A project without the icon column, or a malformed path, simply has no icon.
+  return typeof avatarPath === 'string' && isObjectPath(avatarPath)
+    ? { avatarPath, displayName, memberId }
+    : { displayName, memberId };
 }
 
 export function mapGroupPost(row: unknown): GroupPost | undefined {

@@ -110,6 +110,54 @@ async function resizeToDataUri(file: Blob): Promise<string | undefined> {
   }
 }
 
+// Decodes a base64 data URI by hand: nothing is requested over any connection.
+function dataUriToBlob(dataUri: string): Blob | undefined {
+  const match = /^data:([^;,]+);base64,(.*)$/s.exec(dataUri);
+  if (!match) return undefined;
+  const binary = atob(match[2]);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type: match[1] });
+}
+
+// The centre square of a JPEG data URI, scaled to edge x edge, for a profile icon.
+// Resolves undefined (never throws) when the image cannot be read or drawn.
+export async function cropSquareJpeg(dataUri: string, edge = 320): Promise<string | undefined> {
+  if (typeof document === 'undefined') return undefined;
+  try {
+    const size = Math.max(1, Math.round(edge));
+    const blob = dataUriToBlob(dataUri);
+    if (!blob) return undefined;
+    const source = await loadDrawableWithFallback(blob);
+    try {
+      if (source.width <= 0 || source.height <= 0) return undefined;
+      const side = Math.min(source.width, source.height);
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const context = canvas.getContext('2d');
+      if (!context) return undefined;
+      context.drawImage(
+        source.image,
+        (source.width - side) / 2,
+        (source.height - side) / 2,
+        side,
+        side,
+        0,
+        0,
+        size,
+        size,
+      );
+      const squared = canvas.toDataURL('image/jpeg', 0.85);
+      return squared.startsWith('data:image/jpeg') ? squared : undefined;
+    } finally {
+      source.close();
+    }
+  } catch {
+    return undefined;
+  }
+}
+
 // A drawn stand-in so the flow can be tried without handing over a real photo.
 export function createSamplePhoto(seed: number): string | undefined {
   if (typeof document === 'undefined') return undefined;

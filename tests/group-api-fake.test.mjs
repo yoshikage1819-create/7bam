@@ -438,3 +438,20 @@ test('an empty preview starts with no Group and can create one', async () => {
   assert.equal((await api.listMembers(groupId)).length, 1);
   assert.deepEqual(await api.listPosts(groupId), []);
 });
+
+test('a Member sets their own icon; a post photo cannot become an icon', async () => {
+  const { api } = setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const avatarId = '7b000000-0000-4000-8000-00000000a001';
+  const path = await api.setAvatar(fakeGroupId, jpeg, avatarId);
+  assert.equal(path, `${fakeGroupId}/${avatarId}`);
+  const members = await api.listMembers(fakeGroupId);
+  assert.equal(members.find((member) => member.memberId === fakeCurrentUserId).avatarPath, path);
+  assert.ok(members.filter((member) => member.memberId !== fakeCurrentUserId).every((member) => !member.avatarPath));
+  assert.equal(typeof (await api.getPhotoUrls([path]))[path], 'string');
+
+  const post = await api.uploadPost(fakeGroupId, jpeg);
+  await assertCode(api.setAvatar(fakeGroupId, jpeg, post.id), 'INVALID_INPUT');
+  await assertCode(api.setAvatar('7b000000-0000-4000-8000-00000000ffff', jpeg), 'NOT_FOUND');
+  await assertCode(api.setAvatar(fakeGroupId, 'not an image'), 'INVALID_INPUT');
+});

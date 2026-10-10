@@ -89,6 +89,9 @@ export type GroupApi = {
   listZinePages(zineId: string): Promise<GroupZinePage[]>;
   listZines(groupId: string): Promise<GroupZine[]>;
   releasePageLock(pageId: string): Promise<void>;
+  // Uploads a square JPEG and shows it as the caller's icon in this Group.
+  // Resolves to the Storage path of the new icon.
+  setAvatar(groupId: string, jpegDataUri: string, avatarId?: string): Promise<string>;
   savePage(
     pageId: string,
     expectedRevision: number,
@@ -222,6 +225,30 @@ function createApi(client: SupabaseClient): GroupApi {
       (data) => (Array.isArray(data) ? mapRows(data, mapper) : undefined),
     );
 
+  // Stores one JPEG at <group_id>/<object_id>. An object that is already
+  // there (a retry) is not an error.
+  async function uploadJpeg(groupId: string, objectId: string, jpegDataUri: string) {
+    const bytes = dataUriToJpegBytes(jpegDataUri);
+    if (!bytes || !isUuid(groupId) || !isUuid(objectId)) {
+      throw new GroupApiError('INVALID_INPUT');
+    }
+    let uploadError: unknown;
+    try {
+      const upload = await client.storage
+        .from(photoBucket)
+        .upload(`${groupId}/${objectId}`, bytes, {
+          contentType: 'image/jpeg',
+          upsert: false,
+        });
+      uploadError = upload.error;
+    } catch (error) {
+      throw new GroupApiError(toGroupApiErrorCode(error));
+    }
+    if (uploadError && !isAlreadyExists(uploadError)) {
+      throw new GroupApiError(toGroupApiErrorCode(uploadError));
+    }
+  }
+
   return {
     ensureSession,
 
@@ -265,30 +292,19 @@ function createApi(client: SupabaseClient): GroupApi {
       select('zine_approvals', { column: 'zine_id', value: zineId }, 'approved_at', mapGroupApproval),
 
     async uploadPost(groupId, jpegDataUri, postId = newUuid()) {
-      const bytes = dataUriToJpegBytes(jpegDataUri);
-      if (!bytes || !isUuid(groupId) || !isUuid(postId)) {
-        throw new GroupApiError('INVALID_INPUT');
-      }
-
-      let uploadError: unknown;
-      try {
-        const upload = await client.storage
-          .from(photoBucket)
-          .upload(`${groupId}/${postId}`, bytes, {
-            contentType: 'image/jpeg',
-            upsert: false,
-          });
-        uploadError = upload.error;
-      } catch (error) {
-        throw new GroupApiError(toGroupApiErrorCode(error));
-      }
       // A retry of the same post id finds its object already stored; that is
       // fine, because create_post is idempotent for the same id.
-      if (uploadError && !isAlreadyExists(uploadError)) {
-        throw new GroupApiError(toGroupApiErrorCode(uploadError));
-      }
-
+      await uploadJpeg(groupId, postId, jpegDataUri);
       return rpc('create_post', { p_post_id: postId, p_group_id: groupId }, mapGroupPost);
+    },
+
+    async setAvatar(groupId, jpegDataUri, avatarId = newUuid()) {
+      await uploadJpeg(groupId, avatarId, jpegDataUri);
+      return rpc(
+        'set_member_avatar',
+        { p_avatar_id: avatarId, p_group_id: groupId },
+        stringResult,
+      );
     },
 
     async getPhotoUrls(objectPaths) {

@@ -324,6 +324,25 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           .map(({ memberId, zineRevision }) => ({ memberId, zineRevision })),
       ),
 
+    // Same rules as set_member_avatar: own row only, the object is in this
+    // Group's folder, and a post's photo is not reused as an icon.
+    setAvatar: (groupId, jpegDataUri, avatarId = randomUuid()) =>
+      run(() => {
+        if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(groupId) || !isUuid(avatarId)) {
+          return fail('INVALID_INPUT');
+        }
+        const group = requireGroup(groupId);
+        const me = group.members.find((member) => member.memberId === fakeCurrentUserId);
+        if (!me) return fail('NOT_FOUND');
+        const objectPath = `${groupId}/${avatarId}`;
+        if (state.posts.some((post) => post.objectPath === objectPath)) {
+          return fail('INVALID_INPUT');
+        }
+        if (!state.photos.has(objectPath)) state.photos.set(objectPath, jpegDataUri);
+        me.avatarPath = objectPath;
+        return objectPath;
+      }),
+
     uploadPost: (groupId, jpegDataUri, postId = randomUuid()) =>
       run(() => {
         if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(groupId) || !isUuid(postId)) {

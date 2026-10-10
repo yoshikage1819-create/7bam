@@ -15,7 +15,12 @@ import { DemoPageCanvas } from '../demo/DemoPageCanvas';
 import { SavePageImageButton } from '../demo/SavePageImageButton';
 import { demoZineMaxPages, themeForLocalDate } from '../demo/demoState';
 import { DemoButton, DemoNotice, demoStyles, fittedReaderWidth } from '../demo/demoUi';
-import { createSamplePhoto, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
+import {
+  cropSquareJpeg,
+  createSamplePhoto,
+  isPhotoSourceAvailable,
+  pickPhoto,
+} from '../demo/photoSource';
 import { Icon } from '../ui/icons';
 import {
   Avatar,
@@ -40,11 +45,13 @@ import type {
   GroupZinePage,
 } from './groupApiMapping';
 import {
+  avatarUriOf,
   buildInviteUrl,
   defaultZineTitle,
   errorMessage,
   formatMonthDay,
   inviteNoticeText,
+  memberAvatarPaths,
   selectOthersTodayPosts,
   summarizeThemeProgress,
 } from './groupLogic';
@@ -76,6 +83,13 @@ const refreshIntervalMs = 15_000;
 
 function nameOf(members: readonly GroupMember[], memberId: string) {
   return members.find((member) => member.memberId === memberId)?.displayName;
+}
+
+function avatarOf(members: readonly GroupMember[], memberId: string, urls: PhotoUrls) {
+  return avatarUriOf(
+    members.find((member) => member.memberId === memberId),
+    urls,
+  );
 }
 
 function useMountedRef() {
@@ -114,9 +128,10 @@ export function TodayTab({
       api.listMembers(groupId),
     ]);
     // Own posts and the other Members' posts of today are both shown here.
-    ensureUrls(
-      posts.filter((post) => post.localDate === today).map((post) => post.objectPath),
-    );
+    ensureUrls([
+      ...posts.filter((post) => post.localDate === today).map((post) => post.objectPath),
+      ...memberAvatarPaths(members),
+    ]);
     return { members, posts, today };
   }, refreshIntervalMs);
 
@@ -213,6 +228,7 @@ export function TodayTab({
         caption={nameOf(members, memberId)}
         groupName={groupName}
         members={members}
+        urls={urls}
       />
       <FadeInView delay={60} style={groupStyles.heroCard}>
         <Chip label={formatMonthDay(today)} tone="accent" />
@@ -376,6 +392,7 @@ export function TodayTab({
             othersToday.map((other, index) => (
               <FadeInView delay={Math.min(index * 60, 300)} key={other.id}>
                 <OthersPostItem
+                  authorAvatarUri={avatarOf(members, other.authorId, urls)}
                   authorName={nameOf(members, other.authorId) ?? 'メンバー'}
                   post={other}
                   url={urls[other.objectPath]}
@@ -428,7 +445,7 @@ export function PhotosTab({
       api.listPosts(groupId),
       api.listMembers(groupId),
     ]);
-    ensureUrls(posts.map((post) => post.objectPath));
+    ensureUrls([...posts.map((post) => post.objectPath), ...memberAvatarPaths(members)]);
     return { members, posts, today };
   }, refreshIntervalMs);
 
@@ -547,6 +564,7 @@ export function PhotosTab({
                   const order = selected.indexOf(post.id);
                   return (
                     <PostTile
+                      authorAvatarUri={avatarOf(members, post.authorId, urls)}
                       authorName={nameOf(members, post.authorId)}
                       disabled={order < 0 && atLimit}
                       key={post.id}
@@ -748,9 +766,18 @@ export function GroupTab({
   groups: readonly GroupSummary[];
   onSelectGroup: (groupId: string) => void;
 }) {
-  const { api, groupId } = context;
-  const live = useLiveData(() => api.listMembers(groupId), refreshIntervalMs);
+  const { api, ensureUrls, groupId, memberId, urls } = context;
+  const live = useLiveData(async () => {
+    const members = await api.listMembers(groupId);
+    ensureUrls(memberAvatarPaths(members));
+    return members;
+  }, refreshIntervalMs);
   const mountedRef = useMountedRef();
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMessage, setAvatarMessage] = useState<string | undefined>();
+  const sampleCountRef = useRef(0);
+  const canPickAvatar = isPhotoSourceAvailable();
+  const me = live.data?.find((member) => member.memberId === memberId);
   const [inviteUrl, setInviteUrl] = useState<string | undefined>();
   const [inviting, setInviting] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
@@ -801,6 +828,44 @@ export function GroupTab({
     );
   };
 
+  // Pick (or draw a sample), crop to a square, upload, then show the new icon.
+  const changeAvatar = (sample: boolean) => {
+    if (avatarBusy) return;
+    setAvatarBusy(true);
+    setAvatarMessage(undefined);
+    let photo: Promise<string | undefined>;
+    if (sample) {
+      sampleCountRef.current += 1;
+      photo = Promise.resolve(
+        createSamplePhoto((live.data?.length ?? 0) + sampleCountRef.current),
+      );
+    } else {
+      photo = pickPhoto();
+    }
+    photo
+      .then(async (picked) => {
+        // Closing the chooser without a photo is not an error.
+        if (!picked) return undefined;
+        const squared = await cropSquareJpeg(picked);
+        if (!squared) throw new Error('could not crop the photo');
+        return api.setAvatar(groupId, squared);
+      })
+      .then(
+        (path) => {
+          if (!mountedRef.current) return;
+          setAvatarBusy(false);
+          if (!path) return;
+          ensureUrls([path]);
+          void live.reload();
+        },
+        (error: unknown) => {
+          if (!mountedRef.current) return;
+          setAvatarBusy(false);
+          setAvatarMessage(errorMessage(errorCodeOf(error), 'avatar'));
+        },
+      );
+  };
+
   const openShareSheet = () => {
     if (!inviteUrl || typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
       return;
@@ -814,7 +879,47 @@ export function GroupTab({
   return (
     <View style={groupStyles.body}>
       <ScrollView contentContainerStyle={groupStyles.content} testID="group-group">
-        <GroupHeader groupName={groupName} heading members={live.data} />
+        <GroupHeader groupName={groupName} heading members={live.data} urls={urls} />
+
+        {me ? (
+          <View style={demoStyles.card} testID="group-me">
+            <View style={groupStyles.youRow}>
+              <Avatar
+                name={me.displayName}
+                seed={me.memberId}
+                size={72}
+                uri={avatarUriOf(me, urls)}
+              />
+              <Text numberOfLines={2} style={groupStyles.youName} testID="group-me-name">
+                {me.displayName}
+              </Text>
+            </View>
+            {canPickAvatar ? (
+              <View style={groupStyles.stack}>
+                <DemoButton
+                  disabled={avatarBusy}
+                  icon="camera"
+                  label={avatarBusy ? 'アイコンを変えています' : 'アイコンを変える'}
+                  onPress={() => changeAvatar(false)}
+                  testID="group-avatar-change"
+                />
+                <DemoButton
+                  disabled={avatarBusy}
+                  label="サンプルでためす"
+                  onPress={() => changeAvatar(true)}
+                  testID="group-avatar-sample"
+                  variant="quiet"
+                />
+              </View>
+            ) : null}
+            {avatarMessage ? (
+              <DemoNotice role="alert" testID="group-avatar-error">
+                {avatarMessage}
+              </DemoNotice>
+            ) : null}
+            <Text style={groupStyles.youNote}>アイコンは、同じグループのメンバーだけに見えます。</Text>
+          </View>
+        ) : null}
 
         <View style={demoStyles.section}>
           <Text style={groupStyles.sectionLabel}>メンバー</Text>
@@ -827,7 +932,12 @@ export function GroupTab({
             <View style={groupStyles.memberCard}>
               {live.data.map((member) => (
                 <View key={member.memberId} style={groupStyles.memberRow}>
-                  <Avatar name={member.displayName} seed={member.memberId} size={36} />
+                  <Avatar
+                    name={member.displayName}
+                    seed={member.memberId}
+                    size={36}
+                    uri={avatarUriOf(member, urls)}
+                  />
                   <Text style={groupStyles.memberName} testID="group-member">
                     {member.displayName}
                   </Text>

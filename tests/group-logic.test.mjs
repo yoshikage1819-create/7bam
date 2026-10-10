@@ -3,11 +3,13 @@ import { readFile, readdir } from 'node:fs/promises';
 import test from 'node:test';
 
 import {
+  avatarUriOf,
   buildInviteUrl,
   canEditPage,
   defaultZineTitle,
   errorMessage,
   initialEditorSyncState,
+  memberAvatarPaths,
   parseInviteToken,
   privacyNoticeText,
   reduceEditorSync,
@@ -72,7 +74,7 @@ test('errorMessage explains a used invite exactly and never echoes codes', () =>
   );
 
   const codes = ['NOT_FOUND', 'INVALID_INPUT', 'LIMIT_REACHED', 'NETWORK', 'NOT_CONFIGURED', 'UNKNOWN'];
-  const contexts = ['load', 'join', 'create-group', 'post', 'zine', 'save', 'approve', 'invite'];
+  const contexts = ['load', 'join', 'create-group', 'post', 'zine', 'save', 'approve', 'invite', 'avatar'];
   for (const code of codes) {
     for (const context of contexts) {
       const message = errorMessage(code, context);
@@ -83,6 +85,28 @@ test('errorMessage explains a used invite exactly and never echoes codes', () =>
   }
   assert.match(errorMessage('LIMIT_REACHED', 'post'), /10枚/);
   assert.match(errorMessage('NETWORK', 'save'), /保存されていません/);
+  assert.equal(
+    errorMessage('UNKNOWN', 'avatar'),
+    'アイコンを変えられませんでした。もう一度ためしてください。',
+  );
+  assert.doesNotMatch(errorMessage('LIMIT_REACHED', 'avatar'), /10枚/);
+});
+
+test('memberAvatarPaths lists each icon path once and avatarUriOf waits for the signed URL', () => {
+  const members = [
+    { memberId: userA, displayName: 'A', avatarPath: 'g/a.jpg' },
+    { memberId: userB, displayName: 'B' },
+    { memberId: userC, displayName: 'C', avatarPath: 'g/a.jpg' },
+    { memberId: userD, displayName: 'D', avatarPath: 'g/d.jpg' },
+  ];
+  assert.deepEqual(memberAvatarPaths(members), ['g/a.jpg', 'g/d.jpg']);
+  assert.deepEqual(memberAvatarPaths([]), []);
+
+  const urls = { 'g/a.jpg': 'https://signed/a' };
+  assert.equal(avatarUriOf(members[0], urls), 'https://signed/a');
+  assert.equal(avatarUriOf(members[1], urls), undefined);
+  assert.equal(avatarUriOf(members[3], urls), undefined);
+  assert.equal(avatarUriOf(undefined, urls), undefined);
 });
 
 test('summarizeThemeProgress counts Members who posted a Theme today without naming anyone', () => {

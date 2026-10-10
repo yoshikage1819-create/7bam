@@ -223,6 +223,32 @@ const anon = await (async () => {
 })();
 check('anon role cannot call write functions', anon !== 'allowed', anon);
 
+// Member icon: own row only, object must exist in the Group folder, never a post photo.
+const avatarId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+const avatarPath = `${groupId}/${avatarId}`;
+const noObject = await as('a', 'SELECT public.set_member_avatar($1, $2)', [groupId, avatarId]);
+check('icon needs an uploaded object', /NOT_FOUND/.test(noObject.error ?? ''), JSON.stringify(noObject));
+await as('a', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [avatarPath]);
+const setIcon = await as('a', 'SELECT public.set_member_avatar($1, $2) AS r', [groupId, avatarId]);
+check('member sets their icon', setIcon.rows?.[0]?.r === avatarPath, JSON.stringify(setIcon));
+const iconRows = await as('b', 'SELECT member_id, avatar_path FROM public.group_members WHERE group_id = $1', [groupId]);
+check(
+  'only that member has the icon, and the other member can see it',
+  (iconRows.rows ?? []).filter((row) => row.avatar_path === avatarPath).length === 1 &&
+    (iconRows.rows ?? []).filter((row) => row.avatar_path !== null).length === 1,
+  JSON.stringify(iconRows),
+);
+const postAsIcon = await as('a', 'SELECT public.set_member_avatar($1, $2)', [groupId, postIds[0]]);
+check('a post photo cannot become an icon', /INVALID_INPUT/.test(postAsIcon.error ?? ''), JSON.stringify(postAsIcon));
+const outsiderIcon = await as('c', 'SELECT public.set_member_avatar($1, $2)', [groupId, avatarId]);
+check('outsider cannot set an icon', /NOT_FOUND/.test(outsiderIcon.error ?? ''), JSON.stringify(outsiderIcon));
+const directIcon = await as('a', `UPDATE public.group_members SET avatar_path = NULL WHERE group_id = $1`, [groupId]);
+check('direct icon update is refused', Boolean(directIcon.error), 'update succeeded');
+const badShape = await db
+  .query(`UPDATE public.group_members SET avatar_path = 'https://example.invalid/a.jpg' WHERE group_id = $1`, [groupId])
+  .then(() => 'accepted', (error) => error.message);
+check('the column only accepts a bucket path', badShape !== 'accepted', badShape);
+
 // The app reads these rows and results through its own validators. Feeding
 // it what Postgres really returns catches a column or shape mismatch between
 // the migrations and src/group/groupApiMapping.ts.
@@ -240,6 +266,12 @@ const allMap = (label, rows, mapper, expected) =>
 allMap('group_details', await rowsAs('a', 'group_details', 'group_id = $1', [groupId]), mapping.mapGroupSummary, 1);
 allMap('group_members', await rowsAs('a', 'group_members', 'group_id = $1', [groupId]), mapping.mapGroupMember, 2);
 allMap('posts', await rowsAs('a', 'posts', 'group_id = $1', [groupId]), mapping.mapGroupPost, 3);
+const memberRows = await rowsAs('a', 'group_members', 'group_id = $1', [groupId]);
+check(
+  'app reads the icon path',
+  memberRows.map(mapping.mapGroupMember).filter((member) => member?.avatarPath === avatarPath).length === 1,
+  JSON.stringify(memberRows),
+);
 allMap('zines', await rowsAs('a', 'zines', 'group_id = $1', [groupId]), mapping.mapGroupZine, 1);
 allMap('zine_pages', await rowsAs('a', 'zine_pages', 'zine_id = $1', [zineId]), mapping.mapGroupZinePage, 2);
 allMap('zine_approvals', await rowsAs('a', 'zine_approvals', 'zine_id = $1', [zineId]), mapping.mapGroupApproval, 2);

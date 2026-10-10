@@ -301,11 +301,14 @@ export function Avatar({
   seed,
   size = 36,
   style,
+  uri,
 }: {
   name: string;
   seed?: string;
   size?: number;
   style?: StyleProp<ViewStyle>;
+  // A photo to show instead of the initial. The initial stays underneath while it loads.
+  uri?: string;
 }) {
   return (
     <View
@@ -318,12 +321,14 @@ export function Avatar({
           height: size,
           width: size,
         },
+        uri ? styles.avatarClip : null,
         style,
       ]}
     >
       <Text style={[styles.avatarLabel, { fontSize: size * 0.44, lineHeight: size * 0.6 }]}>
         {avatarInitial(name)}
       </Text>
+      {uri ? <FadeImage resizeMode="cover" style={StyleSheet.absoluteFill} uri={uri} /> : null}
     </View>
   );
 }
@@ -335,7 +340,7 @@ export function AvatarStack({
   size = 32,
 }: {
   max?: number;
-  members: readonly { id: string; name: string }[];
+  members: readonly { id: string; name: string; uri?: string }[];
   size?: number;
 }) {
   const shown = members.slice(0, max);
@@ -349,6 +354,7 @@ export function AvatarStack({
           seed={member.id}
           size={size}
           style={[styles.avatarRing, index > 0 ? { marginLeft: -size * 0.28 } : null]}
+          uri={member.uri}
         />
       ))}
       {rest > 0 ? (
@@ -599,6 +605,7 @@ export function Toast({
 
 const styles = StyleSheet.create({
   avatar: { alignItems: 'center', justifyContent: 'center' },
+  avatarClip: { overflow: 'hidden' },
   avatarLabel: { color: ui.color.onInk, fontWeight: '700' },
   avatarOverflow: { backgroundColor: ui.color.surfaceSunken },
   avatarOverflowLabel: { color: ui.color.inkMuted, fontWeight: '700' },

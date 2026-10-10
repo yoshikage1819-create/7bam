@@ -24,7 +24,7 @@ import {
   ui,
 } from '../ui/kit';
 import { GroupApiError } from './groupApi';
-import { formatMonthDay } from './groupLogic';
+import { avatarUriOf, formatMonthDay } from './groupLogic';
 import type { GroupApiErrorCode, GroupMember, GroupPost } from './groupApiMapping';
 
 export function errorCodeOf(error: unknown): GroupApiErrorCode {
@@ -380,11 +380,14 @@ export function GroupHeader({
   groupName,
   heading = false,
   members,
+  urls,
 }: {
   caption?: string;
   groupName: string;
   heading?: boolean;
   members?: readonly GroupMember[];
+  // Signed photo URLs, so the Members' icons can be shown.
+  urls?: PhotoUrls;
 }) {
   return (
     <View style={groupStyles.header}>
@@ -404,7 +407,11 @@ export function GroupHeader({
       </View>
       {members && members.length > 0 ? (
         <AvatarStack
-          members={members.map((member) => ({ id: member.memberId, name: member.displayName }))}
+          members={members.map((member) => ({
+            id: member.memberId,
+            name: member.displayName,
+            uri: urls ? avatarUriOf(member, urls) : undefined,
+          }))}
           size={32}
         />
       ) : null}
@@ -486,6 +493,7 @@ const webTileShadeLarge = {
 } as ViewStyle;
 
 export function PostTile({
+  authorAvatarUri,
   authorName,
   disabled = false,
   large = false,
@@ -494,6 +502,7 @@ export function PostTile({
   selectionOrder,
   url,
 }: {
+  authorAvatarUri?: string;
   authorName?: string;
   disabled?: boolean;
   large?: boolean;
@@ -523,7 +532,14 @@ export function PostTile({
       )}
       <TileShade large={large} />
       <View pointerEvents="none" style={groupStyles.tileCaptionRow}>
-        {authorName ? <Avatar name={authorName} seed={post.authorId} size={large ? 24 : 18} /> : null}
+        {authorName ? (
+          <Avatar
+            name={authorName}
+            seed={post.authorId}
+            size={large ? 24 : 18}
+            uri={authorAvatarUri}
+          />
+        ) : null}
         <Text
           numberOfLines={1}
           style={[groupStyles.tileCaption, large ? groupStyles.tileCaptionLarge : null]}
@@ -587,10 +603,12 @@ export function PostTile({
 // One Member's photo in the "みんなの今日" feed: who, which kind, then the photo.
 // The whole item is a single labelled element; the photo stays inside the group.
 export function OthersPostItem({
+  authorAvatarUri,
   authorName,
   post,
   url,
 }: {
+  authorAvatarUri?: string;
   authorName: string;
   post: GroupPost;
   url: string | undefined;
@@ -605,7 +623,7 @@ export function OthersPostItem({
       testID="group-today-other-post"
     >
       <View style={groupStyles.feedHeader}>
-        <Avatar name={authorName} seed={post.authorId} size={32} />
+        <Avatar name={authorName} seed={post.authorId} size={32} uri={authorAvatarUri} />
         <Text numberOfLines={1} style={groupStyles.feedName}>
           {authorName}
         </Text>
@@ -961,6 +979,16 @@ export const groupStyles = StyleSheet.create({
     marginBottom: space.sm,
   },
   stack: { gap: space.sm, marginTop: space.md },
+  youName: {
+    color: ui.color.ink,
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 20,
+    fontWeight: '800',
+    lineHeight: 26,
+  },
+  youNote: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
+  youRow: { alignItems: 'center', flexDirection: 'row', gap: space.md },
   tabBar: {
     backgroundColor: ui.color.surface,
     borderTopColor: ui.color.hairline,

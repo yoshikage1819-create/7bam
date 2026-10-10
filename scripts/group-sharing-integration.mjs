@@ -596,5 +596,64 @@ await check('C approve_zine fails NOT_FOUND', async () => {
   );
 });
 
+// ---------------------------------------------------------------------------
+// Member icon
+// ---------------------------------------------------------------------------
+
+await check('A sets an uploaded photo as their icon and B can see it', async () => {
+  ctx.avatarA = randomUUID();
+  const path = `${ctx.groupId}/${ctx.avatarA}`;
+  const uploaded = await upload(a.client, path);
+  assert.equal(uploaded.error, null, 'upload failed');
+  assert.equal(
+    await rpcOk(a.client, 'set_member_avatar', { p_group_id: ctx.groupId, p_avatar_id: ctx.avatarA }),
+    path,
+  );
+  const rows = await selectRows(b.client, 'group_members', (query) => query.eq('group_id', ctx.groupId));
+  assert.equal(rows.filter((row) => row.avatar_path === path).length, 1);
+  assert.equal(rows.filter((row) => row.avatar_path !== null).length, 1, 'only A has an icon');
+  const download = await b.client.storage.from('group-photos').download(path);
+  assert.equal(download.error, null, 'B could not read the icon');
+});
+
+await check('set_member_avatar refuses a missing object, a post photo, and an outsider', async () => {
+  await rpcFails(
+    a.client,
+    'set_member_avatar',
+    { p_group_id: ctx.groupId, p_avatar_id: randomUUID() },
+    'NOT_FOUND',
+  );
+  await rpcFails(
+    a.client,
+    'set_member_avatar',
+    { p_group_id: ctx.groupId, p_avatar_id: ctx.postA1 },
+    'INVALID_INPUT',
+  );
+  await rpcFails(
+    c.client,
+    'set_member_avatar',
+    { p_group_id: ctx.groupId, p_avatar_id: ctx.avatarA },
+    'NOT_FOUND',
+  );
+  const denied = await a.client
+    .from('group_members')
+    .update({ avatar_path: null })
+    .eq('group_id', ctx.groupId)
+    .select();
+  assert.ok(denied.error || (denied.data ?? []).length === 0, 'direct update was not denied');
+});
+
+await check('C cannot read the icon; A can clear it', async () => {
+  const path = `${ctx.groupId}/${ctx.avatarA}`;
+  const download = await c.client.storage.from('group-photos').download(path);
+  assert.ok(download.error, 'outsider read the icon');
+  assert.equal(
+    await rpcOk(a.client, 'set_member_avatar', { p_group_id: ctx.groupId, p_avatar_id: null }),
+    null,
+  );
+  const rows = await selectRows(a.client, 'group_members', (query) => query.eq('group_id', ctx.groupId));
+  assert.ok(rows.every((row) => row.avatar_path === null));
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

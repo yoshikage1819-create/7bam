@@ -36,10 +36,12 @@ export type ErrorContext =
   | 'zine'
   | 'save'
   | 'approve'
-  | 'invite';
+  | 'invite'
+  | 'avatar';
 
 const failureLine: Record<ErrorContext, string> = {
   approve: '承認できませんでした。',
+  avatar: 'アイコンを変えられませんでした。',
   'create-group': 'グループを作れませんでした。',
   invite: '招待リンクを作れませんでした。',
   join: 'グループに参加できませんでした。',
@@ -85,6 +87,7 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
         case 'zine':
           return `${base}写真は1〜8枚で、同じ写真は重ねて選べません。選びなおしてください。`;
         case 'post':
+        case 'avatar':
           return `${base}別の写真でためしてください。`;
         case 'save':
           return `${base}ページを読みこみなおしてください。`;
@@ -94,6 +97,23 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
     default:
       return `${base}${retryLine}`;
   }
+}
+
+// The Storage paths of the Members' icons, without duplicates, for ensureUrls.
+export function memberAvatarPaths(members: readonly GroupMember[]): string[] {
+  return [
+    ...new Set(
+      members.flatMap((member) => (member.avatarPath ? [member.avatarPath] : [])),
+    ),
+  ];
+}
+
+// The signed URL of a Member's icon once it is ready; undefined means "show the initial".
+export function avatarUriOf(
+  member: Pick<GroupMember, 'avatarPath'> | undefined,
+  urls: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  return member?.avatarPath ? urls[member.avatarPath] : undefined;
 }
 
 // Group-level only: it never says who has not posted yet.

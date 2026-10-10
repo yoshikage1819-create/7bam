@@ -357,3 +357,19 @@ test('a project that is not set up yet is reported as not configured, not as a n
   assert.equal(toGroupApiErrorCode({ code: 'P0001', message: 'NOT_FOUND' }), 'NOT_FOUND');
   assert.equal(toGroupApiErrorCode({ code: 'other', message: 'x' }), 'UNKNOWN');
 });
+
+test('a Member row carries an icon path only when it has the bucket path shape', () => {
+  const memberId = '7b000000-0000-4000-8000-000000000001';
+  const path = '7b000000-0000-4000-8000-0000000000aa/7b000000-0000-4000-8000-0000000000bb';
+  const row = { display_name: 'ゆい', member_id: memberId };
+  assert.deepEqual(mapGroupMember(row), { displayName: 'ゆい', memberId });
+  assert.deepEqual(mapGroupMember({ ...row, avatar_path: null }), { displayName: 'ゆい', memberId });
+  assert.deepEqual(mapGroupMember({ ...row, avatar_path: path }), {
+    avatarPath: path,
+    displayName: 'ゆい',
+    memberId,
+  });
+  for (const bad of ['', 'x/y', `${path}/more`, 'https://example.invalid/a.jpg', 42]) {
+    assert.deepEqual(mapGroupMember({ ...row, avatar_path: bad }), { displayName: 'ゆい', memberId });
+  }
+});
