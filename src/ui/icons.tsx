@@ -6,6 +6,7 @@ export type IconName =
   | 'camera'
   | 'check'
   | 'close'
+  | 'download'
   | 'grid'
   | 'link'
   | 'lock'
@@ -56,6 +57,12 @@ export function Icon({
       ) : null}
       {name === 'check' ? <Path d="M5 12.5l4.5 4.5L19 7.5" {...line} /> : null}
       {name === 'close' ? <Path d="M6 6l12 12M18 6L6 18" {...line} /> : null}
+      {name === 'download' ? (
+        <>
+          <Path d="M12 4v11M7.5 10.5L12 15l4.5-4.5" {...line} />
+          <Path d="M5 19h14" {...line} />
+        </>
+      ) : null}
       {name === 'grid' ? (
         <>
           <Rect height={6.5} rx={1.5} width={6.5} x={4} y={4} {...line} />

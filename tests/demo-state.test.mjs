@@ -305,3 +305,43 @@ test('demo sources stay device-local and outside gated scope without guaranteein
   assert.match(sources, /サーバーには送信されません/);
   assert.match(appSource, /Platform\.OS === 'web' \? 'demo' : 'mock'/);
 });
+
+test('a saved Page image plan paints lines in creation order and Stickers in z-order at the output size', async () => {
+  const { buildPageImagePlan, coverSourceRect, pageImageFileName } = await import('../src/demo/pageImage.ts');
+  const { bundledStickerCatalog, createLocalBundledStickerPlacementId, createPageDecorationSnapshot } =
+    await import('../src/stickers/stickerSchema.ts');
+  const { createEmptyPageDoodleLayer } = await import('../src/doodle/strokeSchema.ts');
+  const sticker = (sequence, zOrder, x) => ({
+    placementId: createLocalBundledStickerPlacementId('plan', sequence),
+    rotationDegrees: 30,
+    scale: 2,
+    stickerId: bundledStickerCatalog[2].stickerId,
+    x,
+    y: 0.5,
+    zOrder,
+  });
+  const snapshot = createPageDecorationSnapshot({
+    bundledStickerPlacements: [sticker(0, 0, 0.25), sticker(1, 1, 0.75)],
+    doodleLayer: createEmptyPageDoodleLayer(),
+  });
+  const plan = buildPageImagePlan(snapshot, 1080);
+  assert.equal(plan.width, 1080);
+  assert.equal(plan.height, 1440);
+  assert.deepEqual(plan.stickers.map((item) => item.x), [270, 810]);
+  assert.equal(plan.stickers[0].y, 720);
+  assert.equal(plan.stickers[0].rotationDegrees, 30);
+  assert.ok(Math.abs(plan.stickers[0].scale - (2 * 1080 * 0.22) / 100) < 1e-9);
+  assert.deepEqual(plan.strokePaths, []);
+  assert.equal(buildPageImagePlan(snapshot, 0), undefined);
+
+  assert.deepEqual(coverSourceRect(4000, 3000, 1080, 1440), { height: 3000, width: 2250, x: 875, y: 0 });
+  assert.deepEqual(coverSourceRect(1000, 4000, 1080, 1440), {
+    height: 1000 / (1080 / 1440),
+    width: 1000,
+    x: 0,
+    y: (4000 - 1000 / (1080 / 1440)) / 2,
+  });
+  assert.equal(coverSourceRect(0, 10, 10, 10), undefined);
+  assert.equal(pageImageFileName('  夏/休み: の*ZINE  ', 2), '夏 休み の ZINE-2.jpg');
+  assert.equal(pageImageFileName('', 1), '7bam-1.jpg');
+});

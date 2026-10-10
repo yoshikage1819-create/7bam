@@ -74,6 +74,7 @@ const appMode =
 
 export default function App() {
   if (appMode === 'solo') return <DemoApp />;
+  if (appMode === 'group-preview') return <GroupApp />;
   if (appMode === 'demo') {
     return isGroupApiConfigured() ? <GroupApp /> : <DemoApp />;
   }

@@ -20,6 +20,7 @@ import {
 } from '../stickers/stickerSchema';
 import { ui } from '../ui/kit';
 import { demoColor } from './demoUi';
+import { pageStyle } from './pageImage';
 
 type DemoPageCanvasProps = {
   accessibilityLabel: string;
@@ -36,12 +37,8 @@ type DemoPageCanvasProps = {
 
 // The fixed pen and stickers are drawn light-on-dark-outline so they stay
 // readable on any photo without offering a color choice.
-const penColor = '#FFFFFF';
-const outlineColor = 'rgba(23, 23, 23, 0.55)';
-const penWidth = 4;
-const outlineWidth = 7;
-const stickerSizeRatio = 0.22;
-const stickerBorderWidth = 9;
+const { outlineColor, outlineWidth, penColor, penWidth, stickerBorderWidth, stickerSizeRatio } =
+  pageStyle;
 const tapSelectRadius = 0.14;
 const tapMovementLimit = 0.02;
 
@@ -382,7 +379,7 @@ const drawingSurfaceStyle = { touchAction: 'none' } as ViewStyle;
 
 const styles = StyleSheet.create({
   page: {
-    aspectRatio: 3 / 4,
+    aspectRatio: pageStyle.aspectRatio,
     backgroundColor: demoColor.hairline,
     borderRadius: ui.radius.photo,
     overflow: 'hidden',

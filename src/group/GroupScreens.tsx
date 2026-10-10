@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
+import { SavePageImageButton } from '../demo/SavePageImageButton';
 import { demoZineMaxPages, themeForLocalDate } from '../demo/demoState';
 import { DemoButton, DemoNotice, demoStyles } from '../demo/demoUi';
 import { createSamplePhoto, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
@@ -704,6 +705,10 @@ export function GroupTab({
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [toastId, setToastId] = useState(0);
   const canShare = inviteBase() !== undefined;
+  // The phone's own share sheet (LINE, Messages, ...) when the browser has one.
+  const [canUseShareSheet] = useState(
+    () => typeof navigator !== 'undefined' && typeof navigator.share === 'function',
+  );
 
   const createInvite = () => {
     const base = inviteBase();
@@ -742,6 +747,16 @@ export function GroupTab({
         if (mountedRef.current) setCopyState('failed');
       },
     );
+  };
+
+  const openShareSheet = () => {
+    if (!inviteUrl || typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+      return;
+    }
+    // Closing the sheet without sharing rejects; that is not an error to show.
+    navigator
+      .share({ text: `7bamの「${groupName}」に招待します。`, url: inviteUrl })
+      .catch(() => undefined);
   };
 
   return (
@@ -809,12 +824,22 @@ export function GroupTab({
                 value={inviteUrl}
               />
               <View style={groupStyles.stack}>
+                {canUseShareSheet ? (
+                  <DemoButton
+                    accessibilityHint="LINEやメッセージなど、送り先をえらぶ画面をひらきます。"
+                    icon="users"
+                    label="友だちに送る"
+                    onPress={openShareSheet}
+                    testID="group-invite-share"
+                    variant="primary"
+                  />
+                ) : null}
                 <DemoButton
                   icon="link"
                   label="コピー"
                   onPress={copy}
                   testID="group-invite-copy"
-                  variant="primary"
+                  variant={canUseShareSheet ? 'secondary' : 'primary'}
                 />
               </View>
               {copyState === 'copied' ? (
@@ -970,6 +995,16 @@ export function GroupReader({
             testID="group-reader-next"
           />
         </View>
+        {url ? (
+          <SavePageImageButton
+            key={page.id}
+            pageNumber={current + 1}
+            photoUri={url}
+            snapshot={page.decoration}
+            testID="group-reader-save-image"
+            title={zine.title}
+          />
+        ) : null}
       </ScrollView>
       <Confetti />
     </View>

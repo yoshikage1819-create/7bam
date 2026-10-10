@@ -1,0 +1,737 @@
+import { createSamplePhoto } from '../demo/photoSource.ts';
+import { createPageDoodleLayer } from '../doodle/strokeSchema.ts';
+import {
+  createLocalBundledStickerPlacementId,
+  createPageDecorationSnapshot,
+  validatePageDecorationSnapshot,
+  type BundledStickerPlacement,
+  type PageDecorationSnapshot,
+} from '../stickers/stickerSchema.ts';
+import { GroupApiError, type GroupApi } from './groupApi.ts';
+import {
+  dataUriToJpegBytes,
+  isUuid,
+  type GroupApiErrorCode,
+  type GroupMember,
+  type GroupPost,
+  type GroupZine,
+  type GroupZinePage,
+} from './groupApiMapping.ts';
+
+// In-memory stand-in for the Server so the Group screens can be previewed
+// without a backend (EXPO_PUBLIC_7BAM_APP_MODE=group-preview). It mirrors the
+// result shapes, error codes and rules of the SQL functions in
+// supabase/migrations/20261010000000_create_group_sharing_demo.sql. State is
+// lost on reload.
+export type FakeGroupApiOptions = {
+  // Delay before the other Members approve after the current user did.
+  autoApproveMs?: number;
+  createPhoto?: (seed: number) => string | undefined;
+  // Artificial latency per call so loading states are visible.
+  delayMs?: number;
+  now?: () => number;
+};
+
+export const fakeCurrentUserId = fixedUuid(1);
+export const fakeGroupId = fixedUuid(0x10);
+
+const dayMs = 86_400_000;
+const lockLeaseMs = 60_000;
+const maxDecorationChars = 300_000;
+const maxGroupsPerUser = 5;
+const maxOpenInvites = 20;
+const maxPostsPerDay = 10;
+const inviteLifetimeMs = 7 * dayMs;
+// 1x1 PNG used when no canvas can draw a sample photo.
+const fallbackPhoto =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+type FakeGroup = {
+  createdAtMs: number;
+  id: string;
+  members: GroupMember[];
+  name: string;
+  timezone: string;
+};
+type PageRow = {
+  decoration: PageDecorationSnapshot;
+  groupId: string;
+  id: string;
+  lockExpiresAtMs?: number;
+  lockHolder?: string;
+  position: number;
+  postId: string;
+  revision: number;
+  zineId: string;
+};
+type ApprovalRow = {
+  approvedAtMs: number;
+  memberId: string;
+  zineId: string;
+  zineRevision: number;
+};
+type InviteRow = {
+  claimed: boolean;
+  expiresAtMs: number;
+  groupId: string;
+  token: string;
+};
+type FakeState = {
+  approvals: ApprovalRow[];
+  groups: FakeGroup[];
+  invites: InviteRow[];
+  pages: PageRow[];
+  photoSeeds: Map<string, number>;
+  photos: Map<string, string>;
+  posts: GroupPost[];
+  zines: GroupZine[];
+};
+
+let sharedFake: GroupApi | undefined;
+
+// One instance for the page lifetime, so every screen sees the same data.
+export function getFakeGroupApi(): GroupApi {
+  sharedFake ??= createFakeGroupApi();
+  return sharedFake;
+}
+
+export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi {
+  const {
+    autoApproveMs = 2000,
+    createPhoto = createSamplePhoto,
+    delayMs = 150,
+    now = () => Date.now(),
+  } = options;
+  const state = createSeed(now());
+
+  async function run<T>(work: () => T): Promise<T> {
+    if (delayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+    return work();
+  }
+
+  const fail = (code: GroupApiErrorCode): never => {
+    throw new GroupApiError(code);
+  };
+  const requireGroup = (groupId: string) =>
+    state.groups.find((group) => group.id === groupId) ?? fail('NOT_FOUND');
+  const requireZine = (zineId: string) => {
+    const zine = state.zines.find((candidate) => candidate.id === zineId) ?? fail('NOT_FOUND');
+    return { group: requireGroup(zine.groupId), zine };
+  };
+  const requirePage = (pageId: string) => {
+    const page = state.pages.find((candidate) => candidate.id === pageId) ?? fail('NOT_FOUND');
+    return { page, zine: requireZine(page.zineId).zine };
+  };
+  const todayFor = (group: FakeGroup) => localDateIn(group.timezone, now());
+  const lockIsLive = (page: PageRow) =>
+    page.lockHolder !== undefined && (page.lockExpiresAtMs ?? 0) > now();
+
+  function toLockFields(page: PageRow) {
+    return page.lockHolder === undefined
+      ? {}
+      : {
+          lockExpiresAt: toIso(page.lockExpiresAtMs ?? now()),
+          lockHolder: page.lockHolder,
+        };
+  }
+
+  function countApprovals(zine: GroupZine, group: FakeGroup) {
+    const approved = state.approvals.filter(
+      (row) =>
+        row.zineId === zine.id &&
+        row.zineRevision === zine.revision &&
+        group.members.some((member) => member.memberId === row.memberId),
+    ).length;
+    return { approved, required: group.members.length };
+  }
+
+  function upsertApproval(zine: GroupZine, memberId: string) {
+    const existing = state.approvals.find(
+      (row) => row.zineId === zine.id && row.memberId === memberId,
+    );
+    if (existing) {
+      existing.zineRevision = zine.revision;
+      existing.approvedAtMs = now();
+    } else {
+      state.approvals.push({
+        approvedAtMs: now(),
+        memberId,
+        zineId: zine.id,
+        zineRevision: zine.revision,
+      });
+    }
+  }
+
+  function completeIfApproved(zine: GroupZine, group: FakeGroup) {
+    const { approved, required } = countApprovals(zine, group);
+    if (zine.status !== 'editing' || required === 0 || approved < required) return;
+    zine.status = 'completed';
+    zine.completedAt = toIso(now());
+    for (const page of state.pages) {
+      if (page.zineId === zine.id) {
+        delete page.lockHolder;
+        delete page.lockExpiresAtMs;
+      }
+    }
+  }
+
+  // Stands in for the other Members so a solo preview can reach "completed".
+  function scheduleOtherApprovals(zineId: string, revision: number) {
+    setTimeout(() => {
+      const zine = state.zines.find((candidate) => candidate.id === zineId);
+      const group = zine && state.groups.find((candidate) => candidate.id === zine.groupId);
+      if (!zine || !group || zine.status !== 'editing' || zine.revision !== revision) return;
+      for (const member of group.members) {
+        if (member.memberId !== fakeCurrentUserId) upsertApproval(zine, member.memberId);
+      }
+      completeIfApproved(zine, group);
+    }, autoApproveMs);
+  }
+
+  return {
+    ensureSession: () => run(() => ({ memberId: fakeCurrentUserId })),
+
+    listGroups: () =>
+      run(() =>
+        state.groups
+          .slice()
+          .sort((left, right) => left.createdAtMs - right.createdAtMs)
+          .map(({ id, name, timezone }) => ({ id, name, timezone })),
+      ),
+
+    createGroup: ({ displayName, name, timezone }) =>
+      run(() => {
+        const cleanName = normalizeLabel(name, 40);
+        const cleanDisplayName = normalizeLabel(displayName, 20);
+        if (!cleanName || !cleanDisplayName || !isKnownTimezone(timezone)) {
+          return fail('INVALID_INPUT');
+        }
+        if (state.groups.length >= maxGroupsPerUser) return fail('LIMIT_REACHED');
+        const group: FakeGroup = {
+          createdAtMs: now(),
+          id: randomUuid(),
+          members: [{ displayName: cleanDisplayName, memberId: fakeCurrentUserId }],
+          name: cleanName,
+          timezone,
+        };
+        state.groups.push(group);
+        return group.id;
+      }),
+
+    createInvite: (groupId) =>
+      run(() => {
+        requireGroup(groupId);
+        const open = state.invites.filter(
+          (invite) =>
+            invite.groupId === groupId && !invite.claimed && invite.expiresAtMs > now(),
+        );
+        if (open.length >= maxOpenInvites) return fail('LIMIT_REACHED');
+        const token = randomHex(64);
+        state.invites.push({
+          claimed: false,
+          expiresAtMs: now() + inviteLifetimeMs,
+          groupId,
+          token,
+        });
+        return token;
+      }),
+
+    claimInvite: (token, displayName) =>
+      run(() => {
+        if (!normalizeLabel(displayName, 20)) return fail('INVALID_INPUT');
+        // Unknown, expired and used invites are indistinguishable.
+        const invite = state.invites.find((candidate) => candidate.token === token);
+        if (invite) {
+          if (invite.expiresAtMs <= now()) return fail('NOT_FOUND');
+          return invite.groupId;
+        }
+        // Preview shortcut: any other well-formed token opens the seeded group;
+        // the current user is already a Member, so nothing is added.
+        if (!/^[0-9a-f]{64}$/.test(token) || /^0{64}$/.test(token)) return fail('NOT_FOUND');
+        return fakeGroupId;
+      }),
+
+    getToday: (groupId) => run(() => todayFor(requireGroup(groupId))),
+
+    // Like the row-level security on the real tables, lists of unknown or
+    // foreign ids are empty instead of an error.
+    listMembers: (groupId) =>
+      run(() =>
+        (state.groups.find((group) => group.id === groupId)?.members ?? []).map(
+          (member) => ({ ...member }),
+        ),
+      ),
+
+    listPosts: (groupId) =>
+      run(() =>
+        state.posts
+          .filter((post) => post.groupId === groupId)
+          .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+          .map((post) => ({ ...post })),
+      ),
+
+    listZines: (groupId) =>
+      run(() =>
+        state.zines
+          .filter((zine) => zine.groupId === groupId)
+          .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+          .map((zine) => ({ ...zine })),
+      ),
+
+    listZinePages: (zineId) =>
+      run(() =>
+        state.pages
+          .filter((page) => page.zineId === zineId)
+          .sort((left, right) => left.position - right.position)
+          .map(
+            (page): GroupZinePage => ({
+              decoration: page.decoration,
+              id: page.id,
+              position: page.position,
+              postId: page.postId,
+              revision: page.revision,
+              zineId: page.zineId,
+              ...toLockFields(page),
+            }),
+          ),
+      ),
+
+    listApprovals: (zineId) =>
+      run(() =>
+        state.approvals
+          .filter((row) => row.zineId === zineId)
+          .sort((left, right) => left.approvedAtMs - right.approvedAtMs)
+          .map(({ memberId, zineRevision }) => ({ memberId, zineRevision })),
+      ),
+
+    uploadPost: (groupId, jpegDataUri, postId = randomUuid()) =>
+      run(() => {
+        if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(groupId) || !isUuid(postId)) {
+          return fail('INVALID_INPUT');
+        }
+        const group = requireGroup(groupId);
+        const objectPath = `${groupId}/${postId}`;
+        // Storage upload without upsert: a retry keeps the first object.
+        if (!state.photos.has(objectPath)) state.photos.set(objectPath, jpegDataUri);
+
+        const existing = state.posts.find((post) => post.id === postId);
+        if (existing) {
+          return existing.authorId === fakeCurrentUserId && existing.groupId === groupId
+            ? { ...existing }
+            : fail('NOT_FOUND');
+        }
+        const today = todayFor(group);
+        const mineToday = state.posts.filter(
+          (post) =>
+            post.groupId === groupId &&
+            post.authorId === fakeCurrentUserId &&
+            post.localDate === today,
+        );
+        if (mineToday.length >= maxPostsPerDay) return fail('LIMIT_REACHED');
+        const post: GroupPost = {
+          authorId: fakeCurrentUserId,
+          createdAt: toIso(now()),
+          groupId,
+          id: postId,
+          kind: mineToday.some((candidate) => candidate.kind === 'theme') ? 'other' : 'theme',
+          localDate: today,
+          objectPath,
+        };
+        state.posts.push(post);
+        return { ...post };
+      }),
+
+    getPhotoUrls: (objectPaths) =>
+      run(() => {
+        const urls: Record<string, string> = {};
+        for (const path of new Set(objectPaths)) {
+          let uri = state.photos.get(path);
+          const seed = state.photoSeeds.get(path);
+          if (uri === undefined && seed !== undefined) {
+            // Drawn on first use, not at module load: it needs a canvas.
+            uri = createPhoto(seed) ?? fallbackPhoto;
+            state.photos.set(path, uri);
+          }
+          if (uri !== undefined) urls[path] = uri;
+        }
+        return urls;
+      }),
+
+    createZine: (groupId, title, postIds) =>
+      run(() => {
+        const group = requireGroup(groupId);
+        const cleanTitle = normalizeLabel(title, 30);
+        if (!cleanTitle || postIds.length < 1 || postIds.length > 8 || new Set(postIds).size !== postIds.length) {
+          return fail('INVALID_INPUT');
+        }
+        // Every page must be a post of this same Group.
+        if (!postIds.every((id) => state.posts.some((post) => post.id === id && post.groupId === groupId))) {
+          return fail('NOT_FOUND');
+        }
+        const zine: GroupZine = {
+          createdAt: toIso(now()),
+          createdBy: fakeCurrentUserId,
+          groupId: group.id,
+          id: randomUuid(),
+          revision: 1,
+          status: 'editing',
+          title: cleanTitle,
+        };
+        state.zines.push(zine);
+        postIds.forEach((postId, index) => {
+          state.pages.push({
+            decoration: must(createPageDecorationSnapshot()),
+            groupId: group.id,
+            id: randomUuid(),
+            position: index + 1,
+            postId,
+            revision: 1,
+            zineId: zine.id,
+          });
+        });
+        return zine.id;
+      }),
+
+    // 60 second lease; asking again as the holder renews it.
+    acquirePageLock: (pageId) =>
+      run(() => {
+        const { page, zine } = requirePage(pageId);
+        const free = page.lockHolder === undefined || page.lockHolder === fakeCurrentUserId || !lockIsLive(page);
+        const acquired = zine.status === 'editing' && free;
+        if (acquired) {
+          page.lockHolder = fakeCurrentUserId;
+          page.lockExpiresAtMs = now() + lockLeaseMs;
+        }
+        return {
+          acquired,
+          decoration: page.decoration,
+          revision: page.revision,
+          zineStatus: zine.status,
+          ...toLockFields(page),
+        };
+      }),
+
+    releasePageLock: (pageId) =>
+      run(() => {
+        const page = state.pages.find((candidate) => candidate.id === pageId);
+        if (page?.lockHolder === fakeCurrentUserId) {
+          delete page.lockHolder;
+          delete page.lockExpiresAtMs;
+        }
+      }),
+
+    // A save bumps the page and ZINE revisions, which drops every approval.
+    savePage: (pageId, expectedRevision, decoration) =>
+      run(() => {
+        const { page, zine } = requirePage(pageId);
+        if (
+          !validatePageDecorationSnapshot(decoration) ||
+          JSON.stringify(decoration).length > maxDecorationChars
+        ) {
+          return fail('INVALID_INPUT');
+        }
+        const reason =
+          zine.status !== 'editing'
+            ? 'completed'
+            : page.lockHolder !== fakeCurrentUserId || !lockIsLive(page)
+              ? 'lock-lost'
+              : page.revision !== expectedRevision
+                ? 'stale-revision'
+                : undefined;
+        if (reason) return { reason, revision: page.revision, saved: false };
+
+        page.decoration = must(createPageDecorationSnapshot(decoration));
+        page.revision += 1;
+        page.lockExpiresAtMs = now() + lockLeaseMs;
+        zine.revision += 1;
+        for (let index = state.approvals.length - 1; index >= 0; index -= 1) {
+          if (state.approvals[index].zineId === zine.id) state.approvals.splice(index, 1);
+        }
+        return { revision: page.revision, saved: true };
+      }),
+
+    approveZine: (zineId, zineRevision) =>
+      run(() => {
+        const { group, zine } = requireZine(zineId);
+        const reason =
+          zine.status === 'completed'
+            ? 'completed'
+            : zine.revision !== zineRevision
+              ? 'stale-revision'
+              : state.pages.some(
+                    (page) =>
+                      page.zineId === zine.id &&
+                      page.lockHolder !== undefined &&
+                      page.lockHolder !== fakeCurrentUserId &&
+                      lockIsLive(page),
+                  )
+                ? 'editing-in-progress'
+                : undefined;
+        if (!reason) {
+          upsertApproval(zine, fakeCurrentUserId);
+          completeIfApproved(zine, group);
+          if (zine.status === 'editing') scheduleOtherApprovals(zine.id, zine.revision);
+        }
+        return {
+          status: zine.status,
+          ...countApprovals(zine, group),
+          ...(reason ? { reason } : {}),
+        };
+      }),
+  };
+}
+
+function createSeed(nowMs: number): FakeState {
+  const timezone = 'Asia/Tokyo';
+  const today = localDateIn(timezone, nowMs);
+  const yui = fixedUuid(2);
+  const sota = fixedUuid(3);
+  const mio = fixedUuid(4);
+  const members: GroupMember[] = [
+    { displayName: 'あなた', memberId: fakeCurrentUserId },
+    { displayName: 'ゆい', memberId: yui },
+    { displayName: 'そうた', memberId: sota },
+    { displayName: 'みお', memberId: mio },
+  ];
+  const state: FakeState = {
+    approvals: [],
+    groups: [
+      {
+        createdAtMs: nowMs - 30 * dayMs,
+        id: fakeGroupId,
+        members,
+        name: '放課後クラブ',
+        timezone,
+      },
+    ],
+    invites: [],
+    pages: [],
+    photoSeeds: new Map(),
+    photos: new Map(),
+    posts: [],
+    zines: [],
+  };
+
+  let postCount = 0;
+  const addPost = (
+    authorId: string,
+    kind: GroupPost['kind'],
+    daysAgo: number,
+    ageMs: number,
+  ) => {
+    postCount += 1;
+    const id = fixedUuid(0x100 + postCount);
+    const objectPath = `${fakeGroupId}/${id}`;
+    state.photoSeeds.set(objectPath, postCount);
+    const post: GroupPost = {
+      authorId,
+      createdAt: toIso(nowMs - daysAgo * dayMs - ageMs),
+      groupId: fakeGroupId,
+      id,
+      kind,
+      localDate: shiftDate(today, -daysAgo),
+      objectPath,
+    };
+    state.posts.push(post);
+    return post;
+  };
+
+  // Today: two other Members have posted, the current user has not.
+  addPost(yui, 'theme', 0, 40 * 60_000);
+  addPost(sota, 'theme', 0, 15 * 60_000);
+  const yesterdayYui = addPost(yui, 'theme', 1, 5 * 3_600_000);
+  const yesterdaySota = addPost(sota, 'theme', 1, 4 * 3_600_000);
+  const yesterdayMio = addPost(mio, 'theme', 1, 3 * 3_600_000);
+  addPost(fakeCurrentUserId, 'theme', 1, 2 * 3_600_000);
+  addPost(yui, 'other', 1, 3_600_000);
+  const earlierMe = addPost(fakeCurrentUserId, 'theme', 2, 6 * 3_600_000);
+  const earlierYui = addPost(yui, 'theme', 2, 5 * 3_600_000);
+  addPost(sota, 'theme', 2, 4 * 3_600_000);
+  addPost(mio, 'theme', 2, 3 * 3_600_000);
+  addPost(fakeCurrentUserId, 'other', 2, 2 * 3_600_000);
+
+  const emptyDecoration = must(createPageDecorationSnapshot());
+  const addPage = (
+    zineId: string,
+    position: number,
+    postId: string,
+    revision: number,
+    decoration: PageDecorationSnapshot,
+    lock?: { expiresAtMs: number; holder: string },
+  ) => {
+    state.pages.push({
+      decoration,
+      groupId: fakeGroupId,
+      id: fixedUuid(0x300 + state.pages.length + 1),
+      position,
+      postId,
+      revision,
+      zineId,
+      ...(lock ? { lockExpiresAtMs: lock.expiresAtMs, lockHolder: lock.holder } : {}),
+    });
+  };
+
+  // In progress: page 2 is being edited by そうた (lease ends 40s after start);
+  // ゆい has approved the current revision.
+  const editingId = fixedUuid(0x200);
+  state.zines.push({
+    createdAt: toIso(nowMs - 3 * 3_600_000),
+    createdBy: mio,
+    groupId: fakeGroupId,
+    id: editingId,
+    revision: 1,
+    status: 'editing',
+    title: '放課後の寄り道',
+  });
+  addPage(editingId, 1, yesterdayYui.id, 1, emptyDecoration);
+  addPage(editingId, 2, yesterdaySota.id, 1, emptyDecoration, {
+    expiresAtMs: nowMs + 40_000,
+    holder: sota,
+  });
+  addPage(editingId, 3, yesterdayMio.id, 1, emptyDecoration);
+  state.approvals.push({
+    approvedAtMs: nowMs - 10 * 60_000,
+    memberId: yui,
+    zineId: editingId,
+    zineRevision: 1,
+  });
+
+  // Completed: every Member approved revision 4 (1 + one save on page 1 + two on page 2).
+  const completedId = fixedUuid(0x201);
+  state.zines.push({
+    completedAt: toIso(nowMs - 20 * 3_600_000),
+    createdAt: toIso(nowMs - dayMs - 6 * 3_600_000),
+    createdBy: yui,
+    groupId: fakeGroupId,
+    id: completedId,
+    revision: 4,
+    status: 'completed',
+    title: 'テスト週間',
+  });
+  addPage(
+    completedId,
+    1,
+    earlierMe.id,
+    2,
+    seedDecoration('seed-page-1', [
+      ['bundled-provisional-heart-v1', 0.2, 0.2, 345, 1.2],
+      ['bundled-provisional-star-v1', 0.8, 0.15, 15, 1],
+    ]),
+  );
+  addPage(
+    completedId,
+    2,
+    earlierYui.id,
+    3,
+    seedDecoration(
+      'seed-page-2',
+      [['bundled-provisional-sparkle-v1', 0.75, 0.8, 0, 1.4]],
+      [
+        { x: 0.2, y: 0.7 },
+        { x: 0.3, y: 0.76 },
+        { x: 0.42, y: 0.72 },
+        { x: 0.52, y: 0.78 },
+      ],
+    ),
+  );
+  members.forEach((member, index) => {
+    state.approvals.push({
+      approvedAtMs: nowMs - 21 * 3_600_000 + index * 60_000,
+      memberId: member.memberId,
+      zineId: completedId,
+      zineRevision: 4,
+    });
+  });
+  return state;
+}
+
+function seedDecoration(
+  scope: string,
+  stickers: readonly (readonly [string, number, number, number, number])[],
+  stroke?: readonly { x: number; y: number }[],
+): PageDecorationSnapshot {
+  const bundledStickerPlacements: BundledStickerPlacement[] = stickers.map(
+    ([stickerId, x, y, rotationDegrees, scale], index) => ({
+      placementId: must(createLocalBundledStickerPlacementId(scope, index)),
+      rotationDegrees,
+      scale,
+      stickerId,
+      x,
+      y,
+      zOrder: index,
+    }),
+  );
+  const doodleLayer = stroke
+    ? must(
+        createPageDoodleLayer([
+          {
+            createdOrder: 0,
+            points: stroke.map((point, order) => ({ order, ...point })),
+            strokeId: `local-doodle-stroke-${scope}`,
+          },
+        ]),
+      )
+    : undefined;
+  return must(
+    createPageDecorationSnapshot({
+      bundledStickerPlacements,
+      ...(doodleLayer ? { doodleLayer } : {}),
+    }),
+  );
+}
+
+// A seed that fails validation is a bug in this file, not a runtime case.
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('Invalid fake group seed.');
+  return value;
+}
+
+function fixedUuid(value: number) {
+  return `00000000-0000-4000-8000-${value.toString(16).padStart(12, '0')}`;
+}
+
+function randomHex(length: number) {
+  let hex = '';
+  while (hex.length < length) hex += Math.floor(Math.random() * 16).toString(16);
+  return hex;
+}
+
+function randomUuid() {
+  const hex = randomHex(32);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
+
+function toIso(ms: number) {
+  return new Date(ms).toISOString();
+}
+
+// Same rule as private.normalize_label.
+function normalizeLabel(value: string, maxLength: number) {
+  const cleaned = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+  return cleaned === '' || Array.from(cleaned).length > maxLength ? undefined : cleaned;
+}
+
+function isKnownTimezone(timezone: string) {
+  try {
+    new Intl.DateTimeFormat('en-CA', { timeZone: timezone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The Group local date, like group_today(): the Group's fixed timezone applied
+// to the clock.
+function localDateIn(timezone: string, ms: number) {
+  const formatted = new Intl.DateTimeFormat('en-CA', {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone: timezone,
+    year: 'numeric',
+  }).format(new Date(ms));
+  return /^\d{4}-\d{2}-\d{2}$/.test(formatted) ? formatted : toIso(ms).slice(0, 10);
+}
+
+function shiftDate(date: string, days: number) {
+  return toIso(Date.parse(`${date}T00:00:00Z`) + days * dayMs).slice(0, 10);
+}

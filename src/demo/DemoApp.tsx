@@ -34,6 +34,7 @@ import {
 } from '../ui/kit';
 import { DemoEditor } from './DemoEditor';
 import { DemoPageCanvas } from './DemoPageCanvas';
+import { SavePageImageButton } from './SavePageImageButton';
 import {
   createInitialDemoState,
   demoMaxPhotos,
@@ -942,6 +943,16 @@ function Reader({
             testID="demo-reader-next"
           />
         </View>
+        {photo ? (
+          <SavePageImageButton
+            key={page.id}
+            pageNumber={pageIndex + 1}
+            photoUri={photo.uri}
+            snapshot={page.decoration}
+            testID="demo-reader-save-image"
+            title={zine.title}
+          />
+        ) : null}
       </ScrollView>
       {zine.status === 'completed' ? <Confetti /> : null}
     </View>

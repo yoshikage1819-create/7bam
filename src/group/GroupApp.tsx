@@ -15,6 +15,7 @@ import {
   type GroupScreenContext,
 } from './GroupScreens';
 import { getGroupApi, type GroupApi } from './groupApi';
+import { getFakeGroupApi } from './groupApiFake';
 import type { GroupApiErrorCode, GroupSummary } from './groupApiMapping';
 import { errorMessage, parseInviteToken } from './groupLogic';
 import {
@@ -87,7 +88,11 @@ function storeGroupId(groupId: string) {
 }
 
 async function bootGroups() {
-  const api = getGroupApi();
+  // Preview mode runs on in-memory data; Expo inlines this literal access.
+  const api =
+    process.env.EXPO_PUBLIC_7BAM_APP_MODE === 'group-preview'
+      ? getFakeGroupApi()
+      : getGroupApi();
   const { memberId } = await api.ensureSession();
   const groups = await api.listGroups();
   return { api, groups, memberId };
