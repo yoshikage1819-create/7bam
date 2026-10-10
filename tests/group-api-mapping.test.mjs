@@ -349,3 +349,11 @@ test('group API sources hold no secret key and no hard-coded project URL', async
     assert.doesNotMatch(source, /supabase\.co/);
   }
 });
+
+test('a project that is not set up yet is reported as not configured, not as a network failure', () => {
+  for (const code of ['anonymous_provider_disabled', 'PGRST202', 'PGRST205', '42P01', '42883']) {
+    assert.equal(toGroupApiErrorCode({ code, message: 'whatever', status: 404 }), 'NOT_CONFIGURED');
+  }
+  assert.equal(toGroupApiErrorCode({ code: 'P0001', message: 'NOT_FOUND' }), 'NOT_FOUND');
+  assert.equal(toGroupApiErrorCode({ code: 'other', message: 'x' }), 'UNKNOWN');
+});

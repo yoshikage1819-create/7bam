@@ -282,6 +282,14 @@ export function mapRows<T>(
 
 // The SQL functions raise exactly these messages; any other server text is
 // intentionally never surfaced to callers.
+const notConfiguredCodes = new Set([
+  'anonymous_provider_disabled', // Supabase Auth
+  'PGRST202', // PostgREST: function not found
+  'PGRST205', // PostgREST: table not found
+  '42P01', // Postgres: undefined table
+  '42883', // Postgres: undefined function
+]);
+
 export function toGroupApiErrorCode(error: unknown): GroupApiErrorCode {
   if (error instanceof TypeError) return 'NETWORK';
   if (!isRecord(error)) return 'UNKNOWN';
@@ -293,6 +301,11 @@ export function toGroupApiErrorCode(error: unknown): GroupApiErrorCode {
     message === 'LIMIT_REACHED'
   ) {
     return message;
+  }
+  // The project itself is not ready: anonymous sign-in is off, or the tables
+  // and functions of the migrations are not there yet.
+  if (typeof error.code === 'string' && notConfiguredCodes.has(error.code)) {
+    return 'NOT_CONFIGURED';
   }
   if (status === 0) return 'NETWORK';
   if (
