@@ -15,46 +15,50 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-// Demo-only visual language. These values do not confirm a brand palette;
-// they sit on top of the provisional prototype tokens for the friends demo.
+// Demo-only visual language, laid out after docs/02-design/design-system.md
+// ("Editorial Playground"): a plain white page, photos before decoration, no
+// shadows except a thin one under floating UI, corner radii within 10-16.
+// The accent is one of the listed candidates (ultramarine). Every value here
+// is provisional and does not confirm a brand palette or a font.
 export const ui = {
   color: {
-    accent: '#FF5A3C',
-    accentStrong: '#C2391F',
-    accentSoft: '#FFE9E3',
-    canvas: '#F6F4EF',
-    hairline: '#E4E0D8',
-    ink: '#141414',
-    inkMuted: '#6B6862',
-    inkSoft: '#9A968E',
+    accent: '#1F3AE0',
+    accentStrong: '#1F3AE0',
+    accentSoft: '#E9EDFF',
+    canvas: '#FFFFFF',
+    hairline: '#E4E4E1',
+    ink: '#111111',
+    inkMuted: '#5E5E5A',
+    inkSoft: '#8C8C87',
     onInk: '#FFFFFF',
-    overlay: 'rgba(20, 20, 20, 0.55)',
-    skeleton: '#E9E5DC',
+    overlay: 'rgba(17, 17, 17, 0.55)',
+    skeleton: '#EFEFEC',
     success: '#177F4F',
     surface: '#FFFFFF',
-    surfaceSunken: '#EEEAE2',
+    surfaceSunken: '#F4F4F1',
   },
-  radius: { card: 22, chip: 999, photo: 16, sheet: 28, tile: 12 },
+  // Theme titles and ZINE titles are set like a magazine headline; the rest
+  // of the UI keeps the system sans.
+  font: {
+    display: Platform.select({
+      default: undefined,
+      ios: 'Hiragino Mincho ProN',
+      web: "'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif JP', serif",
+    }),
+  },
+  radius: { button: 14, card: 16, chip: 8, photo: 12, sheet: 16, tile: 10 },
   shadow: {
-    card: Platform.select<ViewStyle>({
-      default: {
-        elevation: 3,
-        shadowColor: '#000000',
-        shadowOffset: { height: 6, width: 0 },
-        shadowOpacity: 0.08,
-        shadowRadius: 16,
-      },
-      web: { boxShadow: '0 6px 24px rgba(20, 20, 20, 0.08)' } as ViewStyle,
-    }) as ViewStyle,
+    // Shadows are not used on ordinary surfaces (design-system: Shadow).
+    card: {} as ViewStyle,
     floating: Platform.select<ViewStyle>({
       default: {
-        elevation: 8,
+        elevation: 4,
         shadowColor: '#000000',
-        shadowOffset: { height: 10, width: 0 },
-        shadowOpacity: 0.16,
-        shadowRadius: 24,
+        shadowOffset: { height: 4, width: 0 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
       },
-      web: { boxShadow: '0 10px 32px rgba(20, 20, 20, 0.18)' } as ViewStyle,
+      web: { boxShadow: '0 4px 16px rgba(17, 17, 17, 0.10)' } as ViewStyle,
     }) as ViewStyle,
   },
 } as const;

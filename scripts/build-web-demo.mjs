@@ -3,6 +3,7 @@
 //   node scripts/build-web-demo.mjs                 served from the host root
 //   node scripts/build-web-demo.mjs --base /repo    served from a subfolder
 //   node scripts/build-web-demo.mjs --mode solo     single-device demo only
+//   node scripts/build-web-demo.mjs --out .tmp/x   another output folder
 //   node scripts/build-web-demo.mjs --allow-solo-fallback   accept a demo build
 //                                                   without Group sharing
 //
@@ -21,7 +22,7 @@ const valueOf = (flag) => {
 
 const base = valueOf('--base');
 const mode = valueOf('--mode') ?? 'demo';
-const outDir = 'dist-web';
+const outDir = valueOf('--out') ?? 'dist-web';
 const allowedModes = ['demo', 'solo', 'group-preview'];
 
 if (!allowedModes.includes(mode)) {

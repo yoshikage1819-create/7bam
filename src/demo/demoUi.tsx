@@ -185,10 +185,11 @@ export const demoStyles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
   card: {
     backgroundColor: demoColor.cardSurface,
+    borderColor: demoColor.hairline,
     borderRadius: ui.radius.card,
+    borderWidth: 1,
     marginTop: space.md,
     padding: space.md,
-    ...ui.shadow.card,
   },
   // Tools docked under the scrolling content, always in reach.
   dock: {
@@ -227,7 +228,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: demoColor.cardSurface,
     borderColor: demoColor.hairline,
-    borderRadius: ui.radius.chip,
+    borderRadius: ui.radius.button,
     borderWidth: 1,
     flexDirection: 'row',
     gap: space.xs,
@@ -246,7 +247,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: demoColor.cardSurface,
     borderColor: demoColor.hairline,
-    borderRadius: 24,
+    borderRadius: ui.radius.button,
     borderWidth: 1,
     height: 48,
     justifyContent: 'center',
