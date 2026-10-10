@@ -143,6 +143,22 @@ export function DemoNotice({
   );
 }
 
+const contentMaxWidth = 520;
+// Height taken by header, segments, dock and paddings around the page canvas.
+const reservedHeightWithDock = 300;
+// Same, when the page cannot be edited and no dock is shown.
+const reservedHeightWithoutDock = 150;
+
+// Width of the 3:4 page canvas that leaves the whole editor on one screen.
+export function fittedCanvasWidth(
+  window: { height: number; width: number },
+  docked: boolean,
+) {
+  const contentWidth = Math.min(window.width, contentMaxWidth) - 2 * space.lg;
+  const reserved = docked ? reservedHeightWithDock : reservedHeightWithoutDock;
+  return Math.max(200, Math.min(contentWidth, (window.height - reserved) * 0.75));
+}
+
 export const demoStyles = StyleSheet.create({
   screen: { backgroundColor: color.todayThemeSurface, flex: 1 },
   content: {
@@ -165,6 +181,36 @@ export const demoStyles = StyleSheet.create({
     marginTop: space.md,
     padding: space.md,
     ...ui.shadow.card,
+  },
+  // Tools docked under the scrolling content, always in reach.
+  dock: {
+    backgroundColor: demoColor.cardSurface,
+    borderTopColor: demoColor.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    ...ui.shadow.floating,
+  },
+  dockInner: {
+    alignSelf: 'center',
+    gap: space.xs + 2,
+    maxWidth: contentMaxWidth,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    width: '100%',
+  },
+  dockToolbar: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  dockSpacer: { flex: 1 },
+  dockHint: { color: color.textSecondary, ...type.context, fontWeight: '400' },
+  dockStickerControls: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
+  dockStickerButtons: { flex: 1, minWidth: 0 },
+  dockStickerButtonsContent: { alignItems: 'center', gap: space.xs, paddingRight: space.md },
+  dockStickerTray: { gap: space.sm, paddingRight: space.md },
+  dockStickerTile: {
+    alignItems: 'center',
+    backgroundColor: ui.color.ink,
+    borderRadius: 18,
+    height: 60,
+    justifyContent: 'center',
+    width: 60,
   },
 });
 

@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { DemoPageCanvas, StickerPreview } from '../demo/DemoPageCanvas';
 import { stickerDisplayNames } from '../stickers/stickerGraphics';
 import { Chip, FadeInView, PressableScale, ProgressBar, ProgressSegments, ui } from '../ui/kit';
-import { DemoButton, DemoIconButton, DemoNotice, demoColor, demoStyles } from '../demo/demoUi';
+import {
+  DemoButton,
+  DemoIconButton,
+  DemoNotice,
+  demoColor,
+  demoStyles,
+  fittedCanvasWidth,
+} from '../demo/demoUi';
 import { createLocalDoodleStrokeId, type DoodlePoint } from '../doodle/strokeSchema';
 import {
   createLocalDoodleHistoryState,
@@ -69,7 +76,8 @@ type SessionView = {
 
 type PageSessionProps = {
   api: GroupApi;
-  onDrawingChange: (drawing: boolean) => void;
+  footer: ReactNode;
+  header: ReactNode;
   onOpenReader: () => void;
   onReload: () => void;
   onSaved: () => void;
@@ -81,7 +89,8 @@ type PageSessionProps = {
 
 function PageSession({
   api,
-  onDrawingChange,
+  footer,
+  header,
   onOpenReader,
   onReload,
   onSaved,
@@ -91,6 +100,7 @@ function PageSession({
   photoUrl,
 }: PageSessionProps) {
   const pageId = page.id;
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
   const [sync, dispatchSync] = useReducer(reduceEditorSync, initialEditorSyncState);
   const [view, setView] = useState<SessionView | undefined>();
   const viewRef = useRef<SessionView | undefined>(undefined);
@@ -296,16 +306,11 @@ function PageSession({
     onUnsavedChange(sync.saving || hasUnsaved);
   }, [hasUnsaved, onUnsavedChange, sync.saving]);
 
-  useEffect(() => {
-    onDrawingChange(drawing);
-  }, [drawing, onDrawingChange]);
-
   useEffect(
     () => () => {
       onUnsavedChange(false);
-      onDrawingChange(false);
     },
-    [onDrawingChange, onUnsavedChange],
+    [onUnsavedChange],
   );
 
   const applyActions = (actions: readonly LocalDoodleHistoryAction[]) => {
@@ -412,188 +417,222 @@ function PageSession({
         ? '保存しました'
         : undefined;
 
+  const docked = canEdit && history !== undefined;
+  // While the lock is being taken the dock is about to appear; size the
+  // canvas for it already so the page does not jump.
+  const canvasWidth = fittedCanvasWidth(
+    { height: windowHeight, width: windowWidth },
+    docked || sync.mode === 'acquiring',
+  );
+
   return (
-    <>
-      {photoUrl ? (
-        <FadeInView distance={6} style={styles.canvasFrame}>
-        <DemoPageCanvas
-          accessibilityLabel={`${pageLabel}ページ。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${
-            canEdit
-              ? drawing
-                ? 'ペンで描けます。'
-                : 'Stickerをタップで選べます。'
-              : '編集できません。'
-          }`}
-          drawing={drawing}
-          onCompleteStroke={canEdit ? handleCompleteStroke : undefined}
-          onChangePlacement={
-            canEdit
-              ? (placementId, transform) =>
-                  applyIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
-              : undefined
-          }
-          onSelectPlacement={canEdit ? setSelectedPlacementId : undefined}
-          photoUri={photoUrl}
-          selectedPlacementId={canEdit ? selectedPlacementId : undefined}
-          snapshot={snapshot}
-          testID="group-editor-canvas"
-        />
-        </FadeInView>
-      ) : (
-        <PhotoPlaceholder />
-      )}
+    <View style={styles.root}>
+      <ScrollView
+        contentContainerStyle={demoStyles.content}
+        scrollEnabled={!drawing}
+        style={demoStyles.screen}
+        testID="group-editor"
+      >
+        {header}
 
-      {statusText ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={[demoStyles.context, styles.status]}
-          testID="group-editor-status"
-        >
-          {statusText}
-        </Text>
-      ) : null}
+        {photoUrl ? (
+          <View style={[styles.canvasFit, { width: canvasWidth }]}>
+            <FadeInView distance={6} style={styles.canvasFrame}>
+              <DemoPageCanvas
+                accessibilityLabel={`${pageLabel}ページ。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${
+                  canEdit
+                    ? drawing
+                      ? 'ペンで描けます。'
+                      : 'Stickerをタップで選べます。'
+                    : '編集できません。'
+                }`}
+                drawing={drawing}
+                onCompleteStroke={canEdit ? handleCompleteStroke : undefined}
+                onChangePlacement={
+                  canEdit
+                    ? (placementId, transform) =>
+                        applyIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
+                    : undefined
+                }
+                onSelectPlacement={canEdit ? setSelectedPlacementId : undefined}
+                photoUri={photoUrl}
+                selectedPlacementId={canEdit ? selectedPlacementId : undefined}
+                snapshot={snapshot}
+                testID="group-editor-canvas"
+              />
+            </FadeInView>
+          </View>
+        ) : (
+          <PhotoPlaceholder />
+        )}
 
-      {canEdit && rejected !== undefined && rejected === view?.history.present ? (
-        <DemoNotice role="alert" testID="group-editor-too-full">
-          このページはこれ以上描きこめません。「もどす」で少し減らすと保存できます。
-        </DemoNotice>
-      ) : null}
+        {statusText ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={[demoStyles.context, styles.status]}
+            testID="group-editor-status"
+          >
+            {statusText}
+          </Text>
+        ) : null}
 
-      {sync.mode === 'acquiring' ? (
-        <Text accessibilityLiveRegion="polite" style={demoStyles.body}>
-          ページを確認しています
-        </Text>
-      ) : null}
+        {canEdit && rejected !== undefined && rejected === view?.history.present ? (
+          <DemoNotice role="alert" testID="group-editor-too-full">
+            このページはこれ以上描きこめません。「もどす」で少し減らすと保存できます。
+          </DemoNotice>
+        ) : null}
 
-      {sync.mode === 'read-only' ? (
-        <ReadOnlyPanel
-          hasUnsaved={hasUnsaved}
-          onOpenReader={onOpenReader}
-          onReload={onReload}
-          onRetry={retry}
-          reason={sync.reason}
-          retrying={retrying}
-        />
-      ) : null}
+        {sync.mode === 'acquiring' ? (
+          <Text accessibilityLiveRegion="polite" style={demoStyles.body}>
+            ページを確認しています
+          </Text>
+        ) : null}
+
+        {sync.mode === 'read-only' ? (
+          <ReadOnlyPanel
+            hasUnsaved={hasUnsaved}
+            onOpenReader={onOpenReader}
+            onReload={onReload}
+            onRetry={retry}
+            reason={sync.reason}
+            retrying={retrying}
+          />
+        ) : null}
+
+        {footer}
+      </ScrollView>
 
       {canEdit && history ? (
-        <>
-          <View style={styles.toolbar}>
-            <DemoButton
-              accessibilityHint={
-                drawing
-                  ? 'ペンをオフにして、画面をスクロールできるようにします。'
-                  : '写真の上に指やマウスで線を描けるようにします。'
-              }
-              label={drawing ? '描きおわる' : 'ペンで描く'}
-              onPress={() => applyActions([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])}
-              icon="pen"
-              selected={drawing}
-              testID="group-editor-pen"
-            />
-            <View style={styles.toolbarSpacer} />
-            <DemoIconButton
-              disabled={history.past.length === 0}
-              icon="undo"
-              label="もどす"
-              onPress={() => applyIdle({ type: 'undo' })}
-              testID="group-editor-undo"
-            />
-            <DemoIconButton
-              disabled={history.future.length === 0}
-              icon="redo"
-              label="やりなおす"
-              onPress={() => applyIdle({ type: 'redo' })}
-              testID="group-editor-redo"
-            />
-            <DemoIconButton
-              accessibilityHint="このページの線をすべて消します。「もどす」で元に戻せます。"
-              disabled={strokeCount === 0}
-              icon="trash"
-              label="線をぜんぶ消す"
-              onPress={() => applyIdle({ type: 'clear' })}
-              testID="group-editor-clear"
-            />
-          </View>
-          {drawing ? (
-            <Text style={demoStyles.body}>ペンがオンのあいだは画面をスクロールしません。</Text>
-          ) : null}
+        <View style={demoStyles.dock}>
+          <View style={demoStyles.dockInner}>
+            <View style={demoStyles.dockToolbar}>
+              <DemoButton
+                accessibilityHint={
+                  drawing
+                    ? 'ペンをオフにして、画面をスクロールできるようにします。'
+                    : '写真の上に指やマウスで線を描けるようにします。'
+                }
+                label={drawing ? '描きおわる' : 'ペンで描く'}
+                onPress={() => applyActions([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])}
+                icon="pen"
+                selected={drawing}
+                testID="group-editor-pen"
+              />
+              <View style={demoStyles.dockSpacer} />
+              <DemoIconButton
+                disabled={history.past.length === 0}
+                icon="undo"
+                label="もどす"
+                onPress={() => applyIdle({ type: 'undo' })}
+                testID="group-editor-undo"
+              />
+              <DemoIconButton
+                disabled={history.future.length === 0}
+                icon="redo"
+                label="やりなおす"
+                onPress={() => applyIdle({ type: 'redo' })}
+                testID="group-editor-redo"
+              />
+              <DemoIconButton
+                accessibilityHint="このページの線をすべて消します。「もどす」で元に戻せます。"
+                disabled={strokeCount === 0}
+                icon="trash"
+                label="線をぜんぶ消す"
+                onPress={() => applyIdle({ type: 'clear' })}
+                testID="group-editor-clear"
+              />
+            </View>
 
-          <View style={demoStyles.section}>
-            <Text style={demoStyles.context}>Sticker</Text>
-            <ScrollView
-              contentContainerStyle={styles.stickerTray}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              testID="group-editor-sticker-tray"
-            >
-              {bundledStickerCatalog.map((definition) => (
-                <PressableScale
-                  accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
-                  accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
-                  accessibilityRole="button"
-                  key={definition.stickerId}
-                  onPress={() => handlePlaceSticker(definition.stickerId)}
-                  pressedScale={0.88}
-                  style={styles.stickerTile}
-                  testID={`group-editor-place-${definition.graphicKey}`}
-                >
-                  <StickerPreview graphicKey={definition.graphicKey} size={40} />
-                </PressableScale>
-              ))}
-            </ScrollView>
             {selectedPlacement ? (
-              <View style={styles.stickerControls} testID="group-editor-sticker-controls">
-                <Text style={[demoStyles.context, styles.stickerHint]}>
-                  えらんでいる間は、写真の上をなぞってもスクロールしません。写真の何もないところをタップすると、えらぶのをやめます。
-                </Text>
-                {(
-                  [
-                    ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
-                    ['↑', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
-                    ['↓', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
-                    ['→', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
-                    ['大きく', 'Stickerを大きく', { direction: 'larger', type: 'scale-bundled-sticker' }],
-                    ['小さく', 'Stickerを小さく', { direction: 'smaller', type: 'scale-bundled-sticker' }],
-                    ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
-                    ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
-                  ] as const
-                ).map(([label, hint, action]) => (
-                  <DemoButton
-                    accessibilityLabel={hint}
-                    key={hint}
-                    label={label}
-                    onPress={() =>
-                      applyIdle({
-                        ...action,
-                        placementId: selectedPlacement.placementId,
-                      } as LocalDoodleHistoryAction)
-                    }
-                    testID={`group-editor-sticker-${action.type}-${action.direction}`}
-                  />
-                ))}
+              <View style={demoStyles.dockStickerControls} testID="group-editor-sticker-controls">
                 <DemoButton
-                  accessibilityHint="このStickerをページからはがします。「もどす」で元に戻せます。"
-                  label="はがす"
-                  onPress={() => {
-                    applyIdle({
-                      placementId: selectedPlacement.placementId,
-                      type: 'remove-bundled-sticker',
-                    });
-                    setSelectedPlacementId(undefined);
-                  }}
-                  testID="group-editor-sticker-remove"
+                  label="完了"
+                  onPress={() => setSelectedPlacementId(undefined)}
+                  testID="group-editor-sticker-done"
+                  variant="primary"
                 />
+                <ScrollView
+                  contentContainerStyle={demoStyles.dockStickerButtonsContent}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={demoStyles.dockStickerButtons}
+                >
+                  {(
+                    [
+                      ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
+                      ['↑', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
+                      ['↓', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
+                      ['→', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
+                      ['大きく', 'Stickerを大きく', { direction: 'larger', type: 'scale-bundled-sticker' }],
+                      ['小さく', 'Stickerを小さく', { direction: 'smaller', type: 'scale-bundled-sticker' }],
+                      ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
+                      ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
+                    ] as const
+                  ).map(([label, hint, action]) => (
+                    <DemoButton
+                      accessibilityLabel={hint}
+                      key={hint}
+                      label={label}
+                      onPress={() =>
+                        applyIdle({
+                          ...action,
+                          placementId: selectedPlacement.placementId,
+                        } as LocalDoodleHistoryAction)
+                      }
+                      testID={`group-editor-sticker-${action.type}-${action.direction}`}
+                    />
+                  ))}
+                  <DemoButton
+                    accessibilityHint="このStickerをページからはがします。「もどす」で元に戻せます。"
+                    label="はがす"
+                    onPress={() => {
+                      applyIdle({
+                        placementId: selectedPlacement.placementId,
+                        type: 'remove-bundled-sticker',
+                      });
+                      setSelectedPlacementId(undefined);
+                    }}
+                    testID="group-editor-sticker-remove"
+                  />
+                </ScrollView>
               </View>
-            ) : snapshot.bundledStickerPlacements.length > 0 ? (
-              <Text style={demoStyles.body}>
-                Stickerはタップでえらんでから、指で動かせます。2本の指で大きさと向きも変えられます。
+            ) : (
+              <ScrollView
+                contentContainerStyle={demoStyles.dockStickerTray}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                testID="group-editor-sticker-tray"
+              >
+                {bundledStickerCatalog.map((definition) => (
+                  <PressableScale
+                    accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
+                    accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
+                    accessibilityRole="button"
+                    key={definition.stickerId}
+                    onPress={() => handlePlaceSticker(definition.stickerId)}
+                    pressedScale={0.88}
+                    style={demoStyles.dockStickerTile}
+                    testID={`group-editor-place-${definition.graphicKey}`}
+                  >
+                    <StickerPreview graphicKey={definition.graphicKey} size={40} />
+                  </PressableScale>
+                ))}
+              </ScrollView>
+            )}
+
+            {selectedPlacement ? (
+              <Text style={demoStyles.dockHint}>
+                指で動かせます。2本の指で大きさと向きも変えられます。
+              </Text>
+            ) : drawing ? (
+              <Text style={demoStyles.dockHint}>
+                ペンがオンの間、写真の上はスクロールしません。
               </Text>
             ) : null}
           </View>
-        </>
+        </View>
       ) : null}
-    </>
+    </View>
   );
 }
 
@@ -702,7 +741,6 @@ export function GroupEditor({
   const [pageIndex, setPageIndex] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [pageUnsaved, setPageUnsaved] = useState(false);
-  const [pageDrawing, setPageDrawing] = useState(false);
   const [approving, setApproving] = useState(false);
   const [notice, setNotice] = useState<{ alert: boolean; text: string } | undefined>();
 
@@ -836,13 +874,8 @@ export function GroupEditor({
     }
   };
 
-  return (
-    <ScrollView
-      contentContainerStyle={demoStyles.content}
-      scrollEnabled={!pageDrawing}
-      style={demoStyles.screen}
-      testID="group-editor"
-    >
+  const header = (
+    <>
       <View style={styles.header}>
         <DemoIconButton
           icon="back"
@@ -858,20 +891,11 @@ export function GroupEditor({
       <View style={styles.segments}>
         <ProgressSegments count={pages.length} current={index} />
       </View>
+    </>
+  );
 
-      <PageSession
-        api={api}
-        key={`${page.id}:${epoch}`}
-        onDrawingChange={setPageDrawing}
-        onOpenReader={onCompleted}
-        onReload={reloadPage}
-        onSaved={handleSaved}
-        onUnsavedChange={setPageUnsaved}
-        page={page}
-        pageLabel={`${index + 1}`}
-        photoUrl={photoUrl}
-      />
-
+  const footer = (
+    <>
       <View style={[demoStyles.row, groupStyles.pager]}>
         <DemoButton
           disabled={index === 0}
@@ -931,7 +955,23 @@ export function GroupEditor({
       </View>
 
       <LiveStatus live={live} testID="group-editor-live" />
-    </ScrollView>
+    </>
+  );
+
+  return (
+    <PageSession
+      api={api}
+      footer={footer}
+      header={header}
+      key={`${page.id}:${epoch}`}
+      onOpenReader={onCompleted}
+      onReload={reloadPage}
+      onSaved={handleSaved}
+      onUnsavedChange={setPageUnsaved}
+      page={page}
+      pageLabel={`${index + 1}`}
+      photoUrl={photoUrl}
+    />
   );
 }
 
@@ -941,30 +981,12 @@ const styles = StyleSheet.create({
   approvalBar: { marginTop: space.sm },
   approvalCard: { marginTop: space.lg, padding: space.lg },
   approvalTitle: { color: demoColor.textPrimary, fontSize: 20, fontWeight: '700', lineHeight: 28 },
+  canvasFit: { alignSelf: 'center' },
   canvasFrame: { borderRadius: ui.radius.photo, ...ui.shadow.card },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  root: { flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
   status: { color: demoColor.textSecondary, marginTop: space.sm },
-  stickerHint: { color: demoColor.textSecondary, width: '100%' },
-  stickerControls: {
-    backgroundColor: demoColor.cardSurface,
-    borderRadius: ui.radius.card,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.xs,
-    marginTop: space.sm,
-    padding: space.sm,
-    ...ui.shadow.card,
-  },
-  stickerTile: {
-    alignItems: 'center',
-    backgroundColor: ui.color.ink,
-    borderRadius: 18,
-    height: 60,
-    justifyContent: 'center',
-    width: 60,
-  },
-  stickerTray: { gap: space.sm, paddingRight: space.lg, paddingVertical: space.sm },
   title: {
     color: demoColor.textPrimary,
     flex: 1,
@@ -973,6 +995,4 @@ const styles = StyleSheet.create({
     lineHeight: 30,
     minWidth: 0,
   },
-  toolbar: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginTop: space.md },
-  toolbarSpacer: { flex: 1 },
 });

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import { stickerDisplayNames } from '../stickers/stickerGraphics';
 import { Chip, FadeInView, PressableScale, ProgressSegments, ui } from '../ui/kit';
@@ -23,7 +30,14 @@ import {
 import { prototypeTokens } from '../theme/tokens';
 import { DemoPageCanvas, StickerPreview } from './DemoPageCanvas';
 import { demoZineTitleMaxLength, type DemoPhoto, type DemoZine } from './demoState';
-import { DemoButton, DemoIconButton, DemoNotice, demoColor, demoStyles } from './demoUi';
+import {
+  DemoButton,
+  DemoIconButton,
+  DemoNotice,
+  demoColor,
+  demoStyles,
+  fittedCanvasWidth,
+} from './demoUi';
 
 type DemoEditorProps = {
   onBack: () => void;
@@ -59,6 +73,7 @@ export function DemoEditor({
   // with ones saved by an earlier session.
   const [sessionId] = useState(createEditorSessionId);
   const sequenceRef = useRef(0);
+  const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 
   const page = zine.pages[Math.min(pageIndex, zine.pages.length - 1)];
   const photo = photos.find((candidate) => candidate.id === page.photoId);
@@ -155,257 +170,260 @@ export function DemoEditor({
 
   const strokeCount = snapshot.doodleLayer.strokes.length;
   const pageLabel = `${pageIndex + 1} / ${zine.pages.length}`;
+  const canvasWidth = fittedCanvasWidth(
+    { height: windowHeight, width: windowWidth },
+    true,
+  );
 
   return (
-    <ScrollView
-      contentContainerStyle={demoStyles.content}
-      scrollEnabled={!drawing}
-      style={demoStyles.screen}
-      testID="demo-editor"
-    >
-      <View style={styles.header}>
-        <DemoIconButton
-          icon="back"
-          label="ZINE一覧へもどる"
-          onPress={onBack}
-          testID="demo-editor-back"
-        />
-        <TextInput
-          accessibilityLabel="ZINEのタイトル"
-          maxLength={demoZineTitleMaxLength}
-          onBlur={commitTitle}
-          onChangeText={setTitle}
-          onSubmitEditing={commitTitle}
-          style={styles.titleInput}
-          testID="demo-editor-title"
-          value={title}
-        />
-        <Chip label={pageLabel} tone="ink" />
-      </View>
-      <View style={styles.segments}>
-        <ProgressSegments count={zine.pages.length} current={pageIndex} />
-      </View>
+    <View style={demoStyles.screen}>
+      <ScrollView
+        contentContainerStyle={demoStyles.content}
+        scrollEnabled={!drawing}
+        style={styles.scroll}
+        testID="demo-editor"
+      >
+        <View style={styles.header}>
+          <DemoIconButton
+            icon="back"
+            label="ZINE一覧へもどる"
+            onPress={onBack}
+            testID="demo-editor-back"
+          />
+          <TextInput
+            accessibilityLabel="ZINEのタイトル"
+            maxLength={demoZineTitleMaxLength}
+            onBlur={commitTitle}
+            onChangeText={setTitle}
+            onSubmitEditing={commitTitle}
+            style={styles.titleInput}
+            testID="demo-editor-title"
+            value={title}
+          />
+          <Chip label={pageLabel} tone="ink" />
+        </View>
+        <View style={styles.segments}>
+          <ProgressSegments count={zine.pages.length} current={pageIndex} />
+        </View>
 
-      {photo ? (
-        <FadeInView distance={6} key={page.id} style={styles.canvasFrame}>
-        <DemoPageCanvas
-          accessibilityLabel={`ページ${pageIndex + 1}。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'}`}
-          drawing={drawing}
-          onCompleteStroke={handleCompleteStroke}
-          onChangePlacement={(placementId, transform) =>
-            dispatchIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
-          }
-          onSelectPlacement={setSelectedPlacementId}
-          photoUri={photo.uri}
-          selectedPlacementId={selectedPlacementId}
-          snapshot={snapshot}
-          testID="demo-editor-canvas"
-        />
-        </FadeInView>
-      ) : (
-        <DemoNotice role="alert">このページの写真を表示できません。</DemoNotice>
-      )}
-
-      <View style={styles.toolbar}>
-        <DemoButton
-          accessibilityHint={
-            drawing
-              ? 'ペンをオフにして、画面をスクロールできるようにします。'
-              : '写真の上に指やマウスで線を描けるようにします。'
-          }
-          label={drawing ? '描きおわる' : 'ペンで描く'}
-          onPress={() =>
-            dispatch([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])
-          }
-          icon="pen"
-          selected={drawing}
-          testID="demo-editor-pen"
-        />
-        <View style={styles.toolbarSpacer} />
-        <DemoIconButton
-          disabled={history.past.length === 0}
-          icon="undo"
-          label="もどす"
-          onPress={() => dispatchIdle({ type: 'undo' })}
-          testID="demo-editor-undo"
-        />
-        <DemoIconButton
-          disabled={history.future.length === 0}
-          icon="redo"
-          label="やりなおす"
-          onPress={() => dispatchIdle({ type: 'redo' })}
-          testID="demo-editor-redo"
-        />
-        <DemoIconButton
-          accessibilityHint="このページの線をすべて消します。「もどす」で元に戻せます。"
-          disabled={strokeCount === 0}
-          icon="trash"
-          label="線をぜんぶ消す"
-          onPress={() => dispatchIdle({ type: 'clear' })}
-          testID="demo-editor-clear"
-        />
-      </View>
-      {drawing ? (
-        <Text style={demoStyles.body}>
-          ペンがオンのあいだは画面をスクロールしません。
-        </Text>
-      ) : null}
-
-      <View style={demoStyles.section}>
-        <Text style={demoStyles.context}>Sticker</Text>
-        <ScrollView
-          contentContainerStyle={styles.stickerTray}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          testID="demo-editor-sticker-tray"
-        >
-          {bundledStickerCatalog.map((definition) => (
-            <PressableScale
-              accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
-              accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
-              accessibilityRole="button"
-              key={definition.stickerId}
-              onPress={() => handlePlaceSticker(definition.stickerId)}
-              pressedScale={0.88}
-              style={styles.stickerTile}
-              testID={`demo-editor-place-${definition.graphicKey}`}
-            >
-              <StickerPreview graphicKey={definition.graphicKey} size={40} />
-            </PressableScale>
-          ))}
-        </ScrollView>
-        {selectedPlacement ? (
-          <View style={styles.stickerControls} testID="demo-editor-sticker-controls">
-            <Text style={[demoStyles.context, styles.stickerHint]}>
-              えらんでいる間は、写真の上をなぞってもスクロールしません。写真の何もないところをタップすると、えらぶのをやめます。
-            </Text>
-            {(
-              [
-                ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
-                ['↑', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
-                ['↓', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
-                ['→', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
-                ['大きく', 'Stickerを大きく', { direction: 'larger', type: 'scale-bundled-sticker' }],
-                ['小さく', 'Stickerを小さく', { direction: 'smaller', type: 'scale-bundled-sticker' }],
-                ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
-                ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
-              ] as const
-            ).map(([label, spoken, action]) => (
-              <DemoButton
-                accessibilityLabel={spoken}
-                key={spoken}
-                label={label}
-                onPress={() =>
-                  dispatchIdle({
-                    ...action,
-                    placementId: selectedPlacement.placementId,
-                  } as LocalDoodleHistoryAction)
+        {photo ? (
+          <View style={[styles.canvasFit, { width: canvasWidth }]}>
+            <FadeInView distance={6} key={page.id} style={styles.canvasFrame}>
+              <DemoPageCanvas
+                accessibilityLabel={`ページ${pageIndex + 1}。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'}`}
+                drawing={drawing}
+                onCompleteStroke={handleCompleteStroke}
+                onChangePlacement={(placementId, transform) =>
+                  dispatchIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
                 }
-                testID={`demo-editor-sticker-${action.type}-${action.direction}`}
+                onSelectPlacement={setSelectedPlacementId}
+                photoUri={photo.uri}
+                selectedPlacementId={selectedPlacementId}
+                snapshot={snapshot}
+                testID="demo-editor-canvas"
               />
-            ))}
-            <DemoButton
-              accessibilityHint="このStickerをページからはがします。「もどす」で元に戻せます。"
-              label="はがす"
-              onPress={() => {
-                dispatchIdle({
-                  placementId: selectedPlacement.placementId,
-                  type: 'remove-bundled-sticker',
-                });
-                setSelectedPlacementId(undefined);
-              }}
-              testID="demo-editor-sticker-remove"
-            />
-          </View>
-        ) : snapshot.bundledStickerPlacements.length > 0 ? (
-          <Text style={demoStyles.body}>
-            Stickerはタップでえらんでから、指で動かせます。2本の指で大きさと向きも変えられます。
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={[demoStyles.row, styles.pager]}>
-        <DemoButton
-          disabled={pageIndex === 0}
-          label="前のページ"
-          onPress={() => changePage(pageIndex - 1)}
-          testID="demo-editor-previous"
-        />
-        <Text style={styles.pageLabel}>{pageLabel}</Text>
-        <DemoButton
-          disabled={pageIndex >= zine.pages.length - 1}
-          label="次のページ"
-          onPress={() => changePage(pageIndex + 1)}
-          testID="demo-editor-next"
-        />
-      </View>
-
-      <View style={demoStyles.section}>
-        {confirmingComplete ? (
-          <View style={demoStyles.card} testID="demo-editor-complete-confirm">
-            <Text style={demoStyles.title}>このZINEを完成させますか？</Text>
-            <Text style={demoStyles.body}>
-              完成させると、このZINEはもう編集できません。
-            </Text>
-            <View style={demoStyles.row}>
-              <DemoButton
-                label="完成させる"
-                onPress={onComplete}
-                testID="demo-editor-complete-confirm-yes"
-                variant="primary"
-              />
-              <DemoButton
-                label="まだ編集する"
-                onPress={() => setConfirmingComplete(false)}
-                testID="demo-editor-complete-confirm-no"
-              />
-            </View>
+            </FadeInView>
           </View>
         ) : (
-          <DemoButton
-            label="ZINEを完成させる"
-            onPress={() => {
-              dispatch([{ type: 'finish-drawing' }]);
-              setConfirmingComplete(true);
-            }}
-            testID="demo-editor-complete"
-            variant="primary"
-          />
+          <DemoNotice role="alert">このページの写真を表示できません。</DemoNotice>
         )}
-        <Text style={demoStyles.body}>
-          変更はこの端末に自動で保存されます。
-        </Text>
+
+        <View style={[demoStyles.row, styles.pager]}>
+          <DemoButton
+            disabled={pageIndex === 0}
+            label="前のページ"
+            onPress={() => changePage(pageIndex - 1)}
+            testID="demo-editor-previous"
+          />
+          <Text style={styles.pageLabel}>{pageLabel}</Text>
+          <DemoButton
+            disabled={pageIndex >= zine.pages.length - 1}
+            label="次のページ"
+            onPress={() => changePage(pageIndex + 1)}
+            testID="demo-editor-next"
+          />
+        </View>
+
+        <View style={demoStyles.section}>
+          {confirmingComplete ? (
+            <View style={demoStyles.card} testID="demo-editor-complete-confirm">
+              <Text style={demoStyles.title}>このZINEを完成させますか？</Text>
+              <Text style={demoStyles.body}>
+                完成させると、このZINEはもう編集できません。
+              </Text>
+              <View style={demoStyles.row}>
+                <DemoButton
+                  label="完成させる"
+                  onPress={onComplete}
+                  testID="demo-editor-complete-confirm-yes"
+                  variant="primary"
+                />
+                <DemoButton
+                  label="まだ編集する"
+                  onPress={() => setConfirmingComplete(false)}
+                  testID="demo-editor-complete-confirm-no"
+                />
+              </View>
+            </View>
+          ) : (
+            <DemoButton
+              label="ZINEを完成させる"
+              onPress={() => {
+                dispatch([{ type: 'finish-drawing' }]);
+                setConfirmingComplete(true);
+              }}
+              testID="demo-editor-complete"
+              variant="primary"
+            />
+          )}
+          <Text style={demoStyles.body}>
+            変更はこの端末に自動で保存されます。
+          </Text>
+        </View>
+      </ScrollView>
+
+      <View style={demoStyles.dock}>
+        <View style={demoStyles.dockInner}>
+          <View style={demoStyles.dockToolbar}>
+            <DemoButton
+              accessibilityHint={
+                drawing
+                  ? 'ペンをオフにして、画面をスクロールできるようにします。'
+                  : '写真の上に指やマウスで線を描けるようにします。'
+              }
+              label={drawing ? '描きおわる' : 'ペンで描く'}
+              onPress={() =>
+                dispatch([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])
+              }
+              icon="pen"
+              selected={drawing}
+              testID="demo-editor-pen"
+            />
+            <View style={demoStyles.dockSpacer} />
+            <DemoIconButton
+              disabled={history.past.length === 0}
+              icon="undo"
+              label="もどす"
+              onPress={() => dispatchIdle({ type: 'undo' })}
+              testID="demo-editor-undo"
+            />
+            <DemoIconButton
+              disabled={history.future.length === 0}
+              icon="redo"
+              label="やりなおす"
+              onPress={() => dispatchIdle({ type: 'redo' })}
+              testID="demo-editor-redo"
+            />
+            <DemoIconButton
+              accessibilityHint="このページの線をすべて消します。「もどす」で元に戻せます。"
+              disabled={strokeCount === 0}
+              icon="trash"
+              label="線をぜんぶ消す"
+              onPress={() => dispatchIdle({ type: 'clear' })}
+              testID="demo-editor-clear"
+            />
+          </View>
+
+          {selectedPlacement ? (
+            <View style={demoStyles.dockStickerControls} testID="demo-editor-sticker-controls">
+              <DemoButton
+                label="完了"
+                onPress={() => setSelectedPlacementId(undefined)}
+                testID="demo-editor-sticker-done"
+                variant="primary"
+              />
+              <ScrollView
+                contentContainerStyle={demoStyles.dockStickerButtonsContent}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={demoStyles.dockStickerButtons}
+              >
+                {(
+                  [
+                    ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
+                    ['↑', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
+                    ['↓', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
+                    ['→', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
+                    ['大きく', 'Stickerを大きく', { direction: 'larger', type: 'scale-bundled-sticker' }],
+                    ['小さく', 'Stickerを小さく', { direction: 'smaller', type: 'scale-bundled-sticker' }],
+                    ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
+                    ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
+                  ] as const
+                ).map(([label, spoken, action]) => (
+                  <DemoButton
+                    accessibilityLabel={spoken}
+                    key={spoken}
+                    label={label}
+                    onPress={() =>
+                      dispatchIdle({
+                        ...action,
+                        placementId: selectedPlacement.placementId,
+                      } as LocalDoodleHistoryAction)
+                    }
+                    testID={`demo-editor-sticker-${action.type}-${action.direction}`}
+                  />
+                ))}
+                <DemoButton
+                  accessibilityHint="このStickerをページからはがします。「もどす」で元に戻せます。"
+                  label="はがす"
+                  onPress={() => {
+                    dispatchIdle({
+                      placementId: selectedPlacement.placementId,
+                      type: 'remove-bundled-sticker',
+                    });
+                    setSelectedPlacementId(undefined);
+                  }}
+                  testID="demo-editor-sticker-remove"
+                />
+              </ScrollView>
+            </View>
+          ) : (
+            <ScrollView
+              contentContainerStyle={demoStyles.dockStickerTray}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              testID="demo-editor-sticker-tray"
+            >
+              {bundledStickerCatalog.map((definition) => (
+                <PressableScale
+                  accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
+                  accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
+                  accessibilityRole="button"
+                  key={definition.stickerId}
+                  onPress={() => handlePlaceSticker(definition.stickerId)}
+                  pressedScale={0.88}
+                  style={demoStyles.dockStickerTile}
+                  testID={`demo-editor-place-${definition.graphicKey}`}
+                >
+                  <StickerPreview graphicKey={definition.graphicKey} size={40} />
+                </PressableScale>
+              ))}
+            </ScrollView>
+          )}
+
+          {selectedPlacement ? (
+            <Text style={demoStyles.dockHint}>
+              指で動かせます。2本の指で大きさと向きも変えられます。
+            </Text>
+          ) : drawing ? (
+            <Text style={demoStyles.dockHint}>
+              ペンがオンの間、写真の上はスクロールしません。
+            </Text>
+          ) : null}
+        </View>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const { space, type } = prototypeTokens;
 
 const styles = StyleSheet.create({
+  canvasFit: { alignSelf: 'center' },
   canvasFrame: { borderRadius: ui.radius.photo, ...ui.shadow.card },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  scroll: { flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
-  stickerHint: { color: demoColor.textSecondary, width: '100%' },
-  stickerControls: {
-    backgroundColor: demoColor.cardSurface,
-    borderRadius: ui.radius.card,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: space.xs,
-    marginTop: space.sm,
-    padding: space.sm,
-    ...ui.shadow.card,
-  },
-  stickerTile: {
-    alignItems: 'center',
-    backgroundColor: ui.color.ink,
-    borderRadius: 18,
-    height: 60,
-    justifyContent: 'center',
-    width: 60,
-  },
-  stickerTray: { gap: space.sm, paddingRight: space.lg, paddingVertical: space.sm },
   titleInput: {
     color: demoColor.textPrimary,
     flex: 1,
@@ -416,13 +434,6 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 30,
   },
-  toolbar: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: space.sm,
-    marginTop: space.md,
-  },
-  toolbarSpacer: { flex: 1 },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
   pageLabel: { color: demoColor.textPrimary, ...type.body },
 });
