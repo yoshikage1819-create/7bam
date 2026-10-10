@@ -139,14 +139,11 @@ export function JoinScreen({
         <Text accessibilityRole="header" style={groupStyles.onboardHeadline}>
           グループに招待されています
         </Text>
-        <Text style={groupStyles.onboardBody}>
-          毎日のテーマで写真を一枚ずつ投稿して、みんなで小さなZINEにまとめます。ニックネームを決めて、参加してください。
-        </Text>
+        <Text style={groupStyles.onboardBody}>ニックネームを決めて、参加してください。</Text>
       </FadeInView>
-      <HowItWorks />
+      {/* The notice stays above the form: it is read before joining. */}
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
-        <BrowserNote />
       </FadeInView>
       <FadeInView delay={180}>
         <LabeledInput
@@ -185,7 +182,9 @@ export function JoinScreen({
             />
           </View>
         ) : null}
+        <BrowserNote />
       </FadeInView>
+      <HowItWorks />
     </ScrollView>
   );
 }
@@ -230,13 +229,11 @@ export function StartScreen({
           毎日の一枚を、みんなのZINEに。
         </Text>
         <Text style={groupStyles.onboardBody}>
-          小さなグループをつくって、その日のテーマで写真を一枚ずつ投稿します。たまった写真から、みんなでZINEを作れます。
+          小さなグループをつくって、友だちを招待しましょう。
         </Text>
       </FadeInView>
-      <HowItWorks />
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
-        <BrowserNote />
       </FadeInView>
       <FadeInView delay={180}>
         <LabeledInput
@@ -273,7 +270,9 @@ export function StartScreen({
             variant="primary"
           />
         </View>
+        <BrowserNote />
       </FadeInView>
+      <HowItWorks />
     </ScrollView>
   );
 }
