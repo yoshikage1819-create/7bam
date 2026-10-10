@@ -10,7 +10,8 @@
 // not a substitute for the real project: Supabase Auth, Storage, PostgREST,
 // and the real RLS on storage.objects are not exercised here.
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 let PGlite;
 try {
@@ -221,6 +222,32 @@ const anon = await (async () => {
   }
 })();
 check('anon role cannot call write functions', anon !== 'allowed', anon);
+
+// The app reads these rows and results through its own validators. Feeding
+// it what Postgres really returns catches a column or shape mismatch between
+// the migrations and src/group/groupApiMapping.ts.
+const mapping = await import(pathToFileURL(resolve(root, 'src/group/groupApiMapping.ts')).href);
+const rowsAs = async (name, table, where, params) =>
+  ((await as(name, `SELECT to_jsonb(t) AS j FROM public.${table} AS t WHERE ${where}`, params)).rows ?? []).map(
+    (row) => row.j,
+  );
+const allMap = (label, rows, mapper, expected) =>
+  check(
+    `app reads ${label} (${rows.length} rows)`,
+    rows.length >= expected && rows.every((row) => mapper(row) !== undefined),
+    JSON.stringify(rows.find((row) => mapper(row) === undefined) ?? `only ${rows.length} rows`),
+  );
+allMap('group_details', await rowsAs('a', 'group_details', 'group_id = $1', [groupId]), mapping.mapGroupSummary, 1);
+allMap('group_members', await rowsAs('a', 'group_members', 'group_id = $1', [groupId]), mapping.mapGroupMember, 2);
+allMap('posts', await rowsAs('a', 'posts', 'group_id = $1', [groupId]), mapping.mapGroupPost, 3);
+allMap('zines', await rowsAs('a', 'zines', 'group_id = $1', [groupId]), mapping.mapGroupZine, 1);
+allMap('zine_pages', await rowsAs('a', 'zine_pages', 'zine_id = $1', [zineId]), mapping.mapGroupZinePage, 2);
+allMap('zine_approvals', await rowsAs('a', 'zine_approvals', 'zine_id = $1', [zineId]), mapping.mapGroupApproval, 2);
+const again = await as('a', 'SELECT to_jsonb(public.create_post($1, $2)) AS j', [postIds[0], groupId]);
+check('app reads the create_post result', mapping.mapGroupPost(again.rows?.[0]?.j) !== undefined, JSON.stringify(again));
+check('app reads lock results', [lockA, lockB, lockDone].every((r) => mapping.mapPageLockResult(r.rows?.[0]?.r) !== undefined), JSON.stringify(lockB));
+check('app reads save results', [saveA, saveB, saveStale].every((r) => mapping.mapSavePageResult(r.rows?.[0]?.r) !== undefined), JSON.stringify(saveB));
+check('app reads approve results', [ap1, ap2, staleApprove].every((r) => mapping.mapApproveZineResult(r.rows?.[0]?.r) !== undefined), JSON.stringify(ap1));
 
 console.log(failures === 0 ? '\nALL OK' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
