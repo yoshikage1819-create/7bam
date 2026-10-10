@@ -30,7 +30,8 @@
     "test": "node --test",
     "test:integration": "node scripts/group-sharing-integration.mjs",
     "build:ios": "expo export --platform ios --output-dir dist",
-    "build:web": "expo export --platform web --output-dir dist-web"
+    "build:web": "expo export --platform web --output-dir dist-web",
+    "build:web:demo": "node scripts/build-web-demo.mjs"
   },
   "private": true
 }

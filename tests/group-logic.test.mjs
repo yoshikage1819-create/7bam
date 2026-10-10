@@ -11,10 +11,14 @@ import {
   parseInviteToken,
   privacyNoticeText,
   reduceEditorSync,
+  resolveRetryAfterUnknownSave,
   summarizeApprovals,
   summarizeThemeProgress,
 } from '../src/group/groupLogic.ts';
-import { createEmptyPageDecorationSnapshot } from '../src/stickers/stickerSchema.ts';
+import {
+  createEmptyPageDecorationSnapshot,
+  createPageDecorationSnapshot,
+} from '../src/stickers/stickerSchema.ts';
 
 const token = 'a1b2c3d4'.repeat(8);
 const userA = '11111111-1111-4111-8111-111111111111';
@@ -302,6 +306,81 @@ test('unsaved changes do not silently overwrite a page that moved on', () => {
   assert.equal(moved.mode, 'read-only');
   assert.equal(moved.reason, 'stale-revision');
   assert.equal(moved.dirty, true);
+});
+
+test('a heartbeat answered while our own save is in flight does not make the page stale', () => {
+  const saving = run([{ type: 'local-change' }, { type: 'save-started' }], editable);
+  const beat = reduceEditorSync(saving, { result: lock({ revision: 5 }), type: 'lock-result' });
+  assert.equal(beat.mode, 'editable');
+  const done = reduceEditorSync(beat, { result: { revision: 5, saved: true }, type: 'save-result' });
+  assert.deepEqual(done, { dirty: false, mode: 'editable', revision: 5, saving: false });
+});
+
+test('a recovered save adopts the server revision and lets the next lock make the page editable', () => {
+  const offline = run(
+    [{ type: 'local-change' }, { type: 'save-started' }, { type: 'request-failed' }],
+    editable,
+  );
+  const recovered = reduceEditorSync(offline, { revision: 5, type: 'save-recovered' });
+  assert.equal(recovered.dirty, false);
+  assert.equal(recovered.revision, 5);
+  const back = reduceEditorSync(recovered, { result: lock({ revision: 5 }), type: 'lock-result' });
+  assert.deepEqual(back, { dirty: false, mode: 'editable', revision: 5, saving: false });
+});
+
+function strokeLayer(points) {
+  return createPageDecorationSnapshot({
+    doodleLayer: {
+      ...decoration.doodleLayer,
+      strokes: [
+        {
+          createdOrder: 0,
+          points: points.map(([x, y], order) => ({ order, x, y })),
+          strokeId: 'local-doodle-stroke-abc-0',
+        },
+      ],
+    },
+  });
+}
+
+test('retry after an unknown save: identical server content means it was already saved', () => {
+  const local = strokeLayer([[0.1, 0.2], [0.3, 0.4]]);
+  const copy = JSON.parse(JSON.stringify(local));
+  assert.deepEqual(
+    resolveRetryAfterUnknownSave({ expectedRevision: 4, local, serverDecoration: copy, serverRevision: 5 }),
+    { kind: 'already-saved', revision: 5 },
+  );
+  // Key order does not matter.
+  const reordered = {
+    doodleLayer: copy.doodleLayer,
+    bundledStickerPlacements: copy.bundledStickerPlacements,
+  };
+  assert.equal(
+    resolveRetryAfterUnknownSave({ expectedRevision: 4, local, serverDecoration: reordered, serverRevision: 5 }).kind,
+    'already-saved',
+  );
+});
+
+test('retry after an unknown save: other content at a newer revision is stale, at the same revision unchanged', () => {
+  const local = strokeLayer([[0.1, 0.2], [0.3, 0.4]]);
+  const other = strokeLayer([[0.5, 0.6]]);
+  assert.deepEqual(
+    resolveRetryAfterUnknownSave({ expectedRevision: 4, local, serverDecoration: other, serverRevision: 5 }),
+    { kind: 'stale' },
+  );
+  assert.deepEqual(
+    resolveRetryAfterUnknownSave({ expectedRevision: 4, local, serverDecoration: decoration, serverRevision: 4 }),
+    { kind: 'unchanged' },
+  );
+});
+
+test('retry after an unknown save: point order is significant', () => {
+  const local = strokeLayer([[0.1, 0.2], [0.3, 0.4]]);
+  const swapped = strokeLayer([[0.3, 0.4], [0.1, 0.2]]);
+  assert.equal(
+    resolveRetryAfterUnknownSave({ expectedRevision: 4, local, serverDecoration: swapped, serverRevision: 5 }).kind,
+    'stale',
+  );
 });
 
 test('reset returns to acquiring', () => {

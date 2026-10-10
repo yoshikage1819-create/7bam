@@ -1,3 +1,4 @@
+import type { PageDecorationSnapshot } from '../stickers/stickerSchema.ts';
 import type {
   GroupApiErrorCode,
   GroupApproval,
@@ -168,6 +169,7 @@ export type EditorSyncEvent =
   | { type: 'save-started' }
   | { type: 'save-result'; result: SavePageResult }
   | { type: 'request-failed' }
+  | { type: 'save-recovered'; revision: number }
   | { type: 'reset' };
 
 export const initialEditorSyncState: EditorSyncState = {
@@ -222,6 +224,10 @@ export function reduceEditorSync(
       };
     }
 
+    case 'save-recovered':
+      // A save whose answer was lost turned out to be on the server already.
+      return { ...state, dirty: false, revision: event.revision, saving: false };
+
     case 'request-failed':
       if (state.mode === 'read-only' && state.reason === 'completed') return state;
       return {
@@ -261,8 +267,9 @@ function reduceLockResult(
 
   if (state.mode === 'editable') {
     // Heartbeat: only the holder can save, so the revision must not move.
-    // A newer revision means someone else changed the page in between.
-    return result.revision > state.revision
+    // A newer revision means someone else changed the page in between, unless
+    // our own save is in flight and the answer has not arrived yet.
+    return result.revision > state.revision && !state.saving
       ? { ...state, mode: 'read-only', reason: 'stale-revision' }
       : state;
   }
@@ -279,4 +286,54 @@ function reduceLockResult(
     revision: result.revision,
     saving: state.saving,
   };
+}
+
+export type RetryAfterUnknownSave =
+  | { kind: 'already-saved'; revision: number }
+  | { kind: 'stale' }
+  | { kind: 'unchanged' };
+
+// After a save whose outcome is unknown (the request failed in flight), the
+// server's current page tells what happened: identical content means the save
+// went through, a newer revision with other content means someone else moved
+// the page on, and the same revision means nothing was saved.
+export function resolveRetryAfterUnknownSave({
+  expectedRevision,
+  local,
+  serverDecoration,
+  serverRevision,
+}: {
+  expectedRevision: number;
+  local: PageDecorationSnapshot;
+  serverDecoration: PageDecorationSnapshot;
+  serverRevision: number;
+}): RetryAfterUnknownSave {
+  if (sameJson(local, serverDecoration)) {
+    return { kind: 'already-saved', revision: serverRevision };
+  }
+  return serverRevision > expectedRevision ? { kind: 'stale' } : { kind: 'unchanged' };
+}
+
+// Objects ignore key order and missing-versus-undefined keys; arrays do not
+// ignore element order.
+function sameJson(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => sameJson(item, right[index]))
+    );
+  }
+  if (typeof left !== 'object' || typeof right !== 'object' || left === null || right === null) {
+    return false;
+  }
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const keys = new Set([...Object.keys(leftRecord), ...Object.keys(rightRecord)]);
+  for (const key of keys) {
+    if (!sameJson(leftRecord[key], rightRecord[key])) return false;
+  }
+  return true;
 }

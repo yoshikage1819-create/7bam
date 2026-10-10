@@ -456,8 +456,11 @@ export function GroupTabBar<T extends string>({
   );
 }
 
-// Stepped dark bands that read as a soft gradient behind the caption.
+// Dark fade behind the caption: a real gradient on web, stepped bands elsewhere.
 function TileShade() {
+  if (Platform.OS === 'web') {
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, webTileShade]} />;
+  }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={[groupStyles.tileShadeBand, { height: '50%' }]} />
@@ -467,6 +470,10 @@ function TileShade() {
     </View>
   );
 }
+
+const webTileShade = {
+  backgroundImage: 'linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 52%)',
+} as ViewStyle;
 
 export function PostTile({
   authorName,

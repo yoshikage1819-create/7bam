@@ -21,12 +21,13 @@ import {
 import { prototypeTokens } from '../theme/tokens';
 import type { GroupApi } from './groupApi';
 import { loadZineBundle, pagePhotoPaths } from './groupData';
-import type { GroupZinePage, PageLockResult } from './groupApiMapping';
+import type { GroupZinePage, PageLockResult, SavePageResult } from './groupApiMapping';
 import {
   canEditPage,
   errorMessage,
   initialEditorSyncState,
   reduceEditorSync,
+  resolveRetryAfterUnknownSave,
   summarizeApprovals,
 } from './groupLogic';
 import type { GroupScreenContext } from './GroupScreens';
@@ -88,6 +89,14 @@ function PageSession({
   const [sync, dispatchSync] = useReducer(reduceEditorSync, initialEditorSyncState);
   const [view, setView] = useState<SessionView | undefined>();
   const viewRef = useRef<SessionView | undefined>(undefined);
+  // Latest sync state and in-flight save, read when the page is left.
+  const syncRef = useRef(sync);
+  const inFlightRef = useRef<
+    { promise: Promise<SavePageResult | undefined>; snapshot: PageDecorationSnapshot } | undefined
+  >(undefined);
+  useEffect(() => {
+    syncRef.current = sync;
+  });
   const mountedRef = useRef(true);
   const sequenceRef = useRef(0);
   // Unique per editing session so stroke and placement ids never collide with
@@ -155,7 +164,30 @@ function PageSession({
     );
     return () => {
       cancelled = true;
-      api.releasePageLock(pageId).catch(ignoreFailure);
+      const release = () => {
+        api.releasePageLock(pageId).catch(ignoreFailure);
+      };
+      // A change made just before leaving has not been sent yet (saves wait a
+      // moment to batch). Send it first, then give the lock back.
+      const current = viewRef.current;
+      const leaving = syncRef.current;
+      const pending =
+        current && canEditPage(leaving) && current.history.present !== current.confirmed
+          ? current.history.present
+          : undefined;
+      if (!pending) {
+        release();
+        return;
+      }
+      const inFlight = inFlightRef.current;
+      (inFlight ? inFlight.promise : Promise.resolve(undefined))
+        .then((previous) => {
+          if (inFlight && inFlight.snapshot === pending) return undefined;
+          if (previous && !previous.saved) return undefined;
+          return api.savePage(pageId, previous ? previous.revision : leaving.revision, pending);
+        })
+        .catch(ignoreFailure)
+        .then(release);
     };
   }, [api, applyAcquire, pageId]);
 
@@ -189,7 +221,17 @@ function PageSession({
     const revision = sync.revision;
     const timer = setTimeout(() => {
       dispatchSync({ type: 'save-started' });
-      api.savePage(pageId, revision, snapshot).then(
+      const request = api.savePage(pageId, revision, snapshot);
+      const settled = request.then(
+        (result): SavePageResult | undefined => result,
+        () => undefined,
+      );
+      const entry = { promise: settled, snapshot };
+      inFlightRef.current = entry;
+      void settled.then(() => {
+        if (inFlightRef.current === entry) inFlightRef.current = undefined;
+      });
+      request.then(
         (result) => {
           if (!mountedRef.current) return;
           const current = viewRef.current;
@@ -287,6 +329,24 @@ function PageSession({
       (result) => {
         if (!mountedRef.current) return;
         setRetrying(false);
+        // The failed request may have reached the server; if the page already
+        // holds the unsaved snapshot, that save went through.
+        const current = viewRef.current;
+        if (current && hasUnsaved) {
+          const outcome = resolveRetryAfterUnknownSave({
+            expectedRevision: sync.revision,
+            local: current.history.present,
+            serverDecoration: result.decoration,
+            serverRevision: result.revision,
+          });
+          if (outcome.kind === 'already-saved') {
+            commitView({ ...current, confirmed: current.history.present });
+            setSavedOnce(true);
+            dispatchSync({ revision: outcome.revision, type: 'save-recovered' });
+            dispatchSync({ result, type: 'lock-result' });
+            return;
+          }
+        }
         applyAcquire(result);
       },
       () => {
