@@ -116,6 +116,31 @@ export function isGroupApiConfigured() {
 
 let api: GroupApi | undefined;
 
+const requestTimeoutMs = 45_000;
+
+// A request that never answers (a phone moving between networks) would leave
+// a screen waiting forever. After the limit it fails like any network error,
+// which every screen already offers to retry.
+function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const controller = new AbortController();
+  const upstream = init?.signal ?? undefined;
+  const forwardAbort = () => controller.abort();
+  if (upstream?.aborted) controller.abort();
+  upstream?.addEventListener('abort', forwardAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), requestTimeoutMs);
+  return fetch(input, { ...init, signal: controller.signal })
+    .catch((error: unknown) => {
+      if (controller.signal.aborted && !upstream?.aborted) {
+        throw new TypeError('request timed out');
+      }
+      throw error;
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      upstream?.removeEventListener('abort', forwardAbort);
+    });
+}
+
 export function getGroupApi(): GroupApi {
   if (api) return api;
   // Expo only inlines literal `process.env.EXPO_PUBLIC_*` accesses.
@@ -127,6 +152,7 @@ export function getGroupApi(): GroupApi {
   api = createApi(
     createClient(url, key, {
       auth: { autoRefreshToken: true, detectSessionInUrl: false, persistSession: true },
+      global: { fetch: fetchWithTimeout },
     }),
   );
   return api;
