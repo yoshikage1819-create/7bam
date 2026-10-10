@@ -323,10 +323,10 @@ function PageSession({
           }`}
           drawing={drawing}
           onCompleteStroke={canEdit ? handleCompleteStroke : undefined}
-          onMovePlacement={
+          onChangePlacement={
             canEdit
-              ? (placementId, x, y) =>
-                  applyIdle({ placementId, type: 'set-bundled-sticker-position', x, y })
+              ? (placementId, transform) =>
+                  applyIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
               : undefined
           }
           onSelectPlacement={canEdit ? setSelectedPlacementId : undefined}
@@ -475,7 +475,7 @@ function PageSession({
               </View>
             ) : snapshot.bundledStickerPlacements.length > 0 ? (
               <Text style={demoStyles.body}>
-                ペンをオフにすると、Stickerを指で動かせます。タップでえらぶと、大きさや向きも変えられます。
+                ペンをオフにすると、Stickerを指で動かせます。えらんだStickerは、2本の指で大きさと向きを変えられます。
               </Text>
             ) : null}
           </View>

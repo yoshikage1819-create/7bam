@@ -143,19 +143,38 @@ test('Sticker and Doodle share one 20-operation history, clear keeps Stickers, a
   assert.ok(createPageDoodleLayer([stroke]));
 });
 
-test('a Sticker drag commits one clamped position as a single Undo step', () => {
+test('a Sticker drag or pinch commits one clamped transform as a single Undo step', () => {
   const placed = place(createLocalDoodleHistoryState({ access: localDoodleEditableAccess }));
   const placementId = placed.present.bundledStickerPlacements[0].placementId;
-  const moved = reduce(placed, { placementId, type: 'set-bundled-sticker-position', x: 0.2, y: 1.4 });
-  assert.equal(moved.present.bundledStickerPlacements[0].x, 0.2);
-  assert.equal(moved.present.bundledStickerPlacements[0].y, 1);
+  const set = (state, changes) => reduce(state, {
+    placementId, rotationDegrees: 0, scale: 1, type: 'set-bundled-sticker-transform', x: 0.5, y: 0.5, ...changes,
+  });
+  const moved = set(placed, { rotationDegrees: -30, scale: 9, x: 0.2, y: 1.4 });
+  const result = moved.present.bundledStickerPlacements[0];
+  assert.equal(result.x, 0.2);
+  assert.equal(result.y, 1);
+  assert.equal(result.scale, 2);
+  assert.equal(result.rotationDegrees, 330);
   assert.equal(moved.past.length, placed.past.length + 1);
   assert.equal(validatePageDecorationSnapshot(moved.present), true);
-  assert.equal(reduce(moved, { placementId, type: 'set-bundled-sticker-position', x: 0.2, y: 1 }), moved);
-  assert.equal(reduce(moved, { placementId, type: 'set-bundled-sticker-position', x: Number.NaN, y: 0 }), moved);
-  assert.equal(reduce(moved, { placementId: 'missing', type: 'set-bundled-sticker-position', x: 0, y: 0 }), moved);
+  assert.equal(set(moved, { rotationDegrees: 330, scale: 2, x: 0.2, y: 1 }), moved);
+  assert.equal(set(moved, { x: Number.NaN }), moved);
+  assert.equal(set(moved, { scale: Infinity }), moved);
+  assert.equal(reduce(moved, { placementId: 'missing', rotationDegrees: 0, scale: 1, type: 'set-bundled-sticker-transform', x: 0, y: 0 }), moved);
+  assert.equal(set(moved, { scale: 0.01 }).present.bundledStickerPlacements[0].scale, 0.25);
   const undone = reduce(moved, { type: 'undo' });
   assert.equal(undone.present.bundledStickerPlacements[0].x, 0.5);
+});
+
+test('smoothed stroke paths keep both end points and fall back for short strokes', async () => {
+  const { pointsToSmoothSvgPath, pointsToSvgPath } = await import('../src/doodle/svgPath.ts');
+  const point = (x, y, order) => ({ order, x, y });
+  const two = [point(0, 0, 0), point(1, 1, 1)];
+  assert.equal(pointsToSmoothSvgPath(two, 100, 200), pointsToSvgPath(two, 100, 200));
+  const three = [point(0, 0, 0), point(0.5, 0.5, 1), point(1, 0, 2)];
+  assert.equal(pointsToSmoothSvgPath(three, 100, 200), 'M 0 0 Q 50 100 75 50 L 100 0');
+  assert.equal(pointsToSmoothSvgPath(three, 0, 200), '');
+  assert.equal(pointsToSmoothSvgPath([point(0, 0, 0), point(2, 0, 1), point(1, 0, 2)], 100, 200), '');
 });
 
 test('every bundled Sticker has fixed artwork and a display name', async () => {

@@ -8,6 +8,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type ImageResizeMode,
+  type ImageStyle,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
@@ -195,6 +197,54 @@ export function PopInView({
       {children}
     </Animated.View>
   );
+}
+
+type FadeImageProps = {
+  // Previews that are meaningful on their own pass a label; tiles and covers
+  // stay decorative because their container is labelled by the caller.
+  accessibilityLabel?: string;
+  resizeMode?: ImageResizeMode;
+  style?: StyleProp<ImageStyle>;
+  uri: string;
+};
+
+function FadeImageInner({
+  accessibilityLabel,
+  resizeMode = 'cover',
+  style,
+  uri,
+}: FadeImageProps) {
+  const reduced = useReducedMotion();
+  const [opacity] = useState(() => new Animated.Value(0));
+  const reveal = () => {
+    if (reduced) {
+      opacity.setValue(1);
+      return;
+    }
+    Animated.timing(opacity, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+      toValue: 1,
+      useNativeDriver: nativeDriver,
+    }).start();
+  };
+  return (
+    <Animated.Image
+      accessibilityLabel={accessibilityLabel}
+      accessible={accessibilityLabel ? true : false}
+      onError={() => opacity.setValue(1)}
+      onLoad={reveal}
+      resizeMode={resizeMode}
+      source={{ uri }}
+      style={[style, { opacity: reduced ? 1 : opacity }]}
+    />
+  );
+}
+
+// Photo that fades in once it has loaded. Keyed on the uri so a new photo
+// starts again from transparent.
+export function FadeImage(props: FadeImageProps) {
+  return <FadeImageInner key={props.uri} {...props} />;
 }
 
 // Softly pulsing placeholder block shown while content loads.

@@ -9,7 +9,6 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -25,6 +24,7 @@ import {
   Avatar,
   Chip,
   Confetti,
+  FadeImage,
   FadeInView,
   PopInView,
   PressableScale,
@@ -460,11 +460,10 @@ function Today({
 
           {pendingUri ? (
             <View style={styles.heroSection} testID="demo-today-preview">
-              <Image
+              <FadeImage
                 accessibilityLabel="えらんだ写真のプレビュー"
-                resizeMode="cover"
-                source={{ uri: pendingUri }}
                 style={styles.preview}
+                uri={pendingUri}
               />
               <View style={styles.stack}>
                 <DemoButton
@@ -830,12 +829,7 @@ function Zines({
                       testID={`demo-zine-${zine.status}`}
                     >
                       {cover ? (
-                        <Image
-                          accessible={false}
-                          resizeMode="cover"
-                          source={{ uri: cover.uri }}
-                          style={styles.zineCover}
-                        />
+                        <FadeImage style={styles.zineCover} uri={cover.uri} />
                       ) : (
                         <View style={[styles.zineCover, styles.zineCoverEmpty]}>
                           <Icon color={ui.color.inkSoft} name="book" size={28} />
@@ -976,12 +970,7 @@ function PhotoTile({
   const label = `${formatLocalDate(photo.localDate)}の写真、${kindLabel}`;
   const content = (
     <>
-      <Image
-        accessible={false}
-        resizeMode="cover"
-        source={{ uri: photo.uri }}
-        style={StyleSheet.absoluteFill}
-      />
+      <FadeImage style={StyleSheet.absoluteFill} uri={photo.uri} />
       <Text style={styles.tileKind}>{kindLabel}</Text>
       {selectionOrder ? (
         <PopInView style={styles.tileBadge}>

@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   ScrollView,
   Text,
   TextInput,
@@ -19,6 +18,7 @@ import {
   Avatar,
   Chip,
   Confetti,
+  FadeImage,
   FadeInView,
   PressableScale,
   ProgressBar,
@@ -227,11 +227,10 @@ export function TodayTab({
 
       {pending ? (
         <FadeInView delay={120} style={demoStyles.section} testID="group-today-preview">
-          <Image
+          <FadeImage
             accessibilityLabel="えらんだ写真のプレビュー"
-            resizeMode="cover"
-            source={{ uri: pending.uri }}
             style={groupStyles.preview}
+            uri={pending.uri}
           />
           <Text style={demoStyles.body}>
             {hasThemePost
@@ -637,12 +636,7 @@ export function ZinesTab({
                       testID={`group-zine-${zine.status}`}
                     >
                       {coverUrl ? (
-                        <Image
-                          accessible={false}
-                          resizeMode="cover"
-                          source={{ uri: coverUrl }}
-                          style={groupStyles.zineCover}
-                        />
+                        <FadeImage style={groupStyles.zineCover} uri={coverUrl} />
                       ) : coverPath ? (
                         <Skeleton style={groupStyles.zineCoverPlaceholder} />
                       ) : (

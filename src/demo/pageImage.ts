@@ -1,4 +1,4 @@
-import { pointsToSvgPath } from '../doodle/svgPath.ts';
+import { pointsToSmoothSvgPath } from '../doodle/svgPath.ts';
 import { stickerGraphics, type StickerGraphicPart } from '../stickers/stickerGraphics.ts';
 import {
   findBundledStickerDefinition,
@@ -45,7 +45,7 @@ export function buildPageImagePlan(
   const strokePaths = snapshot.doodleLayer.strokes
     .slice()
     .sort((left, right) => left.createdOrder - right.createdOrder)
-    .map((stroke) => pointsToSvgPath(stroke.points, width, height))
+    .map((stroke) => pointsToSmoothSvgPath(stroke.points, width, height))
     .filter((path) => path.length > 0);
   const unit = (Math.min(width, height) * pageStyle.stickerSizeRatio) / 100;
   const stickers: PageImageSticker[] = [];

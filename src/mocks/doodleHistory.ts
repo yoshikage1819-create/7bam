@@ -72,7 +72,14 @@ export type LocalDoodleHistoryAction =
   | { type: 'clear' }
   | { placement: BundledStickerPlacement; type: 'place-bundled-sticker' }
   | { placementId: string; type: 'move-bundled-sticker'; direction: 'up' | 'down' | 'left' | 'right' }
-  | { placementId: string; type: 'set-bundled-sticker-position'; x: number; y: number }
+  | {
+      placementId: string;
+      rotationDegrees: number;
+      scale: number;
+      type: 'set-bundled-sticker-transform';
+      x: number;
+      y: number;
+    }
   | { placementId: string; type: 'scale-bundled-sticker'; direction: 'smaller' | 'larger' }
   | { placementId: string; type: 'rotate-bundled-sticker'; direction: 'left' | 'right' }
   | { placementId: string; type: 'move-bundled-sticker-z-order'; direction: 'backward' | 'forward' }
@@ -175,8 +182,8 @@ export function reduceLocalDoodleHistory(
       return placeBundledSticker(state, action.placement);
     case 'move-bundled-sticker':
       return moveBundledSticker(state, action.placementId, action.direction);
-    case 'set-bundled-sticker-position':
-      return setBundledStickerPosition(state, action.placementId, action.x, action.y);
+    case 'set-bundled-sticker-transform':
+      return setBundledStickerTransform(state, action);
     case 'scale-bundled-sticker':
       return scaleBundledSticker(state, action.placementId, action.direction);
     case 'rotate-bundled-sticker':
@@ -289,15 +296,35 @@ function moveBundledSticker(state: LocalDoodleHistoryState, placementId: string,
   });
 }
 
-// A drag ends as one committed position, so it is one Undo step.
-function setBundledStickerPosition(state: LocalDoodleHistoryState, placementId: string, x: number, y: number) {
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return state;
-  const clampedX = Math.min(1, Math.max(0, x));
-  const clampedY = Math.min(1, Math.max(0, y));
-  return updateBundledStickerPlacement(state, placementId, (placement) =>
-    placement.x === clampedX && placement.y === clampedY
+// A drag or pinch ends as one committed transform, so it is one Undo step.
+function setBundledStickerTransform(
+  state: LocalDoodleHistoryState,
+  action: { placementId: string; rotationDegrees: number; scale: number; x: number; y: number },
+) {
+  const rotationDegrees = normalizeRotationDegrees(action.rotationDegrees);
+  if (
+    rotationDegrees === undefined ||
+    !Number.isFinite(action.x) ||
+    !Number.isFinite(action.y) ||
+    !Number.isFinite(action.scale)
+  ) {
+    return state;
+  }
+  const x = Math.min(1, Math.max(0, action.x));
+  const y = Math.min(1, Math.max(0, action.y));
+  const scale = Number(
+    Math.min(
+      provisionalStickerPlacement.maxScale,
+      Math.max(provisionalStickerPlacement.minScale, action.scale),
+    ).toFixed(4),
+  );
+  return updateBundledStickerPlacement(state, action.placementId, (placement) =>
+    placement.x === x &&
+    placement.y === y &&
+    placement.scale === scale &&
+    placement.rotationDegrees === rotationDegrees
       ? undefined
-      : { ...placement, x: clampedX, y: clampedY },
+      : { ...placement, rotationDegrees, scale, x, y },
   );
 }
 

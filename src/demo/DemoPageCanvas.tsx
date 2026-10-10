@@ -10,10 +10,12 @@ import {
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { normalizePagePoint, type DoodlePoint } from '../doodle/strokeSchema';
-import { pointsToSvgPath } from '../doodle/svgPath';
+import { pointsToSmoothSvgPath } from '../doodle/svgPath';
 import { stickerGraphics } from '../stickers/stickerGraphics';
 import {
   findBundledStickerDefinition,
+  normalizeRotationDegrees,
+  provisionalStickerPlacement,
   type BundledStickerGraphicKey,
   type BundledStickerPlacement,
   type PageDecorationSnapshot,
@@ -26,8 +28,8 @@ type DemoPageCanvasProps = {
   accessibilityLabel: string;
   drawing?: boolean;
   onCompleteStroke?: (points: readonly DoodlePoint[]) => void;
-  // Called once when a Sticker drag ends, with the page-normalized position.
-  onMovePlacement?: (placementId: string, x: number, y: number) => void;
+  // Called once when a Sticker drag or two-finger pinch ends.
+  onChangePlacement?: (placementId: string, transform: PlacementTransform) => void;
   onSelectPlacement?: (placementId: string | undefined) => void;
   photoUri: string;
   selectedPlacementId?: string;
@@ -46,7 +48,7 @@ export function DemoPageCanvas({
   accessibilityLabel,
   drawing = false,
   onCompleteStroke,
-  onMovePlacement,
+  onChangePlacement,
   onSelectPlacement,
   photoUri,
   selectedPlacementId,
@@ -56,10 +58,11 @@ export function DemoPageCanvas({
   const [bounds, setBounds] = useState({ height: 0, width: 0 });
   const [activePoints, setActivePoints] = useState<readonly DoodlePoint[]>([]);
   const activePointsRef = useRef<readonly DoodlePoint[] | undefined>(undefined);
-  const [dragPosition, setDragPosition] = useState<DragPosition | undefined>();
+  const [preview, setPreview] = useState<PlacementPreview | undefined>();
   const dragRef = useRef<DragStart | undefined>(undefined);
-  // Mirrors dragPosition so a release right after a move still sees it.
-  const dragPositionRef = useRef<DragPosition | undefined>(undefined);
+  const pinchRef = useRef<PinchStart | undefined>(undefined);
+  // Mirrors preview so a release right after a move still sees it.
+  const previewRef = useRef<PlacementPreview | undefined>(undefined);
   const hasBounds = bounds.width > 0 && bounds.height > 0;
   const interactive = hasBounds && (drawing || Boolean(onSelectPlacement));
 
@@ -88,19 +91,70 @@ export function DemoPageCanvas({
       return;
     }
     // A touch that starts on a Sticker drags it; anywhere else stays a tap.
-    const placementId = point && onMovePlacement ? findPlacementAt(snapshot, point) : undefined;
-    const placement = snapshot.bundledStickerPlacements.find(
-      (candidate) => candidate.placementId === placementId,
-    );
+    const placementId = point && onChangePlacement ? findPlacementAt(snapshot, point) : undefined;
+    const placement = findPlacement(placementId);
+    pinchRef.current = undefined;
     dragRef.current =
       point && placement
         ? { origin: { x: placement.x, y: placement.y }, placementId: placement.placementId, start: point }
         : undefined;
   };
 
+  const findPlacement = (placementId: string | undefined) =>
+    snapshot.bundledStickerPlacements.find(
+      (candidate) => candidate.placementId === placementId,
+    );
+
+  const showPreview = (next: PlacementPreview) => {
+    previewRef.current = next;
+    setPreview(next);
+  };
+
+  // Two fingers resize and turn the Sticker being dragged, or the selected one.
+  const handlePinch = (touches: readonly TouchPoint[]) => {
+    const target = findPlacement(
+      pinchRef.current?.placementId ?? dragRef.current?.placementId ?? selectedPlacementId,
+    );
+    if (!target || !onChangePlacement) return;
+    const deltaX = touches[1].pageX - touches[0].pageX;
+    const deltaY = touches[1].pageY - touches[0].pageY;
+    const distance = Math.hypot(deltaX, deltaY);
+    const angle = (Math.atan2(deltaY, deltaX) * 180) / Math.PI;
+    if (!Number.isFinite(distance) || distance <= 0) return;
+    const current = previewRef.current;
+    const pinch =
+      pinchRef.current ??
+      (pinchRef.current = {
+        angle,
+        distance,
+        placementId: target.placementId,
+        rotationDegrees: target.rotationDegrees,
+        scale: target.scale,
+      });
+    showPreview({
+      placementId: target.placementId,
+      rotationDegrees: normalizeRotationDegrees(pinch.rotationDegrees + angle - pinch.angle) ?? 0,
+      scale: Math.min(
+        provisionalStickerPlacement.maxScale,
+        Math.max(provisionalStickerPlacement.minScale, (pinch.scale * distance) / pinch.distance),
+      ),
+      x: current?.x ?? target.x,
+      y: current?.y ?? target.y,
+    });
+  };
+
   const handleMove = (event: GestureResponderEvent) => {
     const points = activePointsRef.current;
     if (!points) return;
+    if (!drawing) {
+      const touches = event.nativeEvent.touches;
+      if (touches && touches.length >= 2) {
+        handlePinch(touches);
+        return;
+      }
+      // After a pinch the remaining finger no longer matches the drag start.
+      if (pinchRef.current) return;
+    }
     const point = pointFromEvent(event, points.length);
     if (!point) return;
     const next = [...points, point];
@@ -110,36 +164,38 @@ export function DemoPageCanvas({
       return;
     }
     const drag = dragRef.current;
-    if (!drag) return;
+    const target = findPlacement(drag?.placementId);
+    if (!drag || !target) return;
     const deltaX = point.x - drag.start.x;
     const deltaY = point.y - drag.start.y;
     if (
-      !dragPositionRef.current &&
+      !previewRef.current &&
       Math.abs(deltaX) <= tapMovementLimit &&
       Math.abs(deltaY) <= tapMovementLimit
     ) {
       return;
     }
-    const position = {
+    showPreview({
       placementId: drag.placementId,
+      rotationDegrees: target.rotationDegrees,
+      scale: target.scale,
       x: clampUnit(drag.origin.x + deltaX),
       y: clampUnit(drag.origin.y + deltaY),
-    };
-    dragPositionRef.current = position;
-    setDragPosition(position);
+    });
   };
 
   const cancelActive = () => {
     activePointsRef.current = undefined;
     dragRef.current = undefined;
-    dragPositionRef.current = undefined;
+    pinchRef.current = undefined;
+    previewRef.current = undefined;
     setActivePoints([]);
-    setDragPosition(undefined);
+    setPreview(undefined);
   };
 
   const handleRelease = () => {
     const points = activePointsRef.current;
-    const dropped = dragPositionRef.current;
+    const dropped = previewRef.current;
     cancelActive();
     if (!points || points.length === 0) return;
 
@@ -149,8 +205,9 @@ export function DemoPageCanvas({
     }
 
     if (dropped) {
-      onSelectPlacement?.(dropped.placementId);
-      onMovePlacement?.(dropped.placementId, dropped.x, dropped.y);
+      const { placementId, ...transform } = dropped;
+      onSelectPlacement?.(placementId);
+      onChangePlacement?.(placementId, transform);
       return;
     }
 
@@ -170,7 +227,7 @@ export function DemoPageCanvas({
         left.zOrder - right.zOrder ||
         left.placementId.localeCompare(right.placementId),
     );
-  const activePath = pointsToSvgPath(activePoints, bounds.width, bounds.height);
+  const activePath = pointsToSmoothSvgPath(activePoints, bounds.width, bounds.height);
 
   return (
     <View
@@ -183,11 +240,11 @@ export function DemoPageCanvas({
       onResponderMove={handleMove}
       onResponderRelease={handleRelease}
       onResponderTerminate={cancelActive}
-      onResponderTerminationRequest={() => !drawing && !dragRef.current}
+      onResponderTerminationRequest={() => !drawing && !dragRef.current && !pinchRef.current}
       onStartShouldSetResponder={() => interactive}
       style={[
         styles.page,
-        drawing || (selectedPlacementId && onMovePlacement) ? drawingSurfaceStyle : null,
+        drawing || (selectedPlacementId && onChangePlacement) ? drawingSurfaceStyle : null,
       ]}
       testID={testID}
     >
@@ -209,7 +266,7 @@ export function DemoPageCanvas({
             >
               {snapshot.doodleLayer.strokes.map((stroke) => (
                 <StrokePath
-                  d={pointsToSvgPath(stroke.points, bounds.width, bounds.height)}
+                  d={pointsToSmoothSvgPath(stroke.points, bounds.width, bounds.height)}
                   key={stroke.strokeId}
                 />
               ))}
@@ -219,8 +276,8 @@ export function DemoPageCanvas({
                   height={bounds.height}
                   key={placement.placementId}
                   placement={
-                    dragPosition?.placementId === placement.placementId
-                      ? { ...placement, x: dragPosition.x, y: dragPosition.y }
+                    preview?.placementId === placement.placementId
+                      ? { ...placement, ...preview }
                       : placement
                   }
                   selected={placement.placementId === selectedPlacementId}
@@ -344,7 +401,21 @@ export function StickerPreview({
   );
 }
 
-type DragPosition = { placementId: string; x: number; y: number };
+export type PlacementTransform = {
+  rotationDegrees: number;
+  scale: number;
+  x: number;
+  y: number;
+};
+type PlacementPreview = PlacementTransform & { placementId: string };
+type PinchStart = {
+  angle: number;
+  distance: number;
+  placementId: string;
+  rotationDegrees: number;
+  scale: number;
+};
+type TouchPoint = { pageX: number; pageY: number };
 type DragStart = {
   origin: { x: number; y: number };
   placementId: string;

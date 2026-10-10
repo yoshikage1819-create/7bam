@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,6 +16,7 @@ import { Icon, type IconName } from '../ui/icons';
 import {
   Avatar,
   AvatarStack,
+  FadeImage,
   PopInView,
   PressableScale,
   Skeleton,
@@ -498,12 +498,7 @@ export function PostTile({
       ]}
     >
       {url ? (
-        <Image
-          accessible={false}
-          resizeMode="cover"
-          source={{ uri: url }}
-          style={StyleSheet.absoluteFill}
-        />
+        <FadeImage style={StyleSheet.absoluteFill} uri={url} />
       ) : (
         <Skeleton style={StyleSheet.absoluteFill} />
       )}

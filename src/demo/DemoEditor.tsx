@@ -192,8 +192,8 @@ export function DemoEditor({
           accessibilityLabel={`ページ${pageIndex + 1}。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'}`}
           drawing={drawing}
           onCompleteStroke={handleCompleteStroke}
-          onMovePlacement={(placementId, x, y) =>
-            dispatchIdle({ placementId, type: 'set-bundled-sticker-position', x, y })
+          onChangePlacement={(placementId, transform) =>
+            dispatchIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
           }
           onSelectPlacement={setSelectedPlacementId}
           photoUri={photo.uri}
@@ -316,7 +316,7 @@ export function DemoEditor({
           </View>
         ) : snapshot.bundledStickerPlacements.length > 0 ? (
           <Text style={demoStyles.body}>
-            ペンをオフにすると、Stickerを指で動かせます。タップでえらぶと、大きさや向きも変えられます。
+            ペンをオフにすると、Stickerを指で動かせます。えらんだStickerは、2本の指で大きさと向きを変えられます。
           </Text>
         ) : null}
       </View>
