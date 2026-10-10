@@ -458,9 +458,14 @@ export function GroupTabBar<T extends string>({
 }
 
 // Dark fade behind the caption: a real gradient on web, stepped bands elsewhere.
-function TileShade() {
+function TileShade({ large }: { large: boolean }) {
   if (Platform.OS === 'web') {
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, webTileShade]} />;
+    return (
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, large ? webTileShadeLarge : webTileShade]}
+      />
+    );
   }
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -474,6 +479,10 @@ function TileShade() {
 
 const webTileShade = {
   backgroundImage: 'linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 52%)',
+} as ViewStyle;
+// A full-width photo needs only a short fade behind its one-line caption.
+const webTileShadeLarge = {
+  backgroundImage: 'linear-gradient(to top, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0) 22%)',
 } as ViewStyle;
 
 export function PostTile({
@@ -512,7 +521,7 @@ export function PostTile({
       ) : (
         <Skeleton style={StyleSheet.absoluteFill} />
       )}
-      <TileShade />
+      <TileShade large={large} />
       <View pointerEvents="none" style={groupStyles.tileCaptionRow}>
         {authorName ? <Avatar name={authorName} seed={post.authorId} size={large ? 24 : 18} /> : null}
         <Text
