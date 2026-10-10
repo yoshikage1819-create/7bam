@@ -77,6 +77,8 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 // Pressable that springs slightly smaller while held.
 export function PressableScale({
   children,
@@ -97,8 +99,10 @@ export function PressableScale({
       useNativeDriver: nativeDriver,
     }).start();
   };
+  // One element carries both the layout style and the scale, so percentage
+  // widths and flex set by the caller apply to the pressable itself.
   return (
-    <Pressable
+    <AnimatedPressable
       {...rest}
       onPressIn={(event) => {
         if (!rest.disabled) animateTo(pressedScale);
@@ -108,9 +112,10 @@ export function PressableScale({
         animateTo(1);
         rest.onPressOut?.(event);
       }}
+      style={[style, { transform: [{ scale }] }]}
     >
-      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
-    </Pressable>
+      {children}
+    </AnimatedPressable>
   );
 }
 
