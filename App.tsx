@@ -63,6 +63,7 @@ import { LocalPreviewSwitcher } from './src/screens/LocalPreviewSwitcher';
 import { TodayPrePostScreen } from './src/screens/TodayPrePostScreen';
 import { ReaderScreen } from './src/screens/ReaderScreen';
 import { VisionCutoutPrototypeScreen } from './src/screens/VisionCutoutPrototypeScreen';
+import { AppErrorBoundary } from './src/ui/AppErrorBoundary';
 
 // The web build is the demo handed to first users: Group sharing when the
 // Server is configured, otherwise the single-device demo. EXPO_PUBLIC_7BAM_APP_MODE=solo
@@ -73,6 +74,15 @@ const appMode =
   (Platform.OS === 'web' ? 'demo' : 'mock');
 
 export default function App() {
+  if (appMode === 'mock') return <LocalMockApp />;
+  return (
+    <AppErrorBoundary>
+      <DemoRoot />
+    </AppErrorBoundary>
+  );
+}
+
+function DemoRoot() {
   if (appMode === 'solo') return <DemoApp />;
   if (appMode === 'group-preview') return <GroupApp />;
   if (appMode === 'demo') {

@@ -32,24 +32,78 @@ export function pickPhoto(): Promise<string | undefined> {
       resizeToDataUri(file).then(settle, () => settle(undefined));
     });
     input.addEventListener('cancel', () => settle(undefined));
+    // Older Safari has no "cancel" event. When the chooser closes the window
+    // gets focus back; if no file arrived shortly after, treat it as closed.
+    const handleFocus = () => {
+      window.removeEventListener('focus', handleFocus);
+      setTimeout(() => {
+        if (!input.files || input.files.length === 0) settle(undefined);
+      }, 1500);
+    };
+    window.addEventListener('focus', handleFocus);
     document.body.appendChild(input);
     input.click();
   });
 }
 
-async function resizeToDataUri(file: Blob): Promise<string | undefined> {
-  const bitmap = await createImageBitmap(file);
+type DrawableSource = {
+  close: () => void;
+  height: number;
+  image: CanvasImageSource;
+  width: number;
+};
+
+// An <img> applies the photo's EXIF rotation in every current browser, which
+// createImageBitmap does not do on older iOS, so it is tried first.
+function loadDrawable(file: Blob): Promise<DrawableSource> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () =>
+      resolve({
+        close: () => URL.revokeObjectURL(url),
+        height: image.naturalHeight,
+        image,
+        width: image.naturalWidth,
+      });
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('image decode failed'));
+    };
+    image.src = url;
+  });
+}
+
+async function loadDrawableWithFallback(file: Blob): Promise<DrawableSource> {
   try {
-    const scale = Math.min(1, maxEdgePixels / Math.max(bitmap.width, bitmap.height));
+    return await loadDrawable(file);
+  } catch (error) {
+    if (typeof createImageBitmap !== 'function') throw error;
+    const bitmap = await createImageBitmap(file);
+    return {
+      close: () => bitmap.close(),
+      height: bitmap.height,
+      image: bitmap,
+      width: bitmap.width,
+    };
+  }
+}
+
+async function resizeToDataUri(file: Blob): Promise<string | undefined> {
+  const source = await loadDrawableWithFallback(file);
+  try {
+    if (source.width <= 0 || source.height <= 0) return undefined;
+    const scale = Math.min(1, maxEdgePixels / Math.max(source.width, source.height));
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
     const context = canvas.getContext('2d');
     if (!context) return undefined;
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', jpegQuality);
+    context.drawImage(source.image, 0, 0, canvas.width, canvas.height);
+    const dataUri = canvas.toDataURL('image/jpeg', jpegQuality);
+    return dataUri.startsWith('data:image/jpeg') ? dataUri : undefined;
   } finally {
-    bitmap.close();
+    source.close();
   }
 }
 
