@@ -206,7 +206,7 @@ export function DemoEditor({
             testID="demo-editor-title"
             value={title}
           />
-          <Chip label={pageLabel} tone="ink" />
+          <Chip label={pageLabel} />
         </View>
         <View style={styles.segments}>
           <ProgressSegments count={zine.pages.length} current={pageIndex} />
@@ -214,7 +214,7 @@ export function DemoEditor({
 
         {photo ? (
           <View style={[styles.canvasFit, { width: canvasWidth }]}>
-            <FadeInView distance={6} key={page.id} style={styles.canvasFrame}>
+            <FadeInView distance={6} key={page.id}>
               <DemoPageCanvas
                 accessibilityLabel={`ページ${pageIndex + 1}。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'}`}
                 drawing={drawing}
@@ -429,7 +429,6 @@ const { space, type } = prototypeTokens;
 
 const styles = StyleSheet.create({
   canvasFit: { alignSelf: 'center' },
-  canvasFrame: { borderRadius: ui.radius.photo, ...ui.shadow.card },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   scroll: { flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
@@ -438,6 +437,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     minWidth: 0,
+    fontFamily: ui.font.display,
     paddingVertical: space.xs,
     ...type.stateTitle,
     fontSize: 22,

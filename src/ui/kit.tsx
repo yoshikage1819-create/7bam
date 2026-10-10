@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
   confetti: { borderRadius: 2, position: 'absolute', top: 0 },
   progressFill: { backgroundColor: ui.color.accent, borderRadius: 3, height: 6 },
   progressTrack: {
-    backgroundColor: ui.color.surfaceSunken,
+    backgroundColor: ui.color.hairline,
     borderRadius: 3,
     height: 6,
     overflow: 'hidden',

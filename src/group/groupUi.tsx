@@ -16,7 +16,6 @@ import { Icon, type IconName } from '../ui/icons';
 import {
   Avatar,
   AvatarStack,
-  Chip,
   FadeImage,
   PopInView,
   PressableScale,
@@ -230,11 +229,11 @@ export function LoadingView({
   );
 }
 
-// Soft circle with an icon, the mark of empty and error states.
+// A small quiet icon, the mark of empty and error states (no decorative disc).
 export function IconCircle({ name }: { name: IconName }) {
   return (
     <View accessible={false} style={groupStyles.iconCircle}>
-      <Icon color={ui.color.accent} name={name} size={32} />
+      <Icon color={ui.color.inkMuted} name={name} size={28} />
     </View>
   );
 }
@@ -289,7 +288,7 @@ export function ErrorView({
   );
 }
 
-// 更新 pill plus a quiet line when the latest reload did not work.
+// A quiet 更新 control plus a line when the latest reload did not work.
 export function LiveStatus({
   live,
   testID,
@@ -377,12 +376,15 @@ export function PhotoPlaceholder({
 // Bold group name with the member avatars when the list is already loaded.
 export function GroupHeader({
   caption,
+  compact = false,
   groupName,
   heading = false,
   members,
   urls,
 }: {
   caption?: string;
+  // Small context line (Today): the group name is quiet, not a page title.
+  compact?: boolean;
   groupName: string;
   heading?: boolean;
   members?: readonly GroupMember[];
@@ -400,7 +402,7 @@ export function GroupHeader({
         <Text
           accessibilityRole={heading ? 'header' : undefined}
           numberOfLines={1}
-          style={groupStyles.headerTitle}
+          style={compact ? groupStyles.headerTitleCompact : groupStyles.headerTitle}
         >
           {groupName}
         </Text>
@@ -412,7 +414,7 @@ export function GroupHeader({
             name: member.displayName,
             uri: urls ? avatarUriOf(member, urls) : undefined,
           }))}
-          size={32}
+          size={compact ? 28 : 32}
         />
       ) : null}
     </View>
@@ -447,7 +449,7 @@ export function GroupTabBar<T extends string>({
                 testID={`group-tab-${tab.name}`}
               >
                 <Icon
-                  color={active ? ui.color.ink : ui.color.inkSoft}
+                  color={active ? ui.color.ink : ui.color.inkMuted}
                   name={tab.icon}
                   size={24}
                   strokeWidth={active ? 2.4 : 2}
@@ -463,34 +465,6 @@ export function GroupTabBar<T extends string>({
     </View>
   );
 }
-
-// Dark fade behind the caption: a real gradient on web, stepped bands elsewhere.
-function TileShade({ large }: { large: boolean }) {
-  if (Platform.OS === 'web') {
-    return (
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, large ? webTileShadeLarge : webTileShade]}
-      />
-    );
-  }
-  return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[groupStyles.tileShadeBand, { height: '50%' }]} />
-      <View style={[groupStyles.tileShadeBand, { height: '36%' }]} />
-      <View style={[groupStyles.tileShadeBand, { height: '24%' }]} />
-      <View style={[groupStyles.tileShadeBand, { height: '12%' }]} />
-    </View>
-  );
-}
-
-const webTileShade = {
-  backgroundImage: 'linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 52%)',
-} as ViewStyle;
-// A full-width photo needs only a short fade behind its one-line caption.
-const webTileShadeLarge = {
-  backgroundImage: 'linear-gradient(to top, rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0) 22%)',
-} as ViewStyle;
 
 export function PostTile({
   authorAvatarUri,
@@ -512,31 +486,41 @@ export function PostTile({
   url: string | undefined;
 }) {
   const kindLabel = post.kind === 'theme' ? 'Theme' : 'Other';
-  // The tile is narrow: the name alone is shown, the kind is read out.
+  // Nothing is drawn over the photo: the author (or the kind) sits on a line below it.
   const caption = authorName ?? kindLabel;
   const spokenCaption = authorName ? `${authorName}・${kindLabel}` : kindLabel;
   const label = `${formatMonthDay(post.localDate)}の写真、${spokenCaption}`;
   const selectable = Boolean(onPress) && !disabled;
   const content: ReactNode = (
-    <View
-      style={[
-        groupStyles.tileInner,
-        large ? groupStyles.tileInnerLarge : null,
-        selectionOrder ? groupStyles.tileInnerSelected : null,
-      ]}
-    >
-      {url ? (
-        <FadeImage style={StyleSheet.absoluteFill} uri={url} />
-      ) : (
-        <Skeleton style={StyleSheet.absoluteFill} />
-      )}
-      <TileShade large={large} />
+    <>
+      <View style={groupStyles.tilePhotoWrap}>
+        <View style={[groupStyles.tilePhoto, large ? groupStyles.tilePhotoLarge : null]}>
+          {url ? (
+            <FadeImage style={StyleSheet.absoluteFill} uri={url} />
+          ) : (
+            <Skeleton style={StyleSheet.absoluteFill} />
+          )}
+        </View>
+        {selectionOrder ? (
+          <>
+            <View
+              pointerEvents="none"
+              style={[groupStyles.tileOutline, large ? groupStyles.tileOutlineLarge : null]}
+            />
+            <PopInView style={groupStyles.tileBadge}>
+              <Text style={groupStyles.tileBadgeLabel}>{selectionOrder}</Text>
+            </PopInView>
+          </>
+        ) : selectable ? (
+          <View pointerEvents="none" style={groupStyles.tileRing} />
+        ) : null}
+      </View>
       <View pointerEvents="none" style={groupStyles.tileCaptionRow}>
         {authorName ? (
           <Avatar
             name={authorName}
             seed={post.authorId}
-            size={large ? 24 : 18}
+            size={large ? 22 : 16}
             uri={authorAvatarUri}
           />
         ) : null}
@@ -547,14 +531,7 @@ export function PostTile({
           {caption}
         </Text>
       </View>
-      {selectionOrder ? (
-        <PopInView style={groupStyles.tileBadge}>
-          <Text style={groupStyles.tileBadgeLabel}>{selectionOrder}</Text>
-        </PopInView>
-      ) : selectable ? (
-        <View pointerEvents="none" style={groupStyles.tileRing} />
-      ) : null}
-    </View>
+    </>
   );
 
   if (!onPress) {
@@ -600,8 +577,9 @@ export function PostTile({
   );
 }
 
-// One Member's photo in the "みんなの今日" feed: who, which kind, then the photo.
-// The whole item is a single labelled element; the photo stays inside the group.
+// One Member's photo in the "みんなの今日" feed: who and which kind above, then
+// the photo with nothing drawn over it. The whole item is a single labelled
+// element; the photo stays inside the group.
 export function OthersPostItem({
   authorAvatarUri,
   authorName,
@@ -623,11 +601,11 @@ export function OthersPostItem({
       testID="group-today-other-post"
     >
       <View style={groupStyles.feedHeader}>
-        <Avatar name={authorName} seed={post.authorId} size={32} uri={authorAvatarUri} />
+        <Avatar name={authorName} seed={post.authorId} size={28} uri={authorAvatarUri} />
         <Text numberOfLines={1} style={groupStyles.feedName}>
           {authorName}
         </Text>
-        <Chip label={kindLabel} tone={post.kind === 'theme' ? 'accent' : 'neutral'} />
+        <Text style={groupStyles.feedKind}>{kindLabel}</Text>
       </View>
       {url ? (
         <FadeImage style={groupStyles.feedPhoto} uri={url} />
@@ -647,18 +625,19 @@ const monospace = Platform.select({
 });
 
 export const groupStyles = StyleSheet.create({
-  // Floating sheet for the photo selection actions.
+  // Floating sheet for the photo selection actions: the only shadow in the app
+  // besides the toast, and a thin one.
   actionBar: {
     backgroundColor: ui.color.surface,
     borderRadius: ui.radius.sheet,
     maxWidth: 488,
+    paddingBottom: space.sm + 2,
     paddingHorizontal: space.md,
-    paddingBottom: space.md,
-    paddingTop: space.md,
+    paddingTop: space.sm,
     width: '100%',
     ...ui.shadow.floating,
   },
-  actionCount: { color: ui.color.ink, fontSize: 15, fontWeight: '800', lineHeight: 20 },
+  actionCount: { color: ui.color.ink, fontSize: 15, fontWeight: '700', lineHeight: 20 },
   actionDock: {
     alignItems: 'center',
     bottom: space.sm,
@@ -683,33 +662,50 @@ export const groupStyles = StyleSheet.create({
     paddingTop: space.sm,
     width: '100%',
   },
-  contentWithDock: { paddingBottom: 200 },
+  contentGrow: { flexGrow: 1 },
+  contentWithDock: { paddingBottom: 168 },
+  // The date of a photo group: small and quiet; the Theme beside it is set in the display face.
   dateHeading: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
+  dateTheme: {
     color: ui.color.ink,
-    fontSize: 15,
-    fontWeight: '800',
-    lineHeight: 20,
+    fontFamily: ui.font.display,
+    fontSize: 17,
+    fontWeight: '700',
+    lineHeight: 24,
   },
   empty: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.md },
   emptyAction: { alignSelf: 'stretch', marginTop: space.md },
   emptyText: {
     color: ui.color.inkMuted,
-    marginTop: space.md,
+    marginTop: space.sm,
     textAlign: 'center',
     ...type.body,
   },
   errorCompact: { alignItems: 'flex-start' },
   errorNotice: { maxWidth: 420, width: '100%' },
-  feedEmpty: { color: ui.color.inkMuted, ...type.body },
+  feedEmpty: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
   feedHeader: {
     alignItems: 'center',
     flexDirection: 'row',
     gap: space.sm,
     marginBottom: space.sm,
-    minHeight: 36,
+    minHeight: 32,
   },
   feedItem: { marginTop: space.md },
-  feedName: { color: ui.color.ink, flexShrink: 1, fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  feedKind: { color: ui.color.inkMuted, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  feedName: {
+    color: ui.color.ink,
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
   feedPhoto: {
     aspectRatio: 3 / 4,
     backgroundColor: ui.color.skeleton,
@@ -722,14 +718,13 @@ export const groupStyles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     lineHeight: 18,
-    marginLeft: 4,
   },
   fullWidth: { alignSelf: 'stretch' },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginHorizontal: -3,
-    marginTop: space.xs,
+    marginHorizontal: -4,
+    marginTop: space.sm,
   },
   header: {
     alignItems: 'center',
@@ -747,67 +742,85 @@ export const groupStyles = StyleSheet.create({
   headerText: { flex: 1 },
   headerTitle: {
     color: ui.color.ink,
-    fontSize: 24,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    lineHeight: 30,
+    fontSize: 26,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    lineHeight: 34,
   },
-  heroBody: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
-  heroCard: {
-    backgroundColor: ui.color.surface,
-    borderRadius: ui.radius.sheet,
+  headerTitleCompact: {
+    color: ui.color.ink,
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  // Today before posting: the poster. Everything is centred on the Theme.
+  heroBody: {
+    color: ui.color.inkMuted,
     marginTop: space.md,
-    padding: space.lg,
-    ...ui.shadow.card,
+    textAlign: 'center',
+    ...type.body,
+  },
+  heroCard: {
+    alignItems: 'center',
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingBottom: space.xl,
+    paddingTop: space.lg,
+  },
+  heroDate: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '600',
+    letterSpacing: 1,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   heroProgress: {
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
-    marginBottom: space.sm,
-    marginTop: space.lg - 4,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
+    marginBottom: space.xs + 2,
+    textAlign: 'center',
   },
+  heroProgressStart: { textAlign: 'left' },
+  heroBar: { width: 120 },
+  progressWrap: { alignItems: 'center', alignSelf: 'stretch', marginTop: space.lg },
+  progressWrapStart: { alignItems: 'flex-start' },
+  mineLabel: { marginBottom: space.sm, marginTop: space.md },
+  entryNote: { color: ui.color.inkMuted, fontSize: 13, lineHeight: 20 },
+  entryStack: { gap: space.sm, marginTop: space.sm },
   heroTitle: {
     color: ui.color.ink,
-    fontSize: 44,
-    fontWeight: '800',
-    letterSpacing: -1.4,
-    lineHeight: 50,
-    marginTop: 14,
+    fontFamily: ui.font.display,
+    fontWeight: '700',
+    marginTop: space.sm,
+    textAlign: 'center',
   },
+  heroActions: { alignSelf: 'stretch', gap: space.sm, marginTop: space.xl },
   iconCircle: {
     alignItems: 'center',
-    backgroundColor: ui.color.accentSoft,
-    borderRadius: 40,
-    height: 80,
     justifyContent: 'center',
-    width: 80,
+    minHeight: 28,
   },
   input: {
     backgroundColor: ui.color.surface,
     borderColor: ui.color.hairline,
-    borderRadius: 16,
-    borderWidth: 1.5,
+    borderRadius: 12,
+    borderWidth: 1,
     color: ui.color.ink,
     fontSize: 17,
     lineHeight: 22,
     marginTop: space.xs,
-    minHeight: 56,
-    paddingHorizontal: space.md + 2,
+    minHeight: 52,
+    paddingHorizontal: space.md,
     paddingVertical: space.sm,
   },
   inputFocused: { borderColor: ui.color.ink },
-  inviteCard: {
-    backgroundColor: ui.color.surface,
-    borderRadius: ui.radius.card,
-    marginTop: space.md,
-    padding: space.md,
-    ...ui.shadow.card,
-  },
+  inviteCard: { marginTop: space.md },
   inviteUrl: {
     backgroundColor: ui.color.surfaceSunken,
-    borderRadius: 16,
+    borderRadius: 12,
     color: ui.color.ink,
     fontFamily: monospace,
     fontSize: 16,
@@ -817,24 +830,43 @@ export const groupStyles = StyleSheet.create({
     paddingVertical: space.sm + 2,
     textAlignVertical: 'top',
   },
+  // A group of one: one quiet line that leads to the invite.
+  inviteLine: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    justifyContent: 'center',
+    marginTop: space.md,
+    minHeight: 44,
+    paddingHorizontal: space.sm,
+  },
+  inviteLineLink: {
+    color: ui.color.ink,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
+  },
+  inviteLineText: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    lineHeight: 20,
+    textAlign: 'center',
+  },
   liveWrap: { alignItems: 'center', marginTop: space.lg },
   livePill: {
     alignItems: 'center',
-    backgroundColor: ui.color.surfaceSunken,
     borderRadius: ui.radius.chip,
     flexDirection: 'row',
     gap: 6,
-    minHeight: 32,
+    minHeight: 44,
     paddingHorizontal: space.md - 2,
     paddingVertical: 6,
   },
   livePillBusy: { opacity: 0.55 },
-  livePillLabel: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '700', lineHeight: 18 },
-  loadingCell: { borderRadius: 14, flex: 1 },
-  loadingEyebrow: { borderRadius: 8, height: 16, width: 120 },
+  livePillLabel: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  loadingCell: { borderRadius: ui.radius.tile, flex: 1 },
+  loadingEyebrow: { borderRadius: 4, height: 14, width: 120 },
   loadingHero: {
     aspectRatio: 4 / 5,
-    borderRadius: ui.radius.sheet,
+    borderRadius: ui.radius.photo,
     marginTop: space.md,
     width: '100%',
   },
@@ -847,23 +879,19 @@ export const groupStyles = StyleSheet.create({
     width: '100%',
   },
   loadingList: { gap: space.sm, marginTop: space.sm },
-  loadingRow: { borderRadius: ui.radius.card, height: 108, width: '100%' },
-  loadingTitle: { borderRadius: 12, height: 44, width: '70%' },
-  memberCard: {
-    backgroundColor: ui.color.surface,
-    borderRadius: ui.radius.card,
-    marginTop: space.sm,
-    paddingHorizontal: space.md,
-    paddingVertical: space.xs,
-    ...ui.shadow.card,
-  },
-  memberSkeleton: { borderRadius: ui.radius.card, height: 60, width: '100%' },
+  loadingRow: { borderRadius: ui.radius.tile, height: 96, width: '100%' },
+  loadingTitle: { borderRadius: 6, height: 40, width: '70%' },
+  // Members are plain rows between hairlines, not a card.
+  memberCard: { marginTop: space.xs },
+  memberSkeleton: { borderRadius: ui.radius.tile, height: 52, width: '100%' },
   memberName: { color: ui.color.ink, flex: 1, fontSize: 16, fontWeight: '600', lineHeight: 22 },
   memberRow: {
     alignItems: 'center',
+    borderBottomColor: ui.color.hairline,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     gap: space.sm + 2,
-    minHeight: 52,
+    minHeight: 56,
     paddingVertical: space.xs,
   },
   onboardContent: {
@@ -879,17 +907,18 @@ export const groupStyles = StyleSheet.create({
   onboardCaption: {
     color: ui.color.inkMuted,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     letterSpacing: 0.4,
     lineHeight: 18,
     marginTop: 2,
   },
   onboardHeadline: {
     color: ui.color.ink,
+    fontFamily: ui.font.display,
     fontSize: 30,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-    lineHeight: 38,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    lineHeight: 40,
     marginTop: space.lg,
   },
   onboardSkip: { marginTop: space.sm },
@@ -897,10 +926,10 @@ export const groupStyles = StyleSheet.create({
   pageLabel: { color: demoColor.textPrimary, ...type.body },
   pageTitle: {
     color: ui.color.ink,
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: -0.8,
-    lineHeight: 38,
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.4,
+    lineHeight: 36,
     marginTop: space.sm,
   },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
@@ -909,42 +938,49 @@ export const groupStyles = StyleSheet.create({
   preparing: {
     alignItems: 'center',
     alignSelf: 'center',
-    backgroundColor: ui.color.surfaceSunken,
-    borderRadius: ui.radius.chip,
     flexDirection: 'row',
     gap: space.sm,
-    marginTop: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
+    marginTop: space.xl,
+    minHeight: 48,
   },
   preview: {
     aspectRatio: 3 / 4,
     backgroundColor: ui.color.skeleton,
-    borderRadius: 24,
+    alignSelf: 'center',
+    borderRadius: ui.radius.photo,
+    marginTop: space.md,
     width: '100%',
   },
   readerBack: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 22,
+    borderRadius: ui.radius.button,
     height: 44,
     justifyContent: 'center',
+    marginLeft: -10,
     width: 44,
   },
-  readerBar: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2, marginTop: 14 },
-  readerCanvas: { borderRadius: 20, marginTop: space.md, overflow: 'hidden' },
+  // Fixed at the top of the Reader: Back, title, page segments.
+  readerBar: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
+  readerCanvas: { borderRadius: ui.radius.tile, marginTop: space.md, overflow: 'hidden' },
   readerContent: {
     alignSelf: 'center',
     maxWidth: 520,
     paddingBottom: space.xl,
     paddingHorizontal: 20,
-    paddingTop: space.sm + 2,
+    paddingTop: space.xs,
+    width: '100%',
+  },
+  readerHead: {
+    alignSelf: 'center',
+    maxWidth: 520,
+    paddingHorizontal: 20,
+    paddingTop: space.sm,
     width: '100%',
   },
   readerPageLabel: {
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: ui.color.inkMuted,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
     lineHeight: 22,
   },
   readerPager: {
@@ -953,14 +989,23 @@ export const groupStyles = StyleSheet.create({
     justifyContent: 'space-between',
     marginTop: space.md,
   },
-  readerPlaceholder: { backgroundColor: 'rgba(255, 255, 255, 0.12)' },
-  readerScreen: { backgroundColor: ui.color.ink, flex: 1 },
+  readerPlaceholder: { backgroundColor: ui.color.skeleton },
+  readerScreen: { backgroundColor: ui.color.canvas, flex: 1 },
+  readerSegments: { marginTop: space.xs },
   readerTitle: {
-    color: ui.color.onInk,
+    color: ui.color.ink,
     flex: 1,
+    fontFamily: ui.font.display,
     fontSize: 20,
-    fontWeight: '800',
-    lineHeight: 26,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
+  // A hairline rule between sections, in place of boxed cards.
+  rule: {
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: 1,
+    marginTop: space.lg,
+    paddingTop: space.md,
   },
   screenIntro: { color: ui.color.inkMuted, marginTop: space.xs, ...type.body },
   sectionLabel: {
@@ -972,27 +1017,40 @@ export const groupStyles = StyleSheet.create({
   },
   sectionTitle: {
     color: ui.color.ink,
-    fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.3,
-    lineHeight: 26,
-    marginBottom: space.sm,
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 24,
   },
   stack: { gap: space.sm, marginTop: space.md },
+  // The Theme as a modest heading once the poster has been used.
+  themeHeading: {
+    color: ui.color.ink,
+    fontFamily: ui.font.display,
+    fontSize: 28,
+    fontWeight: '700',
+    lineHeight: 38,
+    marginTop: 2,
+  },
+  youBlock: {
+    borderBottomColor: ui.color.hairline,
+    borderBottomWidth: 1,
+    marginTop: space.md,
+    paddingBottom: space.lg,
+  },
   youName: {
     color: ui.color.ink,
     flex: 1,
     flexShrink: 1,
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     lineHeight: 26,
   },
-  youNote: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
+  youNote: { color: ui.color.inkMuted, fontSize: 13, lineHeight: 20, marginTop: space.sm },
   youRow: { alignItems: 'center', flexDirection: 'row', gap: space.md },
   tabBar: {
-    backgroundColor: ui.color.surface,
+    backgroundColor: ui.color.canvas,
     borderTopColor: ui.color.hairline,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopWidth: 1,
   },
   tabBarInner: {
     alignSelf: 'center',
@@ -1012,100 +1070,105 @@ export const groupStyles = StyleSheet.create({
   tabLabel: {
     color: ui.color.inkMuted,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '500',
     lineHeight: 14,
   },
   tabLabelSelected: { color: ui.color.ink, fontWeight: '800' },
   tabMark: { borderRadius: 2, height: 3, marginTop: space.xs, width: 28 },
   tabMarkSelected: { backgroundColor: demoColor.actionPrimary },
   tabSlot: { flex: 1 },
-  tile: {
-    aspectRatio: 3 / 4,
-    padding: 3,
-    width: '33.3333%',
-  },
+  // A photo tile: the photo alone, the author on a line under it.
+  tile: { padding: 4, width: '33.3333%' },
   tileBadge: {
     alignItems: 'center',
-    backgroundColor: ui.color.accentStrong,
+    backgroundColor: ui.color.ink,
     borderColor: ui.color.surface,
-    borderRadius: 14,
-    borderWidth: 2,
-    height: 28,
-    justifyContent: 'center',
-    position: 'absolute',
-    right: space.xs,
-    top: space.xs,
-    width: 28,
-  },
-  tileBadgeLabel: { color: ui.color.onInk, fontSize: 13, fontWeight: '800', lineHeight: 16 },
-  tileCaption: {
-    color: ui.color.onInk,
-    flexShrink: 1,
-    fontSize: 11,
-    fontWeight: '700',
-    lineHeight: 15,
-    textShadowColor: 'rgba(0, 0, 0, 0.4)',
-    textShadowOffset: { height: 1, width: 0 },
-    textShadowRadius: 3,
-  },
-  tileCaptionLarge: { fontSize: 14, lineHeight: 20 },
-  tileCaptionRow: {
-    alignItems: 'center',
-    bottom: 7,
-    flexDirection: 'row',
-    gap: 5,
-    left: 8,
-    position: 'absolute',
-    right: 8,
-  },
-  tileDisabled: { opacity: 0.4 },
-  tileInner: {
-    backgroundColor: ui.color.skeleton,
-    borderColor: 'transparent',
-    borderRadius: 14,
-    borderWidth: 3,
-    flex: 1,
-    overflow: 'hidden',
-  },
-  tileInnerLarge: { borderRadius: 24 },
-  tileInnerSelected: { borderColor: ui.color.accent },
-  tileLarge: { padding: 0, width: '100%' },
-  tilePressed: { opacity: 0.88 },
-  tileRing: {
-    borderColor: 'rgba(255, 255, 255, 0.9)',
     borderRadius: 13,
     borderWidth: 2,
     height: 26,
+    justifyContent: 'center',
     position: 'absolute',
-    right: space.xs,
-    top: space.xs,
+    right: 6,
+    top: 6,
     width: 26,
   },
-  tileSelected: {},
-  tileShadeBand: {
-    backgroundColor: 'rgba(0, 0, 0, 0.14)',
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-    right: 0,
+  tileBadgeLabel: { color: ui.color.onInk, fontSize: 12, fontWeight: '800', lineHeight: 16 },
+  tileCaption: {
+    color: ui.color.inkMuted,
+    flexShrink: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    lineHeight: 16,
   },
-  zineCard: { alignItems: 'center', flexDirection: 'row', gap: 14, padding: space.sm + 2 },
-  zineCover: { aspectRatio: 3 / 4, borderRadius: 14, width: 84 },
+  tileCaptionLarge: { fontSize: 13, lineHeight: 18 },
+  tileCaptionRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 5,
+    marginTop: 6,
+    minHeight: 18,
+  },
+  tileDisabled: { opacity: 0.4 },
+  tileLarge: { padding: 0, width: '100%' },
+  tileOutline: {
+    borderColor: ui.color.ink,
+    borderRadius: ui.radius.tile + 3,
+    borderWidth: 3,
+    bottom: -3,
+    left: -3,
+    position: 'absolute',
+    right: -3,
+    top: -3,
+  },
+  tileOutlineLarge: { borderRadius: ui.radius.photo + 3 },
+  tilePhoto: {
+    aspectRatio: 3 / 4,
+    backgroundColor: ui.color.skeleton,
+    borderRadius: ui.radius.tile,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  tilePhotoLarge: { borderRadius: ui.radius.photo },
+  tilePhotoWrap: { width: '100%' },
+  tilePressed: { opacity: 0.88 },
+  tileRing: {
+    backgroundColor: 'rgba(17, 17, 17, 0.22)',
+    borderColor: ui.color.surface,
+    borderRadius: 12,
+    borderWidth: 2,
+    height: 24,
+    position: 'absolute',
+    right: 6,
+    top: 6,
+    width: 24,
+  },
+  tileSelected: {},
+  // ZINE rows are separated by hairlines.
+  zineCard: {
+    alignItems: 'center',
+    borderBottomColor: ui.color.hairline,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    gap: space.md,
+    paddingVertical: space.md,
+  },
+  zineCover: { aspectRatio: 3 / 4, borderRadius: ui.radius.tile, width: 72 },
   zineCoverPlaceholder: {
     aspectRatio: 3 / 4,
     backgroundColor: ui.color.surfaceSunken,
-    borderRadius: 14,
-    width: 84,
+    borderRadius: ui.radius.tile,
+    width: 72,
   },
-  zineMeta: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: 8 },
-  zineMetaText: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  zineMark: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+  zineMarkText: { color: ui.color.ink, fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  zineMeta: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2, marginTop: 6 },
+  zineMetaText: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '500', lineHeight: 18 },
   zineText: { flex: 1 },
   zineTitle: {
     color: ui.color.ink,
-    fontSize: 17,
-    fontWeight: '800',
-    letterSpacing: -0.2,
-    lineHeight: 23,
+    fontFamily: ui.font.display,
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 26,
   },
 });
-

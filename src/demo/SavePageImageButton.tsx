@@ -20,7 +20,7 @@ type ReadyImage = {
 };
 
 // Saves the shown Page, with its lines and Stickers, as one image.
-// Sits on the dark Reader background. iOS only lets a tap start the share
+// Sits on the white Reader background. iOS only lets a tap start the share
 // sheet, so when sharing is possible the first tap makes the image and a
 // second tap shares it.
 export function SavePageImageButton({
@@ -132,9 +132,9 @@ export function SavePageImageButton({
 }
 
 const styles = StyleSheet.create({
-  message: { color: ui.color.onInk, fontSize: 14, lineHeight: 20, marginTop: 8 },
+  message: { color: ui.color.ink, fontSize: 14, lineHeight: 20, marginTop: 8, textAlign: 'center' },
   note: {
-    color: 'rgba(255, 255, 255, 0.78)',
+    color: ui.color.inkMuted,
     fontSize: 12,
     lineHeight: 18,
     marginTop: 8,

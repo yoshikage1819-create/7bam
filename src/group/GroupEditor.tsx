@@ -472,7 +472,7 @@ function PageSession({
 
         {photoUrl ? (
           <View style={[styles.canvasFit, { width: canvasWidth }]}>
-            <FadeInView distance={6} style={styles.canvasFrame}>
+            <FadeInView distance={6}>
               <DemoPageCanvas
                 accessibilityLabel={`${pageLabel}ページ。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${
                   canEdit
@@ -946,7 +946,7 @@ export function GroupEditor({
         <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
           {zine.title}
         </Text>
-        <Chip label={pageLabel} tone="ink" />
+        <Chip label={pageLabel} />
       </View>
       <View style={styles.segments}>
         <ProgressSegments count={pages.length} current={index} />
@@ -972,7 +972,7 @@ export function GroupEditor({
         />
       </View>
 
-      <View style={[demoStyles.card, styles.approvalCard]} testID="group-editor-approval">
+      <View style={styles.approvalSection} testID="group-editor-approval">
         <Text accessibilityRole="header" style={styles.approvalTitle}>
           完成の承認
         </Text>
@@ -1040,17 +1040,29 @@ const { space } = prototypeTokens;
 
 const styles = StyleSheet.create({
   approvalBar: { marginTop: space.sm },
-  approvalCard: { marginTop: space.lg, padding: space.lg },
-  approvalTitle: { color: demoColor.textPrimary, fontSize: 20, fontWeight: '700', lineHeight: 28 },
+  // A flat section under a hairline, not a card.
+  approvalSection: {
+    borderTopColor: demoColor.hairline,
+    borderTopWidth: 1,
+    marginTop: space.lg,
+    paddingTop: space.lg,
+  },
+  approvalTitle: {
+    color: demoColor.textPrimary,
+    fontFamily: ui.font.display,
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
   canvasFit: { alignSelf: 'center' },
-  canvasFrame: { borderRadius: ui.radius.photo, ...ui.shadow.card },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  root: { flex: 1 },
+  root: { backgroundColor: ui.color.canvas, flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
   status: { color: demoColor.textSecondary, marginTop: space.sm },
   title: {
     color: demoColor.textPrimary,
     flex: 1,
+    fontFamily: ui.font.display,
     fontSize: 22,
     fontWeight: '700',
     lineHeight: 30,

@@ -23,11 +23,9 @@ import { prototypeTokens } from '../theme/tokens';
 import { Icon, type IconName } from '../ui/icons';
 import {
   Avatar,
-  Chip,
   Confetti,
   FadeImage,
   FadeInView,
-  PopInView,
   PressableScale,
   ProgressSegments,
   Toast,
@@ -87,6 +85,20 @@ function buildCreateZineAction(photoIds: readonly string[]) {
     title: `${formatLocalDate(localDate)}のZINE`,
     type: 'create-zine',
   } as const;
+}
+
+// Largest Theme size that still fits on one line, within the poster range.
+// Longer titles step down; the lowest size lets them wrap.
+function posterThemeFontSize(title: string, windowWidth: number) {
+  const lineWidth = (Math.min(windowWidth, 520) - 48) * 0.96;
+  const length = Math.max(1, Array.from(title).length);
+  return Math.max(32, Math.min(60, Math.floor(lineWidth / length)));
+}
+
+// Width of a 3:4 photo that leaves room for the title and the actions.
+function fittedPhotoWidth(size: { height: number; width: number }) {
+  const contentWidth = Math.min(size.width, 520) - 48;
+  return Math.max(200, Math.min(contentWidth, (size.height - 370) * 0.75));
 }
 
 function formatLocalDate(localDate: string) {
@@ -296,6 +308,7 @@ export function DemoApp() {
 
 function Welcome({ onStart }: { onStart: (name: string) => void }) {
   const [name, setName] = useState('');
+  const [focused, setFocused] = useState(false);
   const canStart = name.trim().length > 0;
 
   return (
@@ -322,13 +335,15 @@ function Welcome({ onStart }: { onStart: (name: string) => void }) {
         <TextInput
           accessibilityLabel="よびかた"
           maxLength={demoProfileNameMaxLength}
+          onBlur={() => setFocused(false)}
           onChangeText={setName}
+          onFocus={() => setFocused(true)}
           onSubmitEditing={() => {
             if (canStart) onStart(name);
           }}
           placeholder="ニックネーム"
           placeholderTextColor={ui.color.inkSoft}
-          style={styles.nameInput}
+          style={[styles.nameInput, focused ? styles.nameInputFocused : null]}
           testID="demo-welcome-name"
           value={name}
         />
@@ -403,6 +418,11 @@ function Today({
   const hasThemePost = todayPhotos.some((photo) => photo.kind === 'theme');
   const isFull = state.photos.length >= demoMaxPhotos;
   const canPick = isPhotoSourceAvailable();
+  const screenSize = useWindowDimensions();
+  // Before the first post the Theme is the poster; afterwards it steps back.
+  const poster = !pendingUri && !hasThemePost;
+  const themeFontSize = poster ? posterThemeFontSize(theme.title, screenSize.width) : 30;
+  const photoWidth = fittedPhotoWidth(screenSize);
 
   const choose = () => {
     setStatus('preparing');
@@ -444,26 +464,43 @@ function Today({
 
   return (
     <View style={styles.body}>
-      <ScrollView contentContainerStyle={demoStyles.content} testID="demo-today">
+      <ScrollView
+        contentContainerStyle={[demoStyles.content, styles.todayContent]}
+        testID="demo-today"
+      >
         {state.profileName ? (
           <FadeInView style={styles.userRow}>
-            <Avatar name={state.profileName} size={32} />
+            <Avatar name={state.profileName} size={28} />
             <Text style={styles.userName}>{state.profileName}</Text>
           </FadeInView>
         ) : null}
 
-        <FadeInView delay={60} style={styles.heroCard}>
-          <Chip label={formatLocalDate(today)} />
-          <Text accessibilityRole="header" style={styles.heroTitle}>
+        <FadeInView delay={60} style={poster ? styles.heroPoster : styles.hero}>
+          <Text style={[styles.heroDate, poster ? styles.centerText : null]}>
+            {formatLocalDate(today)}
+          </Text>
+          <Text
+            accessibilityRole="header"
+            style={[
+              styles.heroTitle,
+              {
+                fontSize: themeFontSize,
+                lineHeight: Math.round(themeFontSize * 1.25),
+              },
+              poster ? styles.centerText : null,
+            ]}
+          >
             {theme.title}
           </Text>
-          <Text style={demoStyles.body}>{theme.description}</Text>
+          <Text style={[demoStyles.body, poster ? styles.centerText : null]}>
+            {theme.description}
+          </Text>
 
           {pendingUri ? (
             <View style={styles.heroSection} testID="demo-today-preview">
               <FadeImage
                 accessibilityLabel="えらんだ写真のプレビュー"
-                style={styles.preview}
+                style={[styles.preview, { width: photoWidth }]}
                 uri={pendingUri}
               />
               <View style={styles.stack}>
@@ -482,14 +519,14 @@ function Today({
               </View>
             </View>
           ) : (
-            <View style={styles.heroSection}>
+            <View style={poster ? styles.posterActions : styles.heroSection}>
               {hasThemePost ? (
                 <View testID="demo-today-posted">
-                  <PopInView style={styles.successPill}>
-                    <Icon color={ui.color.onInk} name="check" size={16} strokeWidth={3} />
-                    <Text style={styles.successLabel}>今日のTheme Postを投稿しました</Text>
-                  </PopInView>
-                  <PhotoTile large photo={todayPhotos[0]} />
+                  <PhotoTile large photo={todayPhotos[0]} width={photoWidth} />
+                  <View accessibilityLiveRegion="polite" style={styles.confirmRow}>
+                    <Icon color={ui.color.success} name="check" size={18} strokeWidth={3} />
+                    <Text style={styles.confirmLabel}>今日のTheme Postを投稿しました</Text>
+                  </View>
                   {todayPhotos.length > 1 ? (
                     <View style={styles.grid}>
                       {todayPhotos.slice(1).map((photo) => (
@@ -501,11 +538,7 @@ function Today({
                     Theme以外の写真も、Otherとして追加できます。
                   </Text>
                 </View>
-              ) : (
-                <Text style={demoStyles.body}>
-                  今日のテーマの写真を一枚投稿すると、Otherの写真も追加できるようになります。
-                </Text>
-              )}
+              ) : null}
 
               {isFull ? (
                 <DemoNotice>
@@ -531,7 +564,7 @@ function Today({
                       label={hasThemePost ? 'Otherを追加する' : '写真をえらぶ・撮る'}
                       onPress={choose}
                       testID="demo-today-choose"
-                      variant="primary"
+                      variant={hasThemePost ? 'secondary' : 'primary'}
                     />
                   ) : null}
                   <DemoButton
@@ -540,6 +573,7 @@ function Today({
                     label="サンプル写真でためす"
                     onPress={useSample}
                     testID="demo-today-sample"
+                    variant={canPick ? 'quiet' : 'secondary'}
                   />
                 </View>
               )}
@@ -557,7 +591,7 @@ function Today({
           )}
         </FadeInView>
 
-        {state.photos.length > 0 && !pendingUri ? (
+        {hasThemePost && !pendingUri ? (
           <FadeInView delay={120} style={styles.fullWidth}>
             <DemoButton
               icon="book"
@@ -707,10 +741,21 @@ function Photos({
       {selected.length > 0 ? (
         <View style={styles.actionBarWrap}>
           <View style={styles.actionBar} testID="demo-photos-actions">
-            <Text accessibilityLiveRegion="polite" style={styles.actionCount}>
-              {selected.length}枚えらんでいます
-              {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
-            </Text>
+            <View style={styles.actionTop}>
+              <Text accessibilityLiveRegion="polite" style={styles.actionCount}>
+                {selected.length}枚えらんでいます
+                {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
+              </Text>
+              {confirmingDelete ? null : (
+                <DemoButton
+                  icon="trash"
+                  label="削除"
+                  onPress={() => setConfirmingDelete(true)}
+                  testID="demo-photos-delete"
+                  variant="quiet"
+                />
+              )}
+            </View>
             {confirmingDelete ? (
               <View>
                 <Text style={demoStyles.body}>
@@ -741,22 +786,13 @@ function Photos({
                 </View>
               </View>
             ) : (
-              <View style={demoStyles.row}>
-                <DemoButton
-                  icon="book"
-                  label="この順でZINEを作る"
-                  onPress={createZine}
-                  testID="demo-photos-create-zine"
-                  variant="primary"
-                />
-                <DemoButton
-                  icon="trash"
-                  label="削除"
-                  onPress={() => setConfirmingDelete(true)}
-                  testID="demo-photos-delete"
-                  variant="quiet"
-                />
-              </View>
+              <DemoButton
+                icon="book"
+                label="この順でZINEを作る"
+                onPress={createZine}
+                testID="demo-photos-create-zine"
+                variant="primary"
+              />
             )}
           </View>
         </View>
@@ -841,10 +877,17 @@ function Zines({
                           {zine.title}
                         </Text>
                         <Text style={demoStyles.context}>{zine.pages.length}ページ</Text>
-                        <Chip
-                          label={completed ? '完成' : '編集中'}
-                          tone={completed ? 'success' : 'neutral'}
-                        />
+                        <View style={styles.zineStatus}>
+                          <Icon
+                            color={completed ? ui.color.success : ui.color.inkMuted}
+                            name={completed ? 'check' : 'pen'}
+                            size={14}
+                            strokeWidth={completed ? 3 : 2}
+                          />
+                          <Text style={styles.zineStatusLabel}>
+                            {completed ? '完成' : '編集中'}
+                          </Text>
+                        </View>
                       </View>
                     </PressableScale>
                   </FadeInView>
@@ -876,26 +919,26 @@ function Reader({
 
   return (
     <View style={styles.readerScreen}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
+      <View style={styles.readerHeader}>
+        <PressableScale
+          accessibilityLabel="← ZINE一覧へ"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={styles.readerBack}
+          testID="demo-reader-back"
+        >
+          <Icon color={ui.color.ink} name="back" size={22} />
+        </PressableScale>
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.readerTitle}>
+          {zine.title}
+        </Text>
+      </View>
       <ScrollView
         contentContainerStyle={[demoStyles.content, styles.readerContent]}
         testID="demo-reader"
       >
-        <ProgressSegments count={zine.pages.length} current={pageIndex} light />
-        <View style={styles.readerHeader}>
-          <PressableScale
-            accessibilityLabel="← ZINE一覧へ"
-            accessibilityRole="button"
-            onPress={onBack}
-            style={styles.readerBack}
-            testID="demo-reader-back"
-          >
-            <Icon color={ui.color.onInk} name="back" size={22} />
-          </PressableScale>
-          <Text accessibilityRole="header" numberOfLines={2} style={styles.readerTitle}>
-            {zine.title}
-          </Text>
-        </View>
+        <ProgressSegments count={zine.pages.length} current={pageIndex} />
         {photo ? (
           <View style={[styles.readerPage, { alignSelf: 'center', width: readerWidth }]}>
             <DemoPageCanvas
@@ -961,65 +1004,84 @@ function PhotoTile({
   onPress,
   photo,
   selectionOrder,
+  width,
 }: {
   disabled?: boolean;
   large?: boolean;
   onPress?: () => void;
   photo: DemoPhoto;
   selectionOrder?: number;
+  // Explicit width for the large tile; the grid tiles size themselves.
+  width?: number;
 }) {
   const kindLabel = photo.kind === 'theme' ? 'Theme' : 'Other';
   const label = `${formatLocalDate(photo.localDate)}の写真、${kindLabel}`;
   const content = (
     <>
       <FadeImage style={StyleSheet.absoluteFill} uri={photo.uri} />
-      <Text style={styles.tileKind}>{kindLabel}</Text>
       {selectionOrder ? (
-        <PopInView style={styles.tileBadge}>
+        <View style={styles.tileBadge}>
           <Text style={styles.tileBadgeLabel}>{selectionOrder}</Text>
-        </PopInView>
+        </View>
       ) : null}
     </>
+  );
+  // The kind is small text under the photo, never drawn over it.
+  const wrapStyle = [
+    styles.tileWrap,
+    large ? styles.tileWrapLarge : null,
+    large && width ? { width } : null,
+  ];
+  const caption = (
+    <Text accessible={false} style={styles.tileKind}>
+      {kindLabel}
+    </Text>
   );
 
   if (!onPress) {
     return (
-      <View
-        accessibilityLabel={label}
-        accessibilityRole="image"
-        accessible
-        style={[styles.tile, large ? styles.tileLarge : null]}
-      >
-        {content}
+      <View style={wrapStyle}>
+        <View
+          accessibilityLabel={label}
+          accessibilityRole="image"
+          accessible
+          style={styles.tile}
+        >
+          {content}
+        </View>
+        {caption}
       </View>
     );
   }
 
   return (
-    <Pressable
-      accessibilityHint={
-        selectionOrder
-          ? 'もう一度押すと、えらぶのをやめます。'
-          : disabled
-            ? 'これ以上はえらべません。'
-            : 'ZINEに入れる写真としてえらびます。'
-      }
-      accessibilityLabel={
-        selectionOrder ? `${label}、${selectionOrder}ページ目にえらび中` : label
-      }
-      accessibilityRole="button"
-      accessibilityState={{ disabled, selected: Boolean(selectionOrder) }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[
-        styles.tile,
-        selectionOrder ? styles.tileSelected : null,
-        disabled ? styles.tileDisabled : null,
-      ]}
-      testID={`demo-photo-${photo.kind}`}
-    >
-      {content}
-    </Pressable>
+    <View style={wrapStyle}>
+      <Pressable
+        accessibilityHint={
+          selectionOrder
+            ? 'もう一度押すと、えらぶのをやめます。'
+            : disabled
+              ? 'これ以上はえらべません。'
+              : 'ZINEに入れる写真としてえらびます。'
+        }
+        accessibilityLabel={
+          selectionOrder ? `${label}、${selectionOrder}ページ目にえらび中` : label
+        }
+        accessibilityRole="button"
+        accessibilityState={{ disabled, selected: Boolean(selectionOrder) }}
+        disabled={disabled}
+        onPress={onPress}
+        style={[
+          styles.tile,
+          selectionOrder ? styles.tileSelected : null,
+          disabled ? styles.tileDisabled : null,
+        ]}
+        testID={`demo-photo-${photo.kind}`}
+      >
+        {content}
+      </Pressable>
+      {caption}
+    </View>
   );
 }
 
@@ -1028,12 +1090,14 @@ const { space, type } = prototypeTokens;
 const styles = StyleSheet.create({
   body: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center', padding: space.lg },
+  centerText: { textAlign: 'center' },
   fullWidth: { marginTop: space.md, width: '100%' },
   stack: { gap: space.sm, marginTop: space.md },
   screenTitle: {
     color: ui.color.ink,
+    fontFamily: ui.font.display,
     fontSize: 32,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: -0.5,
     lineHeight: 40,
   },
@@ -1049,92 +1113,84 @@ const styles = StyleSheet.create({
   welcomeSection: { marginTop: space.lg },
   welcomeTagline: {
     color: ui.color.ink,
-    fontSize: 24,
+    fontFamily: ui.font.display,
+    fontSize: 26,
     fontWeight: '700',
-    lineHeight: 32,
+    lineHeight: 36,
   },
   nameInput: {
-    backgroundColor: ui.color.surface,
+    backgroundColor: ui.color.canvas,
     borderColor: ui.color.hairline,
-    borderRadius: 16,
+    borderRadius: 12,
     borderWidth: 1,
     color: ui.color.ink,
+    marginBottom: space.md,
     marginTop: space.xs,
     minHeight: 56,
     paddingHorizontal: 18,
     ...type.body,
     fontSize: 17,
   },
+  nameInputFocused: { borderColor: ui.color.ink },
   userRow: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  userName: { color: ui.color.ink, fontSize: 15, fontWeight: '700', lineHeight: 22 },
-  heroCard: {
-    backgroundColor: ui.color.surface,
-    borderRadius: ui.radius.card,
-    marginTop: space.md,
-    padding: space.lg,
-    ...ui.shadow.card,
+  userName: { color: ui.color.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  todayContent: { flexGrow: 1 },
+  hero: { marginTop: space.lg },
+  // Before the first post: the Theme fills the screen like a poster.
+  heroPoster: {
+    alignItems: 'center',
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingVertical: space.xl,
   },
+  heroDate: { color: ui.color.inkMuted, ...type.context },
   heroTitle: {
     color: ui.color.ink,
-    fontSize: 32,
-    fontWeight: '800',
+    fontFamily: ui.font.display,
+    fontWeight: '700',
     letterSpacing: -0.5,
-    lineHeight: 40,
+    marginBottom: space.xs,
     marginTop: space.sm,
   },
   heroSection: { marginTop: space.xs },
+  posterActions: { alignSelf: 'stretch', marginTop: space.lg },
   preview: {
+    alignSelf: 'center',
     aspectRatio: 3 / 4,
     borderRadius: ui.radius.photo,
     marginTop: space.md,
-    width: '100%',
   },
   preparing: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginTop: space.md },
-  successPill: {
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    backgroundColor: ui.color.success,
-    borderRadius: ui.radius.chip,
+  confirmRow: { alignItems: 'center', flexDirection: 'row', gap: space.xs, marginTop: space.md },
+  confirmLabel: { color: ui.color.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  grid: {
     flexDirection: 'row',
-    gap: space.xs,
-    marginTop: space.md,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    flexWrap: 'wrap',
+    gap: space.sm,
+    marginTop: space.sm,
   },
-  successLabel: { color: ui.color.onInk, fontSize: 14, fontWeight: '700', lineHeight: 20 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.sm },
+  tileWrap: { width: '31.5%' },
+  tileWrapLarge: { alignSelf: 'center', marginTop: space.sm, width: '100%' },
   tile: {
     aspectRatio: 3 / 4,
     backgroundColor: ui.color.skeleton,
     borderRadius: ui.radius.tile,
     overflow: 'hidden',
-    width: '31.5%',
-  },
-  tileLarge: {
-    borderRadius: ui.radius.photo,
-    marginTop: space.sm,
     width: '100%',
   },
   tileSelected: { borderColor: ui.color.ink, borderWidth: 3 },
   tileDisabled: { opacity: 0.4 },
   tileKind: {
-    backgroundColor: 'rgba(20, 20, 20, 0.6)',
-    borderRadius: ui.radius.chip,
-    bottom: 6,
-    color: ui.color.onInk,
+    color: ui.color.inkMuted,
     fontSize: 12,
-    fontWeight: '700',
-    left: 6,
+    fontWeight: '600',
     lineHeight: 16,
-    overflow: 'hidden',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    position: 'absolute',
+    marginTop: 4,
   },
   tileBadge: {
     alignItems: 'center',
     backgroundColor: ui.color.ink,
-    borderColor: ui.color.surface,
+    borderColor: ui.color.canvas,
     borderRadius: 14,
     borderWidth: 2,
     height: 28,
@@ -1152,17 +1208,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     width: '100%',
   },
+  // Floating sheet: the only surface here that carries the thin shadow.
   actionBar: {
     backgroundColor: ui.color.surface,
+    borderColor: ui.color.hairline,
     borderRadius: ui.radius.sheet,
-    padding: space.md,
+    borderWidth: 1,
+    padding: space.sm,
     ...ui.shadow.floating,
   },
-  actionCount: { color: ui.color.ink, fontSize: 15, fontWeight: '700', lineHeight: 22 },
+  actionTop: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingLeft: space.xs,
+  },
+  actionCount: { color: ui.color.ink, flexShrink: 1, fontSize: 15, fontWeight: '700', lineHeight: 22 },
   empty: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.md },
   emptyCircle: {
     alignItems: 'center',
-    backgroundColor: ui.color.accentSoft,
+    backgroundColor: ui.color.surfaceSunken,
     borderRadius: 48,
     height: 96,
     justifyContent: 'center',
@@ -1177,54 +1242,71 @@ const styles = StyleSheet.create({
   emptyAction: { marginTop: space.md },
   footer: { alignItems: 'center', marginTop: space.xl, paddingTop: space.md },
   footerNote: { color: ui.color.inkMuted, textAlign: 'center', ...type.context },
-  zineItem: { marginTop: space.sm },
+  zineItem: { marginTop: 0 },
+  // Rows are told apart by a hairline, not by cards.
   zineCard: {
     alignItems: 'center',
-    backgroundColor: ui.color.surface,
-    borderRadius: ui.radius.card,
+    borderBottomColor: ui.color.hairline,
+    borderBottomWidth: 1,
     flexDirection: 'row',
     gap: space.md,
-    padding: space.sm + 2,
-    ...ui.shadow.card,
+    paddingVertical: space.md,
   },
-  zineCover: { aspectRatio: 3 / 4, borderRadius: ui.radius.photo, width: 88 },
+  zineCover: { aspectRatio: 3 / 4, borderRadius: ui.radius.tile, width: 72 },
   zineCoverEmpty: {
     alignItems: 'center',
     backgroundColor: ui.color.surfaceSunken,
     justifyContent: 'center',
   },
-  zineText: { flex: 1, gap: space.xs },
-  zineTitle: { color: ui.color.ink, fontSize: 18, fontWeight: '800', lineHeight: 26 },
-  readerScreen: { backgroundColor: ui.color.ink, flex: 1, overflow: 'hidden' },
-  readerContent: { paddingBottom: space.xl, paddingTop: space.md },
+  zineText: { flex: 1, gap: 4 },
+  zineTitle: {
+    color: ui.color.ink,
+    fontFamily: ui.font.display,
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 28,
+  },
+  zineStatus: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+  zineStatusLabel: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  readerScreen: { backgroundColor: ui.color.canvas, flex: 1, overflow: 'hidden' },
+  readerContent: { paddingBottom: space.xl, paddingTop: space.xs },
+  // Back stays in the same place however far the page is scrolled.
   readerHeader: {
     alignItems: 'center',
+    alignSelf: 'center',
     flexDirection: 'row',
-    gap: space.sm,
-    marginVertical: space.md,
+    gap: space.xs,
+    maxWidth: 520,
+    paddingHorizontal: space.sm,
+    paddingTop: space.sm,
+    width: '100%',
   },
   readerBack: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.16)',
-    borderRadius: 24,
     height: 48,
     justifyContent: 'center',
     width: 48,
   },
   readerTitle: {
-    color: ui.color.onInk,
+    color: ui.color.ink,
     flex: 1,
+    fontFamily: ui.font.display,
     fontSize: 20,
-    fontWeight: '800',
+    fontWeight: '700',
     lineHeight: 28,
   },
-  readerPage: { borderRadius: ui.radius.photo, overflow: 'hidden', width: '100%' },
+  readerPage: {
+    borderRadius: ui.radius.photo,
+    marginTop: space.md,
+    overflow: 'hidden',
+    width: '100%',
+  },
   tapZoneLeft: { bottom: 0, left: 0, position: 'absolute', top: 0, width: '50%' },
   tapZoneRight: { bottom: 0, position: 'absolute', right: 0, top: 0, width: '50%' },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
-  pageLabel: { color: ui.color.onInk, ...type.body, fontWeight: '700' },
+  pageLabel: { color: ui.color.ink, ...type.body, fontWeight: '700' },
   tabBarSurface: {
-    backgroundColor: ui.color.surface,
+    backgroundColor: ui.color.canvas,
     borderTopColor: ui.color.hairline,
     borderTopWidth: 1,
   },

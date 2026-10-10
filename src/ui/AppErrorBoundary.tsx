@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
     backgroundColor: ui.color.ink,
-    borderRadius: ui.radius.chip,
+    borderRadius: ui.radius.button,
     justifyContent: 'center',
     marginTop: 24,
     minHeight: 48,

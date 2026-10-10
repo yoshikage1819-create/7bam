@@ -5,7 +5,7 @@ import { prototypeTokens } from '../theme/tokens';
 import { Icon, type IconName } from '../ui/icons';
 import { PressableScale, ui } from '../ui/kit';
 
-const { radius, space, type } = prototypeTokens;
+const { space, type } = prototypeTokens;
 
 // The friends demo uses the demo visual language from src/ui/kit instead of
 // the provisional prototype surface colors.
@@ -160,7 +160,7 @@ export function fittedCanvasWidth(
 }
 
 // Reader: leaves room for the title bar, the pager and the save button.
-const reservedHeightInReader = 230;
+const reservedHeightInReader = 290;
 
 export function fittedReaderWidth(window: { height: number; width: number }) {
   const contentWidth = Math.min(window.width, contentMaxWidth) - 2 * space.lg;
@@ -168,7 +168,8 @@ export function fittedReaderWidth(window: { height: number; width: number }) {
 }
 
 export const demoStyles = StyleSheet.create({
-  screen: { backgroundColor: color.todayThemeSurface, flex: 1 },
+  // The page is plain white on every screen.
+  screen: { backgroundColor: ui.color.canvas, flex: 1 },
   content: {
     alignSelf: 'center',
     maxWidth: 520,
@@ -178,8 +179,13 @@ export const demoStyles = StyleSheet.create({
     width: '100%',
   },
   context: { color: color.textSecondary, ...type.context },
-  title: { color: color.textPrimary, ...type.stateTitle },
-  themeTitle: { color: color.textPrimary, marginTop: space.sm, ...type.theme },
+  title: { color: color.textPrimary, fontFamily: ui.font.display, ...type.stateTitle },
+  themeTitle: {
+    color: color.textPrimary,
+    fontFamily: ui.font.display,
+    marginTop: space.sm,
+    ...type.theme,
+  },
   body: { color: color.textSecondary, marginTop: space.sm, ...type.body },
   section: { marginTop: space.lg },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
@@ -191,12 +197,12 @@ export const demoStyles = StyleSheet.create({
     marginTop: space.md,
     padding: space.md,
   },
-  // Tools docked under the scrolling content, always in reach.
+  // Tools docked under the scrolling content, always in reach: a white bar
+  // with a hairline above it, no shadow.
   dock: {
-    backgroundColor: demoColor.cardSurface,
+    backgroundColor: ui.color.canvas,
     borderTopColor: demoColor.hairline,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    ...ui.shadow.floating,
+    borderTopWidth: 1,
   },
   dockInner: {
     alignSelf: 'center',
@@ -216,7 +222,7 @@ export const demoStyles = StyleSheet.create({
   dockStickerTile: {
     alignItems: 'center',
     backgroundColor: ui.color.ink,
-    borderRadius: 18,
+    borderRadius: ui.radius.tile,
     height: 60,
     justifyContent: 'center',
     width: 60,
@@ -256,7 +262,7 @@ const styles = StyleSheet.create({
   iconButtonDark: { backgroundColor: 'rgba(255, 255, 255, 0.16)', borderColor: 'transparent' },
   notice: {
     backgroundColor: demoColor.notice,
-    borderRadius: radius.action + 2,
+    borderRadius: 12,
     marginTop: space.md,
     padding: space.md,
   },

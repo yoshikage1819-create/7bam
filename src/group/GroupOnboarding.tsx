@@ -50,8 +50,8 @@ function HowItWorks() {
       {howItWorksSteps.map((step, index) => (
         <FadeInView delay={90 + index * 30} key={step.icon}>
           <View style={onboardStyles.step}>
-            <View accessible={false} style={onboardStyles.stepCircle}>
-              <Icon color={ui.color.accent} name={step.icon} size={18} />
+            <View accessible={false} style={onboardStyles.stepIcon}>
+              <Icon color={ui.color.ink} name={step.icon} size={20} />
             </View>
             <Text style={onboardStyles.stepText}>{step.text}</Text>
           </View>
@@ -285,16 +285,17 @@ const onboardStyles = StyleSheet.create({
     lineHeight: 20,
     marginTop: 10,
   },
-  step: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 32 },
-  stepCircle: {
+  // The three steps are plain lines between hairlines.
+  step: {
     alignItems: 'center',
-    backgroundColor: ui.color.accentSoft,
-    borderRadius: 16,
-    height: 32,
-    justifyContent: 'center',
-    width: 32,
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: 1,
+    flexDirection: 'row',
+    gap: 12,
+    minHeight: 48,
   },
-  steps: { gap: 8, marginTop: 16 },
+  stepIcon: { alignItems: 'center', justifyContent: 'center', width: 24 },
+  steps: { marginTop: 24 },
   stepText: {
     color: ui.color.ink,
     flex: 1,
@@ -304,18 +305,18 @@ const onboardStyles = StyleSheet.create({
   },
   wordmark: {
     color: ui.color.ink,
-    fontSize: 56,
-    fontWeight: '900',
-    letterSpacing: -2.5,
-    lineHeight: 62,
+    fontSize: 44,
+    fontWeight: '800',
+    letterSpacing: -1.5,
+    lineHeight: 50,
   },
   wordmarkDot: {
     backgroundColor: ui.color.accent,
-    borderRadius: 6,
-    height: 12,
-    marginBottom: 12,
-    marginLeft: 4,
-    width: 12,
+    borderRadius: 2,
+    height: 9,
+    marginBottom: 9,
+    marginLeft: 3,
+    width: 9,
   },
   wordmarkRow: { alignItems: 'flex-end', flexDirection: 'row' },
 });
