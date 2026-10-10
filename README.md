@@ -173,7 +173,9 @@ PowerShell / Windowsで次を実測した。
 | typecheck | `npm.cmd run typecheck` | 成功。Error 0 |
 | lint | `npx eslint .` | 成功。Error 0 |
 | Web export | `node scripts/build-web-demo.mjs --mode solo` | 成功。Git除外の`dist-web/`へ出力 |
+| Web export（Group sharing） | `node scripts/build-web-demo.mjs --mode demo` | 成功。`.env.local`にSupabase URLとpublishable keyが無い場合は、一人用demoを誤って配らないよう失敗する（`--allow-solo-fallback`で許可） |
 | Group integration test | `npm.cmd run test:integration` | **未実行**。Migration未適用のため、一度も実行していない |
+| Migration dry run | `node scripts/migration-dry-run.mjs` | 成功（PGliteを`npm install --no-save @electric-sql/pglite`でRepository外に入れて実行）。Migration 5件の適用と権限・規則の確認が通過。Supabase本体のAuth / Storage / PostgRESTは対象外 |
 
 `npm audit`はCritical 0 / High 0 / Moderate 10。ModerateはExpo CLIが間接利用する`uuid` advisoryで、`npm audit fix --force`はExpo 46への破壊的downgradeを提示するため適用していない。Windows環境ではiOS Simulator / 実機表示とScreenshotは未検証で、M1のvisual acceptanceで確認する。
 
