@@ -71,10 +71,13 @@ export type GroupApi = {
     timezone: string;
   }): Promise<string>;
   createInvite(groupId: string): Promise<string>;
+  // Passing the same zineId again is safe: the server returns the ZINE it
+  // already made instead of a duplicate, so a retry after a lost reply works.
   createZine(
     groupId: string,
     title: string,
     postIds: readonly string[],
+    zineId?: string,
   ): Promise<string>;
   ensureSession(): Promise<{ memberId: string }>;
   getPhotoUrls(objectPaths: readonly string[]): Promise<Record<string, string>>;
@@ -296,8 +299,8 @@ function createApi(client: SupabaseClient): GroupApi {
       return urls;
     },
 
-    async createZine(groupId, title, postIds) {
-      const zineId = newUuid();
+    async createZine(groupId, title, postIds, zineId = newUuid()) {
+      if (!isUuid(zineId)) throw new GroupApiError('INVALID_INPUT');
       await rpc(
         'create_zine',
         { p_zine_id: zineId, p_group_id: groupId, p_title: title, p_post_ids: postIds },

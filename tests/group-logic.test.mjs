@@ -450,3 +450,15 @@ test('App chooses Group sharing only when the Server is configured', async () =>
   assert.match(appSource, /Platform\.OS === 'web' \? 'demo' : 'mock'/);
   assert.match(appSource, /appMode === 'solo'/);
 });
+
+test('a save the Server refuses as too large keeps the page editable and unsaved', () => {
+  const editable = { dirty: false, mode: 'editable', revision: 3, saving: true };
+  assert.deepEqual(reduceEditorSync(editable, { type: 'save-rejected' }), {
+    dirty: true,
+    mode: 'editable',
+    revision: 3,
+    saving: false,
+  });
+  const idle = { ...editable, saving: false };
+  assert.equal(reduceEditorSync(idle, { type: 'save-rejected' }), idle);
+});

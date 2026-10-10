@@ -20,6 +20,7 @@ import {
 export const ui = {
   color: {
     accent: '#FF5A3C',
+    accentStrong: '#C2391F',
     accentSoft: '#FFE9E3',
     canvas: '#F6F4EF',
     hairline: '#E4E0D8',
@@ -613,7 +614,7 @@ const styles = StyleSheet.create({
   chipAccent: { backgroundColor: ui.color.accentSoft },
   chipInk: { backgroundColor: ui.color.ink },
   chipLabel: { color: ui.color.inkMuted, fontSize: 12, fontWeight: '700', lineHeight: 16 },
-  chipLabelAccent: { color: ui.color.accent },
+  chipLabelAccent: { color: ui.color.accentStrong },
   chipLabelOnDark: { color: ui.color.onInk },
   chipSuccess: { backgroundColor: ui.color.success },
   confetti: { borderRadius: 2, position: 'absolute', top: 0 },

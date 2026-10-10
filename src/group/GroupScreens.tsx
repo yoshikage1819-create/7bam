@@ -414,6 +414,8 @@ export function PhotosTab({
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
+  // One id per selection, so pressing again after a lost reply cannot make a twin.
+  const zineIdRef = useRef<{ id: string; key: string } | undefined>(undefined);
 
   if (live.status === 'loading') {
     return <LoadingView label="写真を読みこんでいます" shape="grid" testID="group-photos-loading" />;
@@ -477,8 +479,11 @@ export function PhotosTab({
     if (creating || selected.length === 0) return;
     setCreating(true);
     setMessage(undefined);
-    api.createZine(groupId, defaultZineTitle(today), selected).then(
+    const key = `${groupId}:${selected.join(',')}`;
+    if (zineIdRef.current?.key !== key) zineIdRef.current = { id: createUuid(), key };
+    api.createZine(groupId, defaultZineTitle(today), selected, zineIdRef.current.id).then(
       (zineId) => {
+        zineIdRef.current = undefined;
         if (!mountedRef.current) return;
         setCreating(false);
         setSelectedIds([]);
@@ -1037,6 +1042,7 @@ export function GroupReader({
         {url ? (
           <SavePageImageButton
             key={page.id}
+            note="ほかのメンバーの写真がふくまれます。グループの外に送るときは、ひとこと声をかけましょう。"
             pageNumber={current + 1}
             photoUri={url}
             snapshot={page.decoration}

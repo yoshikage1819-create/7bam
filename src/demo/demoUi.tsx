@@ -28,6 +28,7 @@ export const demoColor = {
 
 export function DemoButton({
   accessibilityHint,
+  accessibilityLabel,
   disabled = false,
   icon,
   label,
@@ -37,6 +38,8 @@ export function DemoButton({
   variant = 'secondary',
 }: {
   accessibilityHint?: string;
+  // Spoken instead of `label` when the visible text is only a symbol.
+  accessibilityLabel?: string;
   disabled?: boolean;
   icon?: IconName;
   label: string;
@@ -49,7 +52,7 @@ export function DemoButton({
   return (
     <PressableScale
       accessibilityHint={accessibilityHint}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityRole="button"
       accessibilityState={{ disabled, selected }}
       disabled={disabled}

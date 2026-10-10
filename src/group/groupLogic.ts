@@ -190,6 +190,7 @@ export type EditorSyncEvent =
   | { type: 'save-result'; result: SavePageResult }
   | { type: 'request-failed' }
   | { type: 'save-recovered'; revision: number }
+  | { type: 'save-rejected' }
   | { type: 'reset' };
 
 export const initialEditorSyncState: EditorSyncState = {
@@ -247,6 +248,11 @@ export function reduceEditorSync(
     case 'save-recovered':
       // A save whose answer was lost turned out to be on the server already.
       return { ...state, dirty: false, revision: event.revision, saving: false };
+
+    case 'save-rejected':
+      // The Server refused the content itself (too large). Sending it again
+      // cannot help, so the page stays editable for the Member to trim.
+      return state.saving ? { ...state, dirty: true, saving: false } : state;
 
     case 'request-failed':
       if (state.mode === 'read-only' && state.reason === 'completed') return state;

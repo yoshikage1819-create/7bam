@@ -61,6 +61,16 @@ function HowItWorks() {
   );
 }
 
+// Identity lives in this browser's storage, so a Home Screen copy or an
+// in-app browser would look like a new person.
+function BrowserNote() {
+  return (
+    <Text style={onboardStyles.browserNote} testID="group-onboarding-browser-note">
+      参加した記録は、このブラウザに保存されます。LINEなどのアプリ内でひらいた場合は、SafariやChromeでひらき直してから参加してください。
+    </Text>
+  );
+}
+
 function useSubmit(context: ErrorContext) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
@@ -136,6 +146,7 @@ export function JoinScreen({
       <HowItWorks />
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
+        <BrowserNote />
       </FadeInView>
       <FadeInView delay={180}>
         <LabeledInput
@@ -225,6 +236,7 @@ export function StartScreen({
       <HowItWorks />
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
+        <BrowserNote />
       </FadeInView>
       <FadeInView delay={180}>
         <LabeledInput
@@ -267,6 +279,13 @@ export function StartScreen({
 }
 
 const onboardStyles = StyleSheet.create({
+  browserNote: {
+    color: ui.color.inkMuted,
+    fontSize: 14,
+    fontWeight: '400',
+    lineHeight: 20,
+    marginTop: 10,
+  },
   step: { alignItems: 'center', flexDirection: 'row', gap: 10, minHeight: 32 },
   stepCircle: {
     alignItems: 'center',

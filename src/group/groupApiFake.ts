@@ -357,9 +357,16 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         return urls;
       }),
 
-    createZine: (groupId, title, postIds) =>
+    createZine: (groupId, title, postIds, zineId) =>
       run(() => {
         const group = requireGroup(groupId);
+        // The same id sent again (a retry after a lost answer) is the same ZINE.
+        const existing = zineId ? state.zines.find((zine) => zine.id === zineId) : undefined;
+        if (existing) {
+          return existing.groupId === group.id && existing.createdBy === fakeCurrentUserId
+            ? existing.id
+            : fail('NOT_FOUND');
+        }
         const cleanTitle = normalizeLabel(title, 30);
         if (!cleanTitle || postIds.length < 1 || postIds.length > 8 || new Set(postIds).size !== postIds.length) {
           return fail('INVALID_INPUT');
@@ -372,7 +379,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           createdAt: toIso(now()),
           createdBy: fakeCurrentUserId,
           groupId: group.id,
-          id: randomUuid(),
+          id: zineId ?? randomUuid(),
           revision: 1,
           status: 'editing',
           title: cleanTitle,
@@ -433,7 +440,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         const reason =
           zine.status !== 'editing'
             ? 'completed'
-            : page.lockHolder !== fakeCurrentUserId || !lockIsLive(page)
+            : page.lockHolder !== fakeCurrentUserId
               ? 'lock-lost'
               : page.revision !== expectedRevision
                 ? 'stale-revision'
@@ -458,15 +465,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
             ? 'completed'
             : zine.revision !== zineRevision
               ? 'stale-revision'
-              : state.pages.some(
-                    (page) =>
-                      page.zineId === zine.id &&
-                      page.lockHolder !== undefined &&
-                      page.lockHolder !== fakeCurrentUserId &&
-                      lockIsLive(page),
-                  )
-                ? 'editing-in-progress'
-                : undefined;
+              : undefined;
         if (!reason) {
           upsertApproval(zine, fakeCurrentUserId);
           completeIfApproved(zine, group);

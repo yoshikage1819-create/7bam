@@ -276,6 +276,9 @@ export function DemoEditor({
         </ScrollView>
         {selectedPlacement ? (
           <View style={styles.stickerControls} testID="demo-editor-sticker-controls">
+            <Text style={[demoStyles.context, styles.stickerHint]}>
+              えらんでいる間は、写真の上をなぞってもスクロールしません。写真の何もないところをタップすると、えらぶのをやめます。
+            </Text>
             {(
               [
                 ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
@@ -287,10 +290,10 @@ export function DemoEditor({
                 ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
                 ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
               ] as const
-            ).map(([label, hint, action]) => (
+            ).map(([label, spoken, action]) => (
               <DemoButton
-                accessibilityHint={hint}
-                key={hint}
+                accessibilityLabel={spoken}
+                key={spoken}
                 label={label}
                 onPress={() =>
                   dispatchIdle({
@@ -316,7 +319,7 @@ export function DemoEditor({
           </View>
         ) : snapshot.bundledStickerPlacements.length > 0 ? (
           <Text style={demoStyles.body}>
-            ペンをオフにすると、Stickerを指で動かせます。えらんだStickerは、2本の指で大きさと向きを変えられます。
+            Stickerはタップでえらんでから、指で動かせます。2本の指で大きさと向きも変えられます。
           </Text>
         ) : null}
       </View>
@@ -383,6 +386,7 @@ const styles = StyleSheet.create({
   canvasFrame: { borderRadius: ui.radius.photo, ...ui.shadow.card },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   segments: { marginBottom: space.md, marginTop: space.md },
+  stickerHint: { color: demoColor.textSecondary, width: '100%' },
   stickerControls: {
     backgroundColor: demoColor.cardSurface,
     borderRadius: ui.radius.card,

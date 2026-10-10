@@ -971,7 +971,7 @@ export const groupStyles = StyleSheet.create({
     paddingTop: 7,
   },
   tabLabel: {
-    color: ui.color.inkSoft,
+    color: ui.color.inkMuted,
     fontSize: 11,
     fontWeight: '600',
     lineHeight: 14,
@@ -987,7 +987,7 @@ export const groupStyles = StyleSheet.create({
   },
   tileBadge: {
     alignItems: 'center',
-    backgroundColor: ui.color.accent,
+    backgroundColor: ui.color.accentStrong,
     borderColor: ui.color.surface,
     borderRadius: 14,
     borderWidth: 2,

@@ -529,16 +529,7 @@ await check('approve_zine at a wrong revision reports stale-revision', async () 
   assert.equal(result.reason, 'stale-revision');
 });
 
-await check("approve_zine while B holds page 2 reports editing-in-progress", async () => {
-  const result = await rpcOk(a.client, 'approve_zine', {
-    p_zine_id: ctx.zineId,
-    p_zine_revision: ctx.zineRev,
-  });
-  assert.equal(result.reason, 'editing-in-progress');
-});
-
-await check('after B releases page 2, A approves 1 of 2', async () => {
-  await rpcOk(b.client, 'release_page_lock', { p_page_id: ctx.page2.id });
+await check('A approves 1 of 2 while B still holds page 2', async () => {
   const result = await rpcOk(a.client, 'approve_zine', {
     p_zine_id: ctx.zineId,
     p_zine_revision: ctx.zineRev,
@@ -546,6 +537,8 @@ await check('after B releases page 2, A approves 1 of 2', async () => {
   assert.equal(result.status, 'editing');
   assert.equal(result.approved, 1);
   assert.equal(result.required, 2);
+  assert.equal(result.reason ?? null, null);
+  await rpcOk(b.client, 'release_page_lock', { p_page_id: ctx.page2.id });
 });
 
 await check('a page save invalidates approvals and changes the revision', async () => {

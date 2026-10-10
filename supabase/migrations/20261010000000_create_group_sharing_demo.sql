@@ -600,8 +600,9 @@ BEGIN
   SELECT status INTO v_status FROM public.zines WHERE id = v_page.zine_id FOR UPDATE;
   v_reason := CASE
     WHEN v_status <> 'editing' THEN 'completed'
-    WHEN v_page.lock_holder IS DISTINCT FROM v_user
-      OR v_page.lock_expires_at <= pg_catalog.now() THEN 'lock-lost'
+    -- An expired lease still counts while nobody else took the Page: a
+    -- phone that slept past the lease must not lose the edit made on return.
+    WHEN v_page.lock_holder IS DISTINCT FROM v_user THEN 'lock-lost'
     WHEN v_page.revision <> p_expected_revision THEN 'stale-revision'
     ELSE NULL
   END;
@@ -648,13 +649,11 @@ BEGIN
   v_reason := CASE
     WHEN v_zine.status = 'completed' THEN 'completed'
     WHEN v_zine.revision <> p_zine_revision THEN 'stale-revision'
-    WHEN EXISTS (
-      SELECT 1 FROM public.zine_pages
-      WHERE zine_id = p_zine_id AND lock_holder IS NOT NULL
-        AND lock_holder <> v_user AND lock_expires_at > pg_catalog.now()
-    ) THEN 'editing-in-progress'
     ELSE NULL
   END;
+  -- Page locks do not block an approval: a Member who only has the Editor
+  -- open holds one too. An edit that is saved afterwards changes the
+  -- revision, which already withdraws every approval given before it.
 
   IF v_reason IS NULL THEN
     INSERT INTO public.zine_approvals (zine_id, group_id, member_id, zine_revision)

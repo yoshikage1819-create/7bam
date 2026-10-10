@@ -33,14 +33,17 @@ export function pickPhoto(): Promise<string | undefined> {
     });
     input.addEventListener('cancel', () => settle(undefined));
     // Older Safari has no "cancel" event. When the chooser closes the window
-    // gets focus back; if no file arrived shortly after, treat it as closed.
-    const handleFocus = () => {
-      window.removeEventListener('focus', handleFocus);
-      setTimeout(() => {
-        if (!input.files || input.files.length === 0) settle(undefined);
-      }, 1500);
-    };
-    window.addEventListener('focus', handleFocus);
+    // gets focus back; if no file arrived a while after, treat it as closed.
+    // The wait is long because a slow pick (cloud photo) can lag the focus.
+    if (!Reflect.has(input, 'oncancel')) {
+      const handleFocus = () => {
+        window.removeEventListener('focus', handleFocus);
+        setTimeout(() => {
+          if (!input.files || input.files.length === 0) settle(undefined);
+        }, 4000);
+      };
+      window.addEventListener('focus', handleFocus);
+    }
     document.body.appendChild(input);
     input.click();
   });

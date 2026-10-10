@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Image,
   StyleSheet,
@@ -66,8 +66,21 @@ export function DemoPageCanvas({
   const pinchRef = useRef<PinchStart | undefined>(undefined);
   // Mirrors preview so a release right after a move still sees it.
   const previewRef = useRef<PlacementPreview | undefined>(undefined);
-  const hasBounds = bounds.width > 0 && bounds.height > 0;
-  const interactive = hasBounds && (drawing || Boolean(onSelectPlacement));
+  const pageRef = useRef<View>(null);
+  const interactive = drawing || Boolean(onSelectPlacement);
+
+  // Layout normally arrives through onLayout. If a touch comes first (web can
+  // deliver layout late), the element is measured directly.
+  const currentBounds = () => {
+    if (bounds.width > 0 && bounds.height > 0) return bounds;
+    const element = pageRef.current as unknown as {
+      getBoundingClientRect?: () => { height: number; width: number };
+    } | null;
+    const rect = element?.getBoundingClientRect?.();
+    return rect && rect.width > 0 && rect.height > 0
+      ? { height: rect.height, width: rect.width }
+      : bounds;
+  };
 
   const handleLayout = useCallback((event: LayoutChangeEvent) => {
     const { height, width } = event.nativeEvent.layout;
@@ -77,14 +90,16 @@ export function DemoPageCanvas({
     });
   }, []);
 
-  const pointFromEvent = (event: GestureResponderEvent, order: number) =>
-    normalizePagePoint({
-      height: bounds.height,
+  const pointFromEvent = (event: GestureResponderEvent, order: number) => {
+    const { height, width } = currentBounds();
+    return normalizePagePoint({
+      height,
       locationX: event.nativeEvent.locationX,
       locationY: event.nativeEvent.locationY,
       order,
-      width: bounds.width,
+      width,
     });
+  };
 
   const handleGrant = (event: GestureResponderEvent) => {
     const point = pointFromEvent(event, 0);
@@ -230,6 +245,15 @@ export function DemoPageCanvas({
         left.zOrder - right.zOrder ||
         left.placementId.localeCompare(right.placementId),
     );
+  // Saved lines only change when a line is added or removed, not on every move.
+  const savedPaths = useMemo(
+    () =>
+      snapshot.doodleLayer.strokes.map((stroke) => ({
+        d: pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight),
+        strokeId: stroke.strokeId,
+      })),
+    [snapshot.doodleLayer.strokes],
+  );
   const activePath = pointsToSmoothSvgPath(activePoints, drawWidth, drawHeight);
 
   return (
@@ -245,6 +269,7 @@ export function DemoPageCanvas({
       onResponderTerminate={cancelActive}
       onResponderTerminationRequest={() => !drawing && !dragRef.current && !pinchRef.current}
       onStartShouldSetResponder={() => interactive}
+      ref={pageRef}
       style={[
         styles.page,
         drawing || (selectedPlacementId && onChangePlacement) ? drawingSurfaceStyle : null,
@@ -269,11 +294,8 @@ export function DemoPageCanvas({
             viewBox={`0 0 ${drawWidth} ${drawHeight}`}
             width="100%"
           >
-            {snapshot.doodleLayer.strokes.map((stroke) => (
-              <StrokePath
-                d={pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight)}
-                key={stroke.strokeId}
-              />
+            {savedPaths.map((saved) => (
+              <StrokePath d={saved.d} key={saved.strokeId} />
             ))}
             {activePath ? <StrokePath d={activePath} /> : null}
             {orderedPlacements.map((placement) => (

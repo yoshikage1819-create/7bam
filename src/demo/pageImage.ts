@@ -191,43 +191,78 @@ export async function renderPageImage(
 
 export type SavePageImageResult = 'shared' | 'downloaded' | 'cancelled' | 'failed';
 
-// Hands the image to the phone's share sheet when it accepts files (that is
-// how a photo reaches the camera roll on iOS), otherwise downloads it.
-export async function savePageImage(
+export type PreparedPageImage = {
+  blob: Blob;
+  // Missing only in old browsers that cannot build a File; those download.
+  file: File | undefined;
+};
+
+// Step one: paint the image. Never throws. iOS Safari only allows sharing
+// straight from a tap, so this runs on the first tap and the share on the next.
+export async function preparePageImage(
   photoUri: string,
   snapshot: PageDecorationSnapshot,
   fileName: string,
-): Promise<SavePageImageResult> {
-  let blob: Blob | undefined;
+): Promise<PreparedPageImage | undefined> {
   try {
-    blob = await renderPageImage(photoUri, snapshot);
+    const blob = await renderPageImage(photoUri, snapshot);
+    if (!blob || typeof document === 'undefined') return undefined;
+    let file: File | undefined;
+    try {
+      file = new File([blob], fileName, { type: 'image/jpeg' });
+    } catch {
+      file = undefined;
+    }
+    return { blob, file };
+  } catch {
+    return undefined;
+  }
+}
+
+function downloadPreparedImage(blob: Blob, fileName: string): SavePageImageResult {
+  try {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    return 'downloaded';
   } catch {
     return 'failed';
   }
-  if (!blob || typeof document === 'undefined') return 'failed';
+}
 
-  if (typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
-    const file = new File([blob], fileName, { type: 'image/jpeg' });
-    if (navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file] });
-        return 'shared';
-      } catch (error) {
-        // Closing the sheet is a choice, not a failure.
-        if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
-      }
+// Step two: hands the image to the phone's share sheet when it accepts files
+// (that is how a photo reaches the camera roll on iOS), otherwise downloads
+// it. Call this directly inside a tap handler: nothing is awaited before the
+// share call, which iOS requires.
+export function deliverPageImage(
+  prepared: PreparedPageImage,
+  fileName: string,
+): Promise<SavePageImageResult> {
+  const { blob, file } = prepared;
+  if (file && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function') {
+    let sharing: Promise<void> | undefined;
+    try {
+      if (navigator.canShare({ files: [file] })) sharing = navigator.share({ files: [file] });
+    } catch {
+      sharing = undefined;
+    }
+    if (sharing) {
+      return sharing.then(
+        (): SavePageImageResult => 'shared',
+        (error: unknown): SavePageImageResult => {
+          // Closing the sheet is a choice, not a failure.
+          if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled';
+          return downloadPreparedImage(blob, fileName);
+        },
+      );
     }
   }
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return 'downloaded';
+  return Promise.resolve(downloadPreparedImage(blob, fileName));
 }
 
 export function savePageImageMessage(result: SavePageImageResult): string | undefined {

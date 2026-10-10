@@ -51,6 +51,9 @@ function createEditorSessionId() {
   return `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
 
+// Saves and lock releases still running for pages that were just left.
+const pendingPageExits = new Map<string, Promise<void>>();
+
 function ignoreFailure() {
   // A lock that cannot be released simply expires after its short lease.
 }
@@ -69,6 +72,7 @@ type PageSessionProps = {
   onDrawingChange: (drawing: boolean) => void;
   onOpenReader: () => void;
   onReload: () => void;
+  onSaved: () => void;
   onUnsavedChange: (unsaved: boolean) => void;
   page: GroupZinePage;
   pageLabel: string;
@@ -80,6 +84,7 @@ function PageSession({
   onDrawingChange,
   onOpenReader,
   onReload,
+  onSaved,
   onUnsavedChange,
   page,
   pageLabel,
@@ -97,6 +102,8 @@ function PageSession({
   useEffect(() => {
     syncRef.current = sync;
   });
+  // The snapshot the Server refused as too large, until the Member changes it.
+  const [rejected, setRejected] = useState<PageDecorationSnapshot | undefined>();
   const mountedRef = useRef(true);
   const sequenceRef = useRef(0);
   // Unique per editing session so stroke and placement ids never collide with
@@ -150,7 +157,11 @@ function PageSession({
   // Take the page lock on entry; give it back on exit.
   useEffect(() => {
     let cancelled = false;
-    api.acquirePageLock(pageId).then(
+    // Coming straight back to a page: let the earlier visit finish saving and
+    // releasing first, so its release cannot undo the lock taken here.
+    (pendingPageExits.get(pageId) ?? Promise.resolve())
+      .then(() => api.acquirePageLock(pageId))
+      .then(
       (result) => {
         if (cancelled) {
           api.releasePageLock(pageId).catch(ignoreFailure);
@@ -164,9 +175,13 @@ function PageSession({
     );
     return () => {
       cancelled = true;
-      const release = () => {
-        api.releasePageLock(pageId).catch(ignoreFailure);
+      const track = (exit: Promise<void>) => {
+        pendingPageExits.set(pageId, exit);
+        void exit.then(() => {
+          if (pendingPageExits.get(pageId) === exit) pendingPageExits.delete(pageId);
+        });
       };
+      const release = () => api.releasePageLock(pageId).catch(ignoreFailure);
       // A change made just before leaving has not been sent yet (saves wait a
       // moment to batch). Send it first, then give the lock back.
       const current = viewRef.current;
@@ -176,18 +191,20 @@ function PageSession({
           ? current.history.present
           : undefined;
       if (!pending) {
-        release();
+        track(release());
         return;
       }
       const inFlight = inFlightRef.current;
-      (inFlight ? inFlight.promise : Promise.resolve(undefined))
-        .then((previous) => {
-          if (inFlight && inFlight.snapshot === pending) return undefined;
-          if (previous && !previous.saved) return undefined;
-          return api.savePage(pageId, previous ? previous.revision : leaving.revision, pending);
-        })
-        .catch(ignoreFailure)
-        .then(release);
+      track(
+        (inFlight ? inFlight.promise : Promise.resolve(undefined))
+          .then((previous) => {
+            if (inFlight && inFlight.snapshot === pending) return undefined;
+            if (previous && !previous.saved) return undefined;
+            return api.savePage(pageId, previous ? previous.revision : leaving.revision, pending);
+          })
+          .catch(ignoreFailure)
+          .then(release),
+      );
     };
   }, [api, applyAcquire, pageId]);
 
@@ -195,7 +212,7 @@ function PageSession({
   useEffect(() => {
     if (!canEdit) return;
     let cancelled = false;
-    const timer = setInterval(() => {
+    const beat = () => {
       api.acquirePageLock(pageId).then(
         (result) => {
           if (!cancelled) dispatchSync({ result, type: 'lock-result' });
@@ -204,17 +221,35 @@ function PageSession({
           if (!cancelled) dispatchSync({ type: 'request-failed' });
         },
       );
-    }, heartbeatIntervalMs);
+    };
+    const timer = setInterval(beat, heartbeatIntervalMs);
+    // Timers stop while a phone has the page in the background, so the lock
+    // is renewed as soon as the page is looked at again.
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') beat();
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
     return () => {
       cancelled = true;
       clearInterval(timer);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
     };
   }, [api, canEdit, pageId]);
 
   // At most one save is in flight. Changes made meanwhile are sent afterwards,
   // using the newest snapshot and the revision the server just returned.
   useEffect(() => {
-    if (!canEdit || sync.saving || !view || view.history.present === view.confirmed) {
+    if (
+      !canEdit ||
+      sync.saving ||
+      !view ||
+      view.history.present === view.confirmed ||
+      view.history.present === rejected
+    ) {
       return;
     }
     const snapshot = view.history.present;
@@ -238,16 +273,24 @@ function PageSession({
           if (result.saved && current) {
             commitView({ ...current, confirmed: snapshot });
             setSavedOnce(true);
+            onSaved();
           }
           dispatchSync({ result, type: 'save-result' });
         },
-        () => {
-          if (mountedRef.current) dispatchSync({ type: 'request-failed' });
+        (error: unknown) => {
+          if (!mountedRef.current) return;
+          const code = errorCodeOf(error);
+          if (code === 'LIMIT_REACHED' || code === 'INVALID_INPUT') {
+            setRejected(snapshot);
+            dispatchSync({ type: 'save-rejected' });
+          } else {
+            dispatchSync({ type: 'request-failed' });
+          }
         },
       );
     }, saveDelayMs);
     return () => clearTimeout(timer);
-  }, [api, canEdit, commitView, pageId, sync.revision, sync.saving, view]);
+  }, [api, canEdit, commitView, onSaved, pageId, rejected, sync.revision, sync.saving, view]);
 
   useEffect(() => {
     onUnsavedChange(sync.saving || hasUnsaved);
@@ -410,6 +453,12 @@ function PageSession({
         </Text>
       ) : null}
 
+      {canEdit && rejected !== undefined && rejected === view?.history.present ? (
+        <DemoNotice role="alert" testID="group-editor-too-full">
+          このページはこれ以上描きこめません。「もどす」で少し減らすと保存できます。
+        </DemoNotice>
+      ) : null}
+
       {sync.mode === 'acquiring' ? (
         <Text accessibilityLiveRegion="polite" style={demoStyles.body}>
           ページを確認しています
@@ -495,6 +544,9 @@ function PageSession({
             </ScrollView>
             {selectedPlacement ? (
               <View style={styles.stickerControls} testID="group-editor-sticker-controls">
+                <Text style={[demoStyles.context, styles.stickerHint]}>
+                  えらんでいる間は、写真の上をなぞってもスクロールしません。写真の何もないところをタップすると、えらぶのをやめます。
+                </Text>
                 {(
                   [
                     ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
@@ -508,7 +560,7 @@ function PageSession({
                   ] as const
                 ).map(([label, hint, action]) => (
                   <DemoButton
-                    accessibilityHint={hint}
+                    accessibilityLabel={hint}
                     key={hint}
                     label={label}
                     onPress={() =>
@@ -535,7 +587,7 @@ function PageSession({
               </View>
             ) : snapshot.bundledStickerPlacements.length > 0 ? (
               <Text style={demoStyles.body}>
-                ペンをオフにすると、Stickerを指で動かせます。えらんだStickerは、2本の指で大きさと向きを変えられます。
+                Stickerはタップでえらんでから、指で動かせます。2本の指で大きさと向きも変えられます。
               </Text>
             ) : null}
           </View>
@@ -667,6 +719,11 @@ export function GroupEditor({
   }, [completed, onCompleted]);
 
   const reloadPage = useCallback(() => setEpoch((value) => value + 1), []);
+  // After our own save the ZINE revision and approvals on screen are out of date.
+  const reloadLive = live.reload;
+  const handleSaved = useCallback(() => {
+    void reloadLive();
+  }, [reloadLive]);
 
   if (live.status === 'loading') {
     return <LoadingView label="ZINEを読みこんでいます" testID="group-editor-loading" />;
@@ -808,6 +865,7 @@ export function GroupEditor({
         onDrawingChange={setPageDrawing}
         onOpenReader={onCompleted}
         onReload={reloadPage}
+        onSaved={handleSaved}
         onUnsavedChange={setPageUnsaved}
         page={page}
         pageLabel={`${index + 1}`}
@@ -887,6 +945,7 @@ const styles = StyleSheet.create({
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   segments: { marginBottom: space.md, marginTop: space.md },
   status: { color: demoColor.textSecondary, marginTop: space.sm },
+  stickerHint: { color: demoColor.textSecondary, width: '100%' },
   stickerControls: {
     backgroundColor: demoColor.cardSurface,
     borderRadius: ui.radius.card,

@@ -9,7 +9,6 @@ import {
   getFakeGroupApi,
 } from '../src/group/groupApiFake.ts';
 import {
-  mapApproveZineResult,
   mapGroupApproval,
   mapGroupMember,
   mapGroupPost,
@@ -301,31 +300,21 @@ test('save with a stale revision is refused; the right revision bumps both revis
   await assertCode(api.savePage(unknownId, 1, decoration), 'NOT_FOUND');
 });
 
-test('an expired own lock cannot save', async () => {
+test('an own lock that expired without a takeover can still save', async () => {
   const { api, clock } = setup();
   const { pages } = await findEditingZine(api);
   const free = pages.find((page) => !page.lockHolder);
   await api.acquirePageLock(free.id);
   clock.ms += 61_000;
   const result = await api.savePage(free.id, free.revision, createPageDecorationSnapshot());
-  assert.equal(result.reason, 'lock-lost');
+  assert.equal(result.saved, true);
 });
 
 test('approval by every Member completes the ZINE', async () => {
-  const { api, clock } = setup();
+  const { api } = setup();
   const { zine } = await findEditingZine(api);
 
-  // Another Member is still editing a page, so approving has to wait.
-  const blocked = await api.approveZine(zine.id, zine.revision);
-  assert.deepEqual(blocked, {
-    approved: 1,
-    reason: 'editing-in-progress',
-    required: 4,
-    status: 'editing',
-  });
-  assert.ok(mapApproveZineResult(blocked));
-
-  clock.ms += 41_000;
+  // Another Member holding a Page lock does not block an approval.
   assert.deepEqual(await api.approveZine(zine.id, zine.revision + 1), {
     approved: 1,
     reason: 'stale-revision',
@@ -425,4 +414,17 @@ test('createGroup adds a Group with the current user as its only Member', async 
 
 test('getFakeGroupApi is a singleton', () => {
   assert.equal(getFakeGroupApi(), getFakeGroupApi());
+});
+
+test('creating a ZINE again with the same id returns the same ZINE', async () => {
+  const { api } = setup();
+  const posts = await api.listPosts(fakeGroupId);
+  const zineId = '7b000000-0000-4000-8000-00000000abcd';
+  const first = await api.createZine(fakeGroupId, 'もういちど', [posts[0].id], zineId);
+  const again = await api.createZine(fakeGroupId, 'もういちど', [posts[0].id], zineId);
+  assert.equal(first, zineId);
+  assert.equal(again, zineId);
+  const zines = await api.listZines(fakeGroupId);
+  assert.equal(zines.filter((zine) => zine.id === zineId).length, 1);
+  assert.equal((await api.listZinePages(zineId)).length, 1);
 });
