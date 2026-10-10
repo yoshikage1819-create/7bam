@@ -73,6 +73,11 @@ export function DemoEditor({
   // with ones saved by an earlier session.
   const [sessionId] = useState(createEditorSessionId);
   const sequenceRef = useRef(0);
+  const scrollRef = useRef<ScrollView>(null);
+  // Bring the completion question into view when it appears.
+  useEffect(() => {
+    if (confirmingComplete) scrollRef.current?.scrollToEnd({ animated: true });
+  }, [confirmingComplete]);
   const { height: windowHeight, width: windowWidth } = useWindowDimensions();
 
   const page = zine.pages[Math.min(pageIndex, zine.pages.length - 1)];
@@ -179,6 +184,7 @@ export function DemoEditor({
     <View style={demoStyles.screen}>
       <ScrollView
         contentContainerStyle={demoStyles.content}
+        ref={scrollRef}
         scrollEnabled={!drawing}
         style={styles.scroll}
         testID="demo-editor"
@@ -282,6 +288,8 @@ export function DemoEditor({
         </View>
       </ScrollView>
 
+      {/* The tools step aside while the completion question is asked. */}
+      {confirmingComplete ? null : (
       <View style={demoStyles.dock}>
         <View style={demoStyles.dockInner}>
           <View style={demoStyles.dockToolbar}>
@@ -412,6 +420,7 @@ export function DemoEditor({
           ) : null}
         </View>
       </View>
+      )}
     </View>
   );
 }
