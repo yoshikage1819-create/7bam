@@ -212,6 +212,15 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+2026-10-10 night, member icon and design recomposition (HEAD `b9ebb09`; implemented by Claude Code with Sonnet subagents at the Product Owner's direction):
+
+- Member icon (Product Owner request): migration `20261011000000_add_member_avatar.sql` adds `group_members.avatar_path` and `set_member_avatar` (own row only; the object must exist in the Group folder of the private bucket and must not be a post's photo; NULL clears). Applied to the Supabase project by the Product Owner. The icon is shown in the Group header, the member list, the Today feed, and under photo tiles; it is set from the Group tab (photo chooser, centre square crop to 320 px) and is visible only to Members of that Group. No object is deleted when an icon changes.
+- Design recomposition (Product Owner request: re-read the design principles, pure white background): the demo tokens in `src/ui/kit.tsx` and every demo / Group screen were redone after `docs/02-design/design-system.md` and `docs/01-experience/screens.md`. White page on every screen (the Owner's instruction; it overrides the per-Theme background colour of SCR-TOD-001 for this demo). No shadows on ordinary surfaces, a thin one only under floating UI. Radii within 10-16. Photos are shown as they are (no rings, gradients, or text over them; names and kinds are placed outside the photo). Today before posting is a poster with the Theme alone; the 「みんなの今日」 feed and the other entries appear after posting (SCR-TOD-001 / 002). Lists use hairlines and whitespace instead of cards. The Reader is white with minimal chrome.
+- Provisional choices made in that recomposition, NOT confirmed tokens (design-system TBD items stay TBD): accent ultramarine `#1F3AE0` (one of the listed candidates); Theme and ZINE titles in a Mincho serif stack (`ui.font.display`); the bottom tab bar is kept instead of SCR-NAV-001's swipe and dots.
+- Verification: `node --test --test-isolation=none` 302 pass / 0 fail; typecheck, lint, `build:ios` pass. `scripts/migration-dry-run.mjs` (six migrations, icon rules included) ALL OK. `node scripts/group-sharing-integration.mjs` against the real project: 40 passed, 0 failed (icon rules included). Two-member walk-through of the real demo build in headless Chrome (390x760): as on the evening run, plus A sets an icon and B sees it in the feed; no console errors. Phone-size screenshots of every Group screen at 360x640 were looked at after the recomposition.
+- Published: the public demo at https://yoshikage1819-create.github.io/7bam-demo/ was rebuilt from this state and opens with the new design (start and join screens checked, no failed request).
+- Still NOT verified: any real phone (photo picker, real fingers, share sheet, how the Mincho stack renders on iOS and Android), in-app browsers.
+
 2026-10-10 evening, first run against the real Server (HEAD `a6c0ade`, new Supabase project, migrations applied by the Product Owner with `npx supabase db push --linked`):
 
 - `npx supabase migration list --linked`: all five migrations are applied.
