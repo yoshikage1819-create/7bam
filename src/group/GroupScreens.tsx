@@ -2,7 +2,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -999,6 +1001,21 @@ export function GroupReader({
           ) : (
             <PhotoPlaceholder style={groupStyles.readerPlaceholder} />
           )}
+          {/* Tap the left or right half to turn the page; the buttons below do the same. */}
+          <Pressable
+            accessible={false}
+            disabled={current === 0}
+            focusable={false}
+            onPress={() => setPageIndex(Math.max(0, current - 1))}
+            style={readerTapZone.left}
+          />
+          <Pressable
+            accessible={false}
+            disabled={current >= lastIndex}
+            focusable={false}
+            onPress={() => setPageIndex(Math.min(lastIndex, current + 1))}
+            style={readerTapZone.right}
+          />
         </FadeInView>
         <View style={groupStyles.readerPager}>
           <DemoButton
@@ -1032,3 +1049,8 @@ export function GroupReader({
     </View>
   );
 }
+
+const readerTapZone = StyleSheet.create({
+  left: { bottom: 0, left: 0, position: 'absolute', top: 0, width: '50%' },
+  right: { bottom: 0, position: 'absolute', right: 0, top: 0, width: '50%' },
+});

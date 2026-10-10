@@ -29,7 +29,7 @@ export const ui = {
     onInk: '#FFFFFF',
     overlay: 'rgba(20, 20, 20, 0.55)',
     skeleton: '#E9E5DC',
-    success: '#1F9D62',
+    success: '#177F4F',
     surface: '#FFFFFF',
     surfaceSunken: '#EEEAE2',
   },
