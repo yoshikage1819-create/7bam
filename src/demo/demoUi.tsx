@@ -1,22 +1,35 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { prototypeTokens } from '../theme/tokens';
+import { Icon, type IconName } from '../ui/icons';
+import { PressableScale, ui } from '../ui/kit';
 
-const { color, radius, space, type } = prototypeTokens;
+const { radius, space, type } = prototypeTokens;
+
+// The friends demo uses the demo visual language from src/ui/kit instead of
+// the provisional prototype surface colors.
+const color = {
+  ...prototypeTokens.color,
+  actionPrimary: ui.color.ink,
+  textPrimary: ui.color.ink,
+  textSecondary: ui.color.inkMuted,
+  todayThemeSurface: ui.color.canvas,
+} as const;
 
 // Demo-only surface values layered on the provisional prototype tokens.
 // They do not confirm a brand palette.
 export const demoColor = {
   ...color,
-  cardSurface: '#FFFFFF',
-  hairline: '#B9B3A6',
-  notice: '#F4EFE4',
+  cardSurface: ui.color.surface,
+  hairline: ui.color.hairline,
+  notice: ui.color.surfaceSunken,
 } as const;
 
 export function DemoButton({
   accessibilityHint,
   disabled = false,
+  icon,
   label,
   onPress,
   selected,
@@ -25,39 +38,84 @@ export function DemoButton({
 }: {
   accessibilityHint?: string;
   disabled?: boolean;
+  icon?: IconName;
   label: string;
   onPress: () => void;
   selected?: boolean;
   testID: string;
   variant?: 'primary' | 'secondary' | 'quiet';
 }) {
+  const filled = variant === 'primary' || Boolean(selected);
   return (
-    <Pressable
+    <PressableScale
       accessibilityHint={accessibilityHint}
       accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.button,
-        variant === 'primary' ? styles.buttonPrimary : null,
-        variant === 'quiet' ? styles.buttonQuiet : null,
-        selected ? styles.buttonPrimary : null,
-        pressed && !disabled ? styles.buttonPressed : null,
+        filled ? styles.buttonPrimary : null,
+        variant === 'quiet' && !filled ? styles.buttonQuiet : null,
         disabled ? styles.buttonDisabled : null,
       ]}
       testID={testID}
     >
-      <Text
-        style={[
-          styles.buttonLabel,
-          variant === 'primary' || selected ? styles.buttonLabelPrimary : null,
-        ]}
-      >
+      {icon ? (
+        <Icon color={filled ? color.onActionPrimary : color.textPrimary} name={icon} size={20} />
+      ) : null}
+      <Text style={[styles.buttonLabel, filled ? styles.buttonLabelPrimary : null]}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
+  );
+}
+
+// Round icon-only control. The label is read by screen readers only.
+export function DemoIconButton({
+  accessibilityHint,
+  disabled = false,
+  icon,
+  label,
+  onPress,
+  selected,
+  testID,
+  tone = 'light',
+}: {
+  accessibilityHint?: string;
+  disabled?: boolean;
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  selected?: boolean;
+  testID: string;
+  tone?: 'dark' | 'light';
+}) {
+  const filled = Boolean(selected);
+  return (
+    <PressableScale
+      accessibilityHint={accessibilityHint}
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled, selected }}
+      disabled={disabled}
+      onPress={onPress}
+      pressedScale={0.9}
+      style={[
+        styles.iconButton,
+        tone === 'dark' ? styles.iconButtonDark : null,
+        filled ? styles.buttonPrimary : null,
+        disabled ? styles.buttonDisabled : null,
+      ]}
+      testID={testID}
+    >
+      <Icon
+        color={filled || tone === 'dark' ? color.onActionPrimary : color.textPrimary}
+        name={icon}
+        size={22}
+      />
+    </PressableScale>
   );
 }
 
@@ -100,33 +158,47 @@ export const demoStyles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
   card: {
     backgroundColor: demoColor.cardSurface,
-    borderRadius: radius.action,
+    borderRadius: ui.radius.card,
     marginTop: space.md,
     padding: space.md,
+    ...ui.shadow.card,
   },
 });
 
 const styles = StyleSheet.create({
   button: {
     alignItems: 'center',
-    borderColor: color.textPrimary,
-    borderRadius: radius.action,
+    backgroundColor: demoColor.cardSurface,
+    borderColor: demoColor.hairline,
+    borderRadius: ui.radius.chip,
     borderWidth: 1,
+    flexDirection: 'row',
+    gap: space.xs,
     justifyContent: 'center',
     minHeight: 48,
     minWidth: 48,
-    paddingHorizontal: space.md,
+    paddingHorizontal: space.md + 4,
     paddingVertical: space.sm,
   },
-  buttonPrimary: { backgroundColor: color.actionPrimary },
-  buttonQuiet: { borderColor: 'transparent' },
-  buttonPressed: { opacity: 0.7 },
+  buttonPrimary: { backgroundColor: color.actionPrimary, borderColor: color.actionPrimary },
+  buttonQuiet: { backgroundColor: 'transparent', borderColor: 'transparent' },
   buttonDisabled: { opacity: 0.35 },
-  buttonLabel: { color: color.textPrimary, ...type.body, fontWeight: '600' },
+  buttonLabel: { color: color.textPrimary, fontSize: 15, fontWeight: '700', lineHeight: 22 },
   buttonLabelPrimary: { color: color.onActionPrimary },
+  iconButton: {
+    alignItems: 'center',
+    backgroundColor: demoColor.cardSurface,
+    borderColor: demoColor.hairline,
+    borderRadius: 24,
+    borderWidth: 1,
+    height: 48,
+    justifyContent: 'center',
+    width: 48,
+  },
+  iconButtonDark: { backgroundColor: 'rgba(255, 255, 255, 0.16)', borderColor: 'transparent' },
   notice: {
     backgroundColor: demoColor.notice,
-    borderRadius: radius.action,
+    borderRadius: radius.action + 2,
     marginTop: space.md,
     padding: space.md,
   },

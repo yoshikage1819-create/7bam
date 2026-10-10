@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { stickerDisplayNames } from '../stickers/stickerGraphics';
+import { Chip, FadeInView, PressableScale, ProgressSegments, ui } from '../ui/kit';
+
 import {
   createLocalDoodleStrokeId,
   type DoodlePoint,
@@ -18,9 +21,9 @@ import {
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
-import { DemoPageCanvas } from './DemoPageCanvas';
+import { DemoPageCanvas, StickerPreview } from './DemoPageCanvas';
 import { demoZineTitleMaxLength, type DemoPhoto, type DemoZine } from './demoState';
-import { DemoButton, DemoNotice, demoColor, demoStyles } from './demoUi';
+import { DemoButton, DemoIconButton, DemoNotice, demoColor, demoStyles } from './demoUi';
 
 type DemoEditorProps = {
   onBack: () => void;
@@ -34,11 +37,6 @@ type DemoEditorProps = {
 function createEditorSessionId() {
   return `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 }
-
-const stickerLabels: Record<string, string> = {
-  'circle-v1': '○',
-  'square-v1': '□',
-};
 
 export function DemoEditor({
   onBack,
@@ -132,8 +130,9 @@ export function DemoEditor({
           rotationDegrees: 0,
           scale: provisionalStickerPlacement.initialScale,
           stickerId,
-          x: provisionalStickerPlacement.initialX,
-          y: provisionalStickerPlacement.initialY,
+          // Each new Sticker lands a little further along so none hides another.
+          x: provisionalStickerPlacement.initialX + (((snapshot.bundledStickerPlacements.length + 2) % 5) - 2) * 0.07,
+          y: provisionalStickerPlacement.initialY + (((snapshot.bundledStickerPlacements.length + 1) % 3) - 1) * 0.07,
           zOrder: snapshot.bundledStickerPlacements.length,
         },
         type: 'place-bundled-sticker',
@@ -165,42 +164,49 @@ export function DemoEditor({
       testID="demo-editor"
     >
       <View style={styles.header}>
-        <DemoButton
-          label="← ZINE一覧へ"
+        <DemoIconButton
+          icon="back"
+          label="ZINE一覧へもどる"
           onPress={onBack}
           testID="demo-editor-back"
-          variant="quiet"
         />
-        <Text style={demoStyles.context}>編集中・{pageLabel}</Text>
+        <TextInput
+          accessibilityLabel="ZINEのタイトル"
+          maxLength={demoZineTitleMaxLength}
+          onBlur={commitTitle}
+          onChangeText={setTitle}
+          onSubmitEditing={commitTitle}
+          style={styles.titleInput}
+          testID="demo-editor-title"
+          value={title}
+        />
+        <Chip label={pageLabel} tone="ink" />
+      </View>
+      <View style={styles.segments}>
+        <ProgressSegments count={zine.pages.length} current={pageIndex} />
       </View>
 
-      <TextInput
-        accessibilityLabel="ZINEのタイトル"
-        maxLength={demoZineTitleMaxLength}
-        onBlur={commitTitle}
-        onChangeText={setTitle}
-        onSubmitEditing={commitTitle}
-        style={styles.titleInput}
-        testID="demo-editor-title"
-        value={title}
-      />
-
       {photo ? (
+        <FadeInView distance={6} key={page.id} style={styles.canvasFrame}>
         <DemoPageCanvas
           accessibilityLabel={`ページ${pageIndex + 1}。線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'}`}
           drawing={drawing}
           onCompleteStroke={handleCompleteStroke}
+          onMovePlacement={(placementId, x, y) =>
+            dispatchIdle({ placementId, type: 'set-bundled-sticker-position', x, y })
+          }
           onSelectPlacement={setSelectedPlacementId}
           photoUri={photo.uri}
           selectedPlacementId={selectedPlacementId}
           snapshot={snapshot}
           testID="demo-editor-canvas"
         />
+        </FadeInView>
       ) : (
         <DemoNotice role="alert">このページの写真を表示できません。</DemoNotice>
       )}
 
-      <View style={demoStyles.row}>
+      <View style={styles.toolbar}>
         <DemoButton
           accessibilityHint={
             drawing
@@ -211,24 +217,29 @@ export function DemoEditor({
           onPress={() =>
             dispatch([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])
           }
+          icon="pen"
           selected={drawing}
           testID="demo-editor-pen"
         />
-        <DemoButton
+        <View style={styles.toolbarSpacer} />
+        <DemoIconButton
           disabled={history.past.length === 0}
+          icon="undo"
           label="もどす"
           onPress={() => dispatchIdle({ type: 'undo' })}
           testID="demo-editor-undo"
         />
-        <DemoButton
+        <DemoIconButton
           disabled={history.future.length === 0}
+          icon="redo"
           label="やりなおす"
           onPress={() => dispatchIdle({ type: 'redo' })}
           testID="demo-editor-redo"
         />
-        <DemoButton
+        <DemoIconButton
           accessibilityHint="このページの線をすべて消します。「もどす」で元に戻せます。"
           disabled={strokeCount === 0}
+          icon="trash"
           label="線をぜんぶ消す"
           onPress={() => dispatchIdle({ type: 'clear' })}
           testID="demo-editor-clear"
@@ -242,18 +253,29 @@ export function DemoEditor({
 
       <View style={demoStyles.section}>
         <Text style={demoStyles.context}>Sticker</Text>
-        <View style={demoStyles.row}>
+        <ScrollView
+          contentContainerStyle={styles.stickerTray}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          testID="demo-editor-sticker-tray"
+        >
           {bundledStickerCatalog.map((definition) => (
-            <DemoButton
+            <PressableScale
+              accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
+              accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
+              accessibilityRole="button"
               key={definition.stickerId}
-              label={`${stickerLabels[definition.graphicKey] ?? definition.label} を置く`}
               onPress={() => handlePlaceSticker(definition.stickerId)}
+              pressedScale={0.88}
+              style={styles.stickerTile}
               testID={`demo-editor-place-${definition.graphicKey}`}
-            />
+            >
+              <StickerPreview graphicKey={definition.graphicKey} size={40} />
+            </PressableScale>
           ))}
-        </View>
+        </ScrollView>
         {selectedPlacement ? (
-          <View style={demoStyles.row} testID="demo-editor-sticker-controls">
+          <View style={styles.stickerControls} testID="demo-editor-sticker-controls">
             {(
               [
                 ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
@@ -294,7 +316,7 @@ export function DemoEditor({
           </View>
         ) : snapshot.bundledStickerPlacements.length > 0 ? (
           <Text style={demoStyles.body}>
-            ペンをオフにして、動かしたいStickerをタップしてください。
+            ペンをオフにすると、Stickerを指で動かせます。タップでえらぶと、大きさや向きも変えられます。
           </Text>
         ) : null}
       </View>
@@ -358,20 +380,45 @@ export function DemoEditor({
 const { space, type } = prototypeTokens;
 
 const styles = StyleSheet.create({
-  header: {
-    alignItems: 'center',
+  canvasFrame: { borderRadius: ui.radius.photo, ...ui.shadow.card },
+  header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  segments: { marginBottom: space.md, marginTop: space.md },
+  stickerControls: {
+    backgroundColor: demoColor.cardSurface,
+    borderRadius: ui.radius.card,
     flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  titleInput: {
-    borderBottomColor: demoColor.hairline,
-    borderBottomWidth: 1,
-    color: demoColor.textPrimary,
-    marginBottom: space.md,
+    flexWrap: 'wrap',
+    gap: space.xs,
     marginTop: space.sm,
+    padding: space.sm,
+    ...ui.shadow.card,
+  },
+  stickerTile: {
+    alignItems: 'center',
+    backgroundColor: ui.color.ink,
+    borderRadius: 18,
+    height: 60,
+    justifyContent: 'center',
+    width: 60,
+  },
+  stickerTray: { gap: space.sm, paddingRight: space.lg, paddingVertical: space.sm },
+  titleInput: {
+    color: demoColor.textPrimary,
+    flex: 1,
+    minHeight: 48,
+    minWidth: 0,
     paddingVertical: space.xs,
     ...type.stateTitle,
+    fontSize: 22,
+    lineHeight: 30,
   },
+  toolbar: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.sm,
+    marginTop: space.md,
+  },
+  toolbarSpacer: { flex: 1 },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
   pageLabel: { color: demoColor.textPrimary, ...type.body },
 });

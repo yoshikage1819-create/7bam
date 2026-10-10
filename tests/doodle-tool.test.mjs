@@ -166,7 +166,7 @@ test(`approved react-native-svg is pinned while unapproved drawing stacks remain
     assert.equal(packageJson.dependencies[packageName], undefined);
     assert.equal(packageLock.packages[`node_modules/${packageName}`], undefined);
   }
-  const approvedSvgSources = ['src/screens/DoodleTool.tsx', 'src/demo/DemoPageCanvas.tsx'];
+  const approvedSvgSources = ['src/screens/DoodleTool.tsx', 'src/demo/DemoPageCanvas.tsx', 'src/ui/icons.tsx'];
   for (const [path, source] of sourceEntries) {
     const svgImports = source.match(/from 'react-native-svg'/g) ?? [];
     assert.equal(svgImports.length, approvedSvgSources.includes(path) ? 1 : 0);

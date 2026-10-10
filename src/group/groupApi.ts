@@ -32,6 +32,25 @@ const signedUrlSeconds = 3600;
 const signedUrlRefreshMarginMs = 5 * 60_000;
 
 // Callers only ever see a code, never raw server text.
+// crypto.randomUUID only exists on secure origins; a phone opening the demo
+// over plain http on the local network still needs an id.
+function newUuid(): string {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  const bytes = new Uint8Array(16);
+  if (typeof cryptoApi?.getRandomValues === 'function') {
+    cryptoApi.getRandomValues(bytes);
+  } else {
+    for (let index = 0; index < bytes.length; index += 1) {
+      bytes[index] = Math.floor(Math.random() * 256);
+    }
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export class GroupApiError extends Error {
   readonly code: GroupApiErrorCode;
 
@@ -213,7 +232,7 @@ function createApi(client: SupabaseClient): GroupApi {
     listApprovals: (zineId) =>
       select('zine_approvals', { column: 'zine_id', value: zineId }, 'approved_at', mapGroupApproval),
 
-    async uploadPost(groupId, jpegDataUri, postId = crypto.randomUUID()) {
+    async uploadPost(groupId, jpegDataUri, postId = newUuid()) {
       const bytes = dataUriToJpegBytes(jpegDataUri);
       if (!bytes || !isUuid(groupId) || !isUuid(postId)) {
         throw new GroupApiError('INVALID_INPUT');
@@ -278,7 +297,7 @@ function createApi(client: SupabaseClient): GroupApi {
     },
 
     async createZine(groupId, title, postIds) {
-      const zineId = crypto.randomUUID();
+      const zineId = newUuid();
       await rpc(
         'create_zine',
         { p_zine_id: zineId, p_group_id: groupId, p_title: title, p_post_ids: postIds },

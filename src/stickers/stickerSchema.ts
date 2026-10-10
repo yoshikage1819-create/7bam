@@ -6,7 +6,19 @@ import {
 
 export const bundledStickerSourceKind = 'bundled-provisional-v1' as const;
 
-export const bundledStickerGraphicKeys = ['circle-v1', 'square-v1'] as const;
+export const bundledStickerGraphicKeys = [
+  'circle-v1',
+  'square-v1',
+  'heart-v1',
+  'star-v1',
+  'sparkle-v1',
+  'smile-v1',
+  'flower-v1',
+  'bolt-v1',
+  'arrow-v1',
+  'bubble-v1',
+  'cloud-v1',
+] as const;
 export type BundledStickerGraphicKey = (typeof bundledStickerGraphicKeys)[number];
 
 export type BundledStickerDefinition = {
@@ -54,6 +66,60 @@ export const bundledStickerCatalog = Object.freeze([
     label: 'Square fixture',
     sourceKind: bundledStickerSourceKind,
     stickerId: 'bundled-provisional-square-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'heart-v1' as const,
+    label: 'Heart fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-heart-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'star-v1' as const,
+    label: 'Star fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-star-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'sparkle-v1' as const,
+    label: 'Sparkle fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-sparkle-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'smile-v1' as const,
+    label: 'Smile fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-smile-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'flower-v1' as const,
+    label: 'Flower fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-flower-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'bolt-v1' as const,
+    label: 'Bolt fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-bolt-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'arrow-v1' as const,
+    label: 'Arrow fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-arrow-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'bubble-v1' as const,
+    label: 'Bubble fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-bubble-v1',
+  }),
+  Object.freeze({
+    graphicKey: 'cloud-v1' as const,
+    label: 'Cloud fixture',
+    sourceKind: bundledStickerSourceKind,
+    stickerId: 'bundled-provisional-cloud-v1',
   }),
 ] satisfies readonly BundledStickerDefinition[]);
 

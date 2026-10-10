@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
-  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -12,8 +11,21 @@ import {
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
 import { demoZineMaxPages, themeForLocalDate } from '../demo/demoState';
-import { DemoButton, DemoNotice, demoColor, demoStyles } from '../demo/demoUi';
+import { DemoButton, DemoNotice, demoStyles } from '../demo/demoUi';
 import { createSamplePhoto, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
+import { Icon } from '../ui/icons';
+import {
+  Avatar,
+  Chip,
+  Confetti,
+  FadeInView,
+  PressableScale,
+  ProgressBar,
+  ProgressSegments,
+  Skeleton,
+  Toast,
+  ui,
+} from '../ui/kit';
 import type { GroupApi } from './groupApi';
 import { loadZineBundle, pagePhotoPaths } from './groupData';
 import type {
@@ -32,7 +44,9 @@ import {
   summarizeThemeProgress,
 } from './groupLogic';
 import {
+  EmptyState,
   ErrorView,
+  GroupHeader,
   LiveStatus,
   LoadingView,
   PhotoPlaceholder,
@@ -181,25 +195,37 @@ export function TodayTab({
     );
   };
 
+  const [heroPost, ...otherPosts] = [...myPosts].sort(
+    (left, right) => Number(right.kind === 'theme') - Number(left.kind === 'theme'),
+  );
+
   return (
-    <ScrollView contentContainerStyle={demoStyles.content} testID="group-today">
-      <Text style={demoStyles.context}>
-        {nameOf(members, memberId) ?? ''}・{groupName}・{formatMonthDay(today)}
-      </Text>
-      <Text accessibilityRole="header" style={demoStyles.themeTitle}>
-        {theme.title}
-      </Text>
-      <Text style={demoStyles.body}>{theme.description}</Text>
-      <Text
-        accessibilityLiveRegion="polite"
-        style={[demoStyles.body, demoStyles.context]}
-        testID="group-today-progress"
-      >
-        {progress.label}
-      </Text>
+    <ScrollView contentContainerStyle={groupStyles.content} testID="group-today">
+      <GroupHeader
+        caption={nameOf(members, memberId)}
+        groupName={groupName}
+        members={members}
+      />
+      <FadeInView delay={60} style={groupStyles.heroCard}>
+        <Chip label={formatMonthDay(today)} tone="accent" />
+        <Text accessibilityRole="header" style={groupStyles.heroTitle}>
+          {theme.title}
+        </Text>
+        <Text style={groupStyles.heroBody}>{theme.description}</Text>
+        <Text
+          accessibilityLiveRegion="polite"
+          style={groupStyles.heroProgress}
+          testID="group-today-progress"
+        >
+          {progress.label}
+        </Text>
+        <ProgressBar
+          ratio={progress.memberCount > 0 ? progress.postedCount / progress.memberCount : 0}
+        />
+      </FadeInView>
 
       {pending ? (
-        <View style={demoStyles.section} testID="group-today-preview">
+        <FadeInView delay={120} style={demoStyles.section} testID="group-today-preview">
           <Image
             accessibilityLabel="えらんだ写真のプレビュー"
             resizeMode="cover"
@@ -216,9 +242,10 @@ export function TodayTab({
               {message}
             </DemoNotice>
           ) : null}
-          <View style={demoStyles.row}>
+          <View style={groupStyles.stack}>
             <DemoButton
               disabled={busy}
+              icon="check"
               label={busy ? '投稿しています' : message ? 'もう一度投稿する' : '投稿する'}
               onPress={post}
               testID="group-today-post"
@@ -234,9 +261,9 @@ export function TodayTab({
               testID="group-today-discard"
             />
           </View>
-        </View>
+        </FadeInView>
       ) : (
-        <View style={demoStyles.section}>
+        <FadeInView delay={120} style={demoStyles.section}>
           {lastKind ? (
             <DemoNotice testID="group-today-posted">
               {lastKind === 'theme'
@@ -244,28 +271,28 @@ export function TodayTab({
                 : 'Otherとして投稿しました。'}
             </DemoNotice>
           ) : null}
-          {myPosts.length > 0 ? (
+          {heroPost ? (
             <View testID="group-today-mine">
-              <Text style={demoStyles.title}>
+              <Text style={groupStyles.sectionTitle}>
                 {hasThemePost ? '今日のTheme Postを投稿しました' : '今日の投稿'}
               </Text>
-              <View style={groupStyles.grid}>
-                {myPosts.map((mine) => (
-                  <PostTile
-                    key={mine.id}
-                    post={mine}
-                    url={urls[mine.objectPath]}
-                  />
-                ))}
-              </View>
+              <PostTile large post={heroPost} url={urls[heroPost.objectPath]} />
+              {otherPosts.length > 0 ? (
+                <View style={groupStyles.grid}>
+                  {otherPosts.map((mine) => (
+                    <PostTile key={mine.id} post={mine} url={urls[mine.objectPath]} />
+                  ))}
+                </View>
+              ) : null}
               <Text style={demoStyles.body}>
                 Theme以外の写真も、Otherとして追加できます。
               </Text>
             </View>
           ) : (
-            <Text style={demoStyles.body}>
-              今日のテーマの写真を一枚投稿すると、Otherの写真も追加できるようになります。
-            </Text>
+            <EmptyState
+              icon="camera"
+              text="今日のテーマの写真を一枚投稿すると、Otherの写真も追加できるようになります。"
+            />
           )}
 
           {status === 'preparing' ? (
@@ -276,14 +303,15 @@ export function TodayTab({
               style={groupStyles.preparing}
               testID="group-today-preparing"
             >
-              <ActivityIndicator color={demoColor.actionPrimary} />
-              <Text style={demoStyles.body}>写真を準備しています</Text>
+              <ActivityIndicator color={ui.color.ink} />
+              <Text style={groupStyles.pageLabel}>写真を準備しています</Text>
             </View>
           ) : (
-            <View style={demoStyles.row}>
+            <View style={groupStyles.stack}>
               {canPick ? (
                 <DemoButton
                   accessibilityHint="この端末の写真をえらぶか、カメラで撮ります。投稿すると、同じグループのメンバーに見えます。"
+                  icon={hasThemePost ? 'plus' : 'camera'}
                   label={hasThemePost ? 'Otherを追加する' : '写真をえらぶ・撮る'}
                   onPress={choose}
                   testID="group-today-choose"
@@ -292,6 +320,7 @@ export function TodayTab({
               ) : null}
               <DemoButton
                 accessibilityHint="自分の写真のかわりに、絵のサンプルを使って試します。"
+                icon="sparkle"
                 label="サンプル写真でためす"
                 onPress={useSample}
                 testID="group-today-sample"
@@ -308,15 +337,17 @@ export function TodayTab({
               この環境では写真の選択にまだ対応していません。
             </DemoNotice>
           ) : null}
-        </View>
+        </FadeInView>
       )}
 
       {posts.length > 0 && !pending ? (
-        <View style={demoStyles.row}>
+        <View style={groupStyles.stack}>
           <DemoButton
+            icon="book"
             label="写真からZINEを作る"
             onPress={onOpenPhotos}
             testID="group-today-open-photos"
+            variant="quiet"
           />
         </View>
       ) : null}
@@ -355,7 +386,7 @@ export function PhotosTab({
   const [message, setMessage] = useState<string | undefined>();
 
   if (live.status === 'loading') {
-    return <LoadingView label="写真を読みこんでいます" testID="group-photos-loading" />;
+    return <LoadingView label="写真を読みこんでいます" shape="grid" testID="group-photos-loading" />;
   }
   if (!live.data) {
     return (
@@ -371,21 +402,24 @@ export function PhotosTab({
 
   if (posts.length === 0) {
     return (
-      <ScrollView contentContainerStyle={demoStyles.content} testID="group-photos-empty">
-        <Text accessibilityRole="header" style={demoStyles.title}>
+      <ScrollView contentContainerStyle={groupStyles.content} testID="group-photos-empty">
+        <Text accessibilityRole="header" style={groupStyles.pageTitle}>
           写真
         </Text>
-        <Text style={demoStyles.body}>
-          まだ写真がありません。「今日」から最初の一枚を投稿してください。
-        </Text>
-        <View style={demoStyles.row}>
-          <DemoButton
-            label="今日のテーマを見る"
-            onPress={onOpenToday}
-            testID="group-photos-open-today"
-            variant="primary"
-          />
-        </View>
+        <EmptyState
+          icon="grid"
+          text="まだ写真がありません。「今日」から最初の一枚を投稿してください。"
+        >
+          <View style={groupStyles.emptyAction}>
+            <DemoButton
+              icon="sun"
+              label="今日のテーマを見る"
+              onPress={onOpenToday}
+              testID="group-photos-open-today"
+              variant="primary"
+            />
+          </View>
+        </EmptyState>
         <LiveStatus live={live} testID="group-photos-live" />
       </ScrollView>
     );
@@ -430,16 +464,22 @@ export function PhotosTab({
 
   return (
     <View style={groupStyles.body}>
-      <ScrollView contentContainerStyle={demoStyles.content} testID="group-photos">
-        <Text accessibilityRole="header" style={demoStyles.title}>
+      <ScrollView
+        contentContainerStyle={[
+          groupStyles.content,
+          selected.length > 0 ? groupStyles.contentWithDock : null,
+        ]}
+        testID="group-photos"
+      >
+        <Text accessibilityRole="header" style={groupStyles.pageTitle}>
           写真
         </Text>
-        <Text style={demoStyles.body}>
+        <Text style={groupStyles.screenIntro}>
           ZINEに入れたい写真を、ページにしたい順にえらんでください（{demoZineMaxPages}枚まで）。
         </Text>
         {dates.map((date) => (
           <View key={date} style={demoStyles.section}>
-            <Text style={demoStyles.context}>
+            <Text style={groupStyles.dateHeading}>
               {formatMonthDay(date)}・{themeForLocalDate(date).title}
             </Text>
             <View style={groupStyles.grid}>
@@ -466,33 +506,36 @@ export function PhotosTab({
         <LiveStatus live={live} testID="group-photos-live" />
       </ScrollView>
       {selected.length > 0 ? (
-        <View style={groupStyles.actionBar} testID="group-photos-actions">
-          <Text accessibilityLiveRegion="polite" style={demoStyles.context}>
-            {selected.length}枚えらんでいます
-            {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
-          </Text>
-          {message ? (
-            <DemoNotice role="alert" testID="group-photos-error-message">
-              {message}
-            </DemoNotice>
-          ) : null}
-          <View style={demoStyles.row}>
-            <DemoButton
-              disabled={creating}
-              label={creating ? 'ZINEを作っています' : 'この順でZINEを作る'}
-              onPress={createZine}
-              testID="group-photos-create-zine"
-              variant="primary"
-            />
-            <DemoButton
-              disabled={creating}
-              label="えらびなおす"
-              onPress={() => setSelectedIds([])}
-              testID="group-photos-clear"
-              variant="quiet"
-            />
+        <FadeInView distance={16} style={groupStyles.actionDock}>
+          <View style={groupStyles.actionBar} testID="group-photos-actions">
+            <Text accessibilityLiveRegion="polite" style={groupStyles.actionCount}>
+              {selected.length}枚えらんでいます
+              {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
+            </Text>
+            {message ? (
+              <DemoNotice role="alert" testID="group-photos-error-message">
+                {message}
+              </DemoNotice>
+            ) : null}
+            <View style={demoStyles.row}>
+              <DemoButton
+                disabled={creating}
+                icon="book"
+                label={creating ? 'ZINEを作っています' : 'この順でZINEを作る'}
+                onPress={createZine}
+                testID="group-photos-create-zine"
+                variant="primary"
+              />
+              <DemoButton
+                disabled={creating}
+                label="えらびなおす"
+                onPress={() => setSelectedIds([])}
+                testID="group-photos-clear"
+                variant="quiet"
+              />
+            </View>
           </View>
-        </View>
+        </FadeInView>
       ) : null}
     </View>
   );
@@ -530,7 +573,7 @@ export function ZinesTab({
   }, refreshIntervalMs);
 
   if (live.status === 'loading') {
-    return <LoadingView label="ZINEを読みこんでいます" testID="group-zines-loading" />;
+    return <LoadingView label="ZINEを読みこんでいます" shape="list" testID="group-zines-loading" />;
   }
   if (!live.data) {
     return (
@@ -549,65 +592,75 @@ export function ZinesTab({
   ] as const;
 
   return (
-    <ScrollView contentContainerStyle={demoStyles.content} testID="group-zines">
-      <Text accessibilityRole="header" style={demoStyles.title}>
+    <ScrollView contentContainerStyle={groupStyles.content} testID="group-zines">
+      <Text accessibilityRole="header" style={groupStyles.pageTitle}>
         ZINE
       </Text>
       {items.length === 0 ? (
-        <>
-          <Text style={demoStyles.body}>
-            まだZINEがありません。「写真」で写真をえらぶと、ZINEを作れます。
-          </Text>
-          <View style={demoStyles.row}>
+        <EmptyState
+          icon="book"
+          text="まだZINEがありません。「写真」で写真をえらぶと、ZINEを作れます。"
+        >
+          <View style={groupStyles.emptyAction}>
             <DemoButton
+              icon="grid"
               label="写真をえらぶ"
               onPress={onOpenPhotos}
               testID="group-zines-open-photos"
               variant="primary"
             />
           </View>
-        </>
+        </EmptyState>
       ) : null}
       {sections.map(([label, section]) =>
         section.length > 0 ? (
           <View key={label} style={demoStyles.section}>
-            <Text style={demoStyles.context}>{label}</Text>
+            <Text style={groupStyles.sectionLabel}>{label}</Text>
             {section
               .slice()
               .sort((left, right) => right.zine.createdAt.localeCompare(left.zine.createdAt))
-              .map(({ coverPath, pageCount, zine }) => {
+              .map(({ coverPath, pageCount, zine }, index) => {
                 const coverUrl = coverPath ? urls[coverPath] : undefined;
+                const completed = zine.status === 'completed';
                 return (
-                  <Pressable
-                    accessibilityHint={
-                      zine.status === 'completed'
-                        ? '完成したZINEを読みます。'
-                        : 'つくりかけのZINEを編集します。'
-                    }
-                    accessibilityLabel={`${zine.title}、${pageCount}ページ、${zine.status === 'completed' ? '完成' : '編集中'}`}
-                    accessibilityRole="button"
-                    key={zine.id}
-                    onPress={() => onOpen(zine)}
-                    style={[demoStyles.card, groupStyles.zineCard]}
-                    testID={`group-zine-${zine.status}`}
-                  >
-                    {coverUrl ? (
-                      <Image
-                        accessible={false}
-                        resizeMode="cover"
-                        source={{ uri: coverUrl }}
-                        style={groupStyles.zineCover}
-                      />
-                    ) : (
-                      <View style={groupStyles.zineCoverPlaceholder} />
-                    )}
-                    <View style={groupStyles.zineText}>
-                      <Text style={groupStyles.zineTitle}>{zine.title}</Text>
-                      <Text style={demoStyles.context}>
-                        {pageCount}ページ・{zine.status === 'completed' ? '完成' : '編集中'}
-                      </Text>
-                    </View>
-                  </Pressable>
+                  <FadeInView delay={Math.min(index * 60, 300)} key={zine.id}>
+                    <PressableScale
+                      accessibilityHint={
+                        completed ? '完成したZINEを読みます。' : 'つくりかけのZINEを編集します。'
+                      }
+                      accessibilityLabel={`${zine.title}、${pageCount}ページ、${completed ? '完成' : '編集中'}`}
+                      accessibilityRole="button"
+                      onPress={() => onOpen(zine)}
+                      pressedScale={0.98}
+                      style={[demoStyles.card, groupStyles.zineCard]}
+                      testID={`group-zine-${zine.status}`}
+                    >
+                      {coverUrl ? (
+                        <Image
+                          accessible={false}
+                          resizeMode="cover"
+                          source={{ uri: coverUrl }}
+                          style={groupStyles.zineCover}
+                        />
+                      ) : coverPath ? (
+                        <Skeleton style={groupStyles.zineCoverPlaceholder} />
+                      ) : (
+                        <View style={groupStyles.zineCoverPlaceholder} />
+                      )}
+                      <View style={groupStyles.zineText}>
+                        <Text numberOfLines={2} style={groupStyles.zineTitle}>
+                          {zine.title}
+                        </Text>
+                        <View style={groupStyles.zineMeta}>
+                          <Chip
+                            label={completed ? '完成' : '編集中'}
+                            tone={completed ? 'success' : 'accent'}
+                          />
+                          <Text style={groupStyles.zineMetaText}>{pageCount}ページ</Text>
+                        </View>
+                      </View>
+                    </PressableScale>
+                  </FadeInView>
                 );
               })}
           </View>
@@ -649,6 +702,7 @@ export function GroupTab({
   const [inviting, setInviting] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const [toastId, setToastId] = useState(0);
   const canShare = inviteBase() !== undefined;
 
   const createInvite = () => {
@@ -680,7 +734,9 @@ export function GroupTab({
     }
     clipboard.writeText(inviteUrl).then(
       () => {
-        if (mountedRef.current) setCopyState('copied');
+        if (!mountedRef.current) return;
+        setCopyState('copied');
+        setToastId((value) => value + 1);
       },
       () => {
         if (mountedRef.current) setCopyState('failed');
@@ -689,94 +745,118 @@ export function GroupTab({
   };
 
   return (
-    <ScrollView contentContainerStyle={demoStyles.content} testID="group-group">
-      <Text accessibilityRole="header" style={demoStyles.title}>
-        {groupName}
-      </Text>
+    <View style={groupStyles.body}>
+      <ScrollView contentContainerStyle={groupStyles.content} testID="group-group">
+        <GroupHeader groupName={groupName} heading members={live.data} />
 
-      <View style={demoStyles.section}>
-        <Text style={demoStyles.context}>メンバー</Text>
-        {live.status === 'loading' ? (
-          <ActivityIndicator color={demoColor.actionPrimary} />
-        ) : live.data ? (
-          live.data.map((member) => (
-            <Text key={member.memberId} style={demoStyles.body} testID="group-member">
-              {member.displayName}
-            </Text>
-          ))
-        ) : (
-          <ErrorView
-            message={errorMessage(live.errorCode, 'load')}
-            onRetry={live.refresh}
-            testID="group-members-error"
-          />
-        )}
-      </View>
-
-      <View style={demoStyles.section}>
-        <Text style={demoStyles.context}>招待</Text>
-        <View style={demoStyles.row}>
-          <DemoButton
-            disabled={inviting || !canShare}
-            label={inviting ? '作っています' : '招待リンクを作る'}
-            onPress={createInvite}
-            testID="group-invite-create"
-            variant="primary"
-          />
-        </View>
-        {!canShare ? (
-          <DemoNotice>この環境では招待リンクを作れません。</DemoNotice>
-        ) : null}
-        {message ? (
-          <DemoNotice role="alert" testID="group-invite-error">
-            {message}
-          </DemoNotice>
-        ) : null}
-        {inviteUrl ? (
-          <View testID="group-invite-result">
-            <TextInput
-              accessibilityLabel="招待リンク"
-              editable={false}
-              multiline
-              selectTextOnFocus
-              style={groupStyles.input}
-              testID="group-invite-url"
-              value={inviteUrl}
-            />
-            <View style={demoStyles.row}>
-              <DemoButton label="コピー" onPress={copy} testID="group-invite-copy" />
+        <View style={demoStyles.section}>
+          <Text style={groupStyles.sectionLabel}>メンバー</Text>
+          {live.status === 'loading' ? (
+            <View style={groupStyles.loadingList}>
+              <Skeleton style={groupStyles.memberSkeleton} />
+              <Skeleton style={groupStyles.memberSkeleton} />
             </View>
-            {copyState === 'copied' ? (
-              <DemoNotice testID="group-invite-copied">コピーしました</DemoNotice>
-            ) : null}
-            {copyState === 'failed' ? (
-              <DemoNotice role="alert">
-                コピーできませんでした。リンクを選んで、手でコピーしてください。
-              </DemoNotice>
-            ) : null}
-            <Text style={demoStyles.body}>{inviteNoticeText}</Text>
+          ) : live.data ? (
+            <View style={groupStyles.memberCard}>
+              {live.data.map((member) => (
+                <View key={member.memberId} style={groupStyles.memberRow}>
+                  <Avatar name={member.displayName} seed={member.memberId} size={36} />
+                  <Text style={groupStyles.memberName} testID="group-member">
+                    {member.displayName}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <ErrorView
+              compact
+              message={errorMessage(live.errorCode, 'load')}
+              onRetry={live.refresh}
+              testID="group-members-error"
+            />
+          )}
+        </View>
+
+        <View style={demoStyles.section}>
+          <Text style={groupStyles.sectionLabel}>招待</Text>
+          <View style={groupStyles.stack}>
+            <DemoButton
+              disabled={inviting || !canShare}
+              icon="link"
+              label={inviting ? '作っています' : '招待リンクを作る'}
+              onPress={createInvite}
+              testID="group-invite-create"
+              variant={inviteUrl ? 'secondary' : 'primary'}
+            />
+          </View>
+          {!canShare ? (
+            <DemoNotice>この環境では招待リンクを作れません。</DemoNotice>
+          ) : null}
+          {message ? (
+            <DemoNotice role="alert" testID="group-invite-error">
+              {message}
+            </DemoNotice>
+          ) : null}
+          {inviteUrl ? (
+            <FadeInView style={groupStyles.inviteCard} testID="group-invite-result">
+              <TextInput
+                accessibilityLabel="招待リンク"
+                editable={false}
+                multiline
+                selectTextOnFocus
+                style={groupStyles.inviteUrl}
+                testID="group-invite-url"
+                value={inviteUrl}
+              />
+              <View style={groupStyles.stack}>
+                <DemoButton
+                  icon="link"
+                  label="コピー"
+                  onPress={copy}
+                  testID="group-invite-copy"
+                  variant="primary"
+                />
+              </View>
+              {copyState === 'copied' ? (
+                <DemoNotice testID="group-invite-copied">コピーしました</DemoNotice>
+              ) : null}
+              {copyState === 'failed' ? (
+                <DemoNotice role="alert">
+                  コピーできませんでした。リンクを選んで、手でコピーしてください。
+                </DemoNotice>
+              ) : null}
+              <Text style={demoStyles.body}>{inviteNoticeText}</Text>
+            </FadeInView>
+          ) : null}
+        </View>
+
+        {groups.length > 1 ? (
+          <View style={demoStyles.section} testID="group-switcher">
+            <Text style={groupStyles.sectionLabel}>グループをきりかえる</Text>
+            <View style={demoStyles.row}>
+              {groups.map((group) => (
+                <DemoButton
+                  key={group.id}
+                  label={group.name}
+                  onPress={() => onSelectGroup(group.id)}
+                  selected={group.id === activeGroupId}
+                  testID={`group-switch-${group.id}`}
+                />
+              ))}
+            </View>
           </View>
         ) : null}
-      </View>
-
-      {groups.length > 1 ? (
-        <View style={demoStyles.section} testID="group-switcher">
-          <Text style={demoStyles.context}>グループをきりかえる</Text>
-          <View style={demoStyles.row}>
-            {groups.map((group) => (
-              <DemoButton
-                key={group.id}
-                label={group.name}
-                onPress={() => onSelectGroup(group.id)}
-                selected={group.id === activeGroupId}
-                testID={`group-switch-${group.id}`}
-              />
-            ))}
-          </View>
-        </View>
+        <LiveStatus live={live} testID="group-group-live" />
+      </ScrollView>
+      {toastId > 0 ? (
+        <Toast
+          key={toastId}
+          message="コピーしました"
+          onDone={() => setToastId(0)}
+          testID="group-invite-toast"
+        />
       ) : null}
-      <LiveStatus live={live} testID="group-group-live" />
-    </ScrollView>
+    </View>
   );
 }
 
@@ -839,50 +919,59 @@ export function GroupReader({
   const url = post ? urls[post.objectPath] : undefined;
 
   return (
-    <ScrollView
-      contentContainerStyle={demoStyles.content}
-      style={demoStyles.screen}
-      testID="group-reader"
-    >
-      <StatusBar style="dark" />
-      <View style={{ alignItems: 'flex-start' }}>
-        <DemoButton
-          label="← ZINE一覧へ"
-          onPress={onBack}
-          testID="group-reader-back"
-          variant="quiet"
-        />
-      </View>
-      <Text accessibilityRole="header" style={[demoStyles.title, { marginBottom: 16, marginTop: 10 }]}>
-        {zine.title}
-      </Text>
-      {url ? (
-        <DemoPageCanvas
-          accessibilityLabel={`${zine.title}、${pages.length}ページ中${current + 1}ページ目`}
-          photoUri={url}
-          snapshot={page.decoration}
-          testID="group-reader-page"
-        />
-      ) : (
-        <PhotoPlaceholder />
-      )}
-      <View style={[demoStyles.row, groupStyles.pager]}>
-        <DemoButton
-          disabled={current === 0}
-          label="前のページ"
-          onPress={() => setPageIndex(Math.max(0, current - 1))}
-          testID="group-reader-previous"
-        />
-        <Text style={groupStyles.pageLabel}>
-          {current + 1} / {pages.length}
-        </Text>
-        <DemoButton
-          disabled={current >= lastIndex}
-          label="次のページ"
-          onPress={() => setPageIndex(Math.min(lastIndex, current + 1))}
-          testID="group-reader-next"
-        />
-      </View>
-    </ScrollView>
+    <View style={groupStyles.readerScreen}>
+      <ScrollView
+        contentContainerStyle={groupStyles.readerContent}
+        style={groupStyles.readerScreen}
+        testID="group-reader"
+      >
+        <StatusBar style="light" />
+        <ProgressSegments count={pages.length} current={current} light />
+        <View style={groupStyles.readerBar}>
+          <PressableScale
+            accessibilityLabel="← ZINE一覧へ"
+            accessibilityRole="button"
+            onPress={onBack}
+            style={groupStyles.readerBack}
+            testID="group-reader-back"
+          >
+            <Icon color={ui.color.onInk} name="back" size={22} />
+          </PressableScale>
+          <Text accessibilityRole="header" numberOfLines={2} style={groupStyles.readerTitle}>
+            {zine.title}
+          </Text>
+        </View>
+        <FadeInView style={groupStyles.readerCanvas}>
+          {url ? (
+            <DemoPageCanvas
+              accessibilityLabel={`${zine.title}、${pages.length}ページ中${current + 1}ページ目`}
+              photoUri={url}
+              snapshot={page.decoration}
+              testID="group-reader-page"
+            />
+          ) : (
+            <PhotoPlaceholder style={groupStyles.readerPlaceholder} />
+          )}
+        </FadeInView>
+        <View style={groupStyles.readerPager}>
+          <DemoButton
+            disabled={current === 0}
+            label="前のページ"
+            onPress={() => setPageIndex(Math.max(0, current - 1))}
+            testID="group-reader-previous"
+          />
+          <Text style={groupStyles.readerPageLabel}>
+            {current + 1} / {pages.length}
+          </Text>
+          <DemoButton
+            disabled={current >= lastIndex}
+            label="次のページ"
+            onPress={() => setPageIndex(Math.min(lastIndex, current + 1))}
+            testID="group-reader-next"
+          />
+        </View>
+      </ScrollView>
+      <Confetti />
+    </View>
   );
 }

@@ -1,8 +1,9 @@
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { demoStyles } from '../demo/demoUi';
+import { FadeInView } from '../ui/kit';
 import { GroupEditor } from './GroupEditor';
 import { JoinScreen, StartScreen } from './GroupOnboarding';
 import {
@@ -18,14 +19,23 @@ import type { GroupApiErrorCode, GroupSummary } from './groupApiMapping';
 import { errorMessage, parseInviteToken } from './groupLogic';
 import {
   ErrorView,
+  GroupTabBar,
   LoadingView,
   errorCodeOf,
   groupStyles,
   mergePhotoUrls,
+  type GroupTabItem,
   type PhotoUrls,
 } from './groupUi';
 
 type TabName = 'today' | 'photos' | 'zines' | 'group';
+
+const tabItems: readonly GroupTabItem<TabName>[] = [
+  { icon: 'sun', label: '今日', name: 'today' },
+  { icon: 'grid', label: '写真', name: 'photos' },
+  { icon: 'book', label: 'ZINE', name: 'zines' },
+  { icon: 'users', label: 'グループ', name: 'group' },
+];
 
 type Route =
   | { name: TabName }
@@ -262,7 +272,7 @@ function GroupHome({
   return (
     <View style={demoStyles.screen} testID="group-app">
       <StatusBar style="dark" />
-      <View style={groupStyles.body}>
+      <FadeInView distance={8} key={tab} style={groupStyles.body}>
         {tab === 'today' ? (
           <TodayTab
             context={context}
@@ -299,36 +309,8 @@ function GroupHome({
             onSelectGroup={onSelectGroup}
           />
         ) : null}
-      </View>
-      <View accessibilityRole="tablist" style={groupStyles.tabBar}>
-        {(
-          [
-            ['today', '今日'],
-            ['photos', '写真'],
-            ['zines', 'ZINE'],
-            ['group', 'グループ'],
-          ] as const
-        ).map(([name, label]) => (
-          <Pressable
-            accessibilityLabel={label}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === name }}
-            key={name}
-            onPress={() => setRoute({ name })}
-            style={groupStyles.tab}
-            testID={`group-tab-${name}`}
-          >
-            <Text
-              style={[groupStyles.tabLabel, tab === name ? groupStyles.tabLabelSelected : null]}
-            >
-              {label}
-            </Text>
-            <View
-              style={[groupStyles.tabMark, tab === name ? groupStyles.tabMarkSelected : null]}
-            />
-          </Pressable>
-        ))}
-      </View>
+      </FadeInView>
+      <GroupTabBar onSelect={(name) => setRoute({ name })} selected={tab} tabs={tabItems} />
     </View>
   );
 }

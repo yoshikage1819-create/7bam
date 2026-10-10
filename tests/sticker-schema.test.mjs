@@ -142,3 +142,32 @@ test('Sticker and Doodle share one 20-operation history, clear keeps Stickers, a
   }
   assert.ok(createPageDoodleLayer([stroke]));
 });
+
+test('a Sticker drag commits one clamped position as a single Undo step', () => {
+  const placed = place(createLocalDoodleHistoryState({ access: localDoodleEditableAccess }));
+  const placementId = placed.present.bundledStickerPlacements[0].placementId;
+  const moved = reduce(placed, { placementId, type: 'set-bundled-sticker-position', x: 0.2, y: 1.4 });
+  assert.equal(moved.present.bundledStickerPlacements[0].x, 0.2);
+  assert.equal(moved.present.bundledStickerPlacements[0].y, 1);
+  assert.equal(moved.past.length, placed.past.length + 1);
+  assert.equal(validatePageDecorationSnapshot(moved.present), true);
+  assert.equal(reduce(moved, { placementId, type: 'set-bundled-sticker-position', x: 0.2, y: 1 }), moved);
+  assert.equal(reduce(moved, { placementId, type: 'set-bundled-sticker-position', x: Number.NaN, y: 0 }), moved);
+  assert.equal(reduce(moved, { placementId: 'missing', type: 'set-bundled-sticker-position', x: 0, y: 0 }), moved);
+  const undone = reduce(moved, { type: 'undo' });
+  assert.equal(undone.present.bundledStickerPlacements[0].x, 0.5);
+});
+
+test('every bundled Sticker has fixed artwork and a display name', async () => {
+  const { stickerDisplayNames, stickerGraphics } = await import('../src/stickers/stickerGraphics.ts');
+  for (const definition of bundledStickerCatalog) {
+    const parts = stickerGraphics[definition.graphicKey];
+    assert.ok(Array.isArray(parts) && parts.length > 0);
+    for (const part of parts) {
+      assert.match(part.d, /^M[-\d. MLHVCQaAZz]+$/);
+      assert.equal(typeof part.fill, 'string');
+    }
+    assert.ok(stickerDisplayNames[definition.graphicKey].length > 0);
+  }
+  assert.equal(Object.keys(stickerGraphics).length, bundledStickerCatalog.length);
+});

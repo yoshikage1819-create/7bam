@@ -1,19 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
 
 import { DemoButton, DemoNotice, demoColor, demoStyles } from '../demo/demoUi';
 import { prototypeTokens } from '../theme/tokens';
+import { Icon, type IconName } from '../ui/icons';
+import {
+  Avatar,
+  AvatarStack,
+  PopInView,
+  PressableScale,
+  Skeleton,
+  ui,
+} from '../ui/kit';
 import { GroupApiError } from './groupApi';
 import { formatMonthDay } from './groupLogic';
-import type { GroupApiErrorCode, GroupPost } from './groupApiMapping';
+import type { GroupApiErrorCode, GroupMember, GroupPost } from './groupApiMapping';
 
 export function errorCodeOf(error: unknown): GroupApiErrorCode {
   return error instanceof GroupApiError ? error.code : 'UNKNOWN';
@@ -172,36 +183,101 @@ export function useLiveData<T>(load: () => Promise<T>, intervalMs: number): Live
   };
 }
 
-export function LoadingView({ label, testID }: { label: string; testID: string }) {
+
+type LoadingShape = 'grid' | 'hero' | 'list';
+
+// Skeleton blocks shaped like the screen that is about to appear.
+export function LoadingView({
+  label,
+  shape = 'hero',
+  testID,
+}: {
+  label: string;
+  shape?: LoadingShape;
+  testID: string;
+}) {
   return (
     <View
       accessibilityLabel={label}
       accessibilityRole="progressbar"
       accessible
-      style={[demoStyles.screen, groupStyles.centered]}
+      style={demoStyles.screen}
       testID={testID}
     >
-      <ActivityIndicator color={demoColor.actionPrimary} size="large" />
+      <View style={groupStyles.loadingInner}>
+        <Skeleton style={groupStyles.loadingEyebrow} />
+        <Skeleton style={groupStyles.loadingTitle} />
+        {shape === 'hero' ? <Skeleton style={groupStyles.loadingHero} /> : null}
+        {shape === 'grid' ? (
+          <View style={groupStyles.grid}>
+            {Array.from({ length: 9 }, (_, index) => (
+              <View key={index} style={groupStyles.tile}>
+                <Skeleton style={groupStyles.loadingCell} />
+              </View>
+            ))}
+          </View>
+        ) : null}
+        {shape === 'list' ? (
+          <View style={groupStyles.loadingList}>
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} style={groupStyles.loadingRow} />
+            ))}
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+// Soft circle with an icon, the mark of empty and error states.
+export function IconCircle({ name }: { name: IconName }) {
+  return (
+    <View accessible={false} style={groupStyles.iconCircle}>
+      <Icon color={ui.color.accent} name={name} size={32} />
+    </View>
+  );
+}
+
+export function EmptyState({
+  children,
+  icon,
+  text,
+}: {
+  children?: ReactNode;
+  icon: IconName;
+  text: string;
+}) {
+  return (
+    <View style={groupStyles.empty}>
+      <IconCircle name={icon} />
+      <Text style={groupStyles.emptyText}>{text}</Text>
+      {children}
     </View>
   );
 }
 
 export function ErrorView({
+  compact = false,
   message,
   onRetry,
   retryLabel = 'もう一度読みこむ',
   testID,
 }: {
+  compact?: boolean;
   message: string;
   onRetry: () => void;
   retryLabel?: string;
   testID: string;
 }) {
   return (
-    <View style={groupStyles.centeredBlock} testID={testID}>
-      <DemoNotice role="alert">{message}</DemoNotice>
+    <View style={compact ? groupStyles.errorCompact : groupStyles.centeredBlock} testID={testID}>
+      {compact ? null : <IconCircle name="refresh" />}
+      <View style={groupStyles.errorNotice}>
+        <DemoNotice role="alert">{message}</DemoNotice>
+      </View>
       <View style={demoStyles.row}>
         <DemoButton
+          icon="refresh"
           label={retryLabel}
           onPress={onRetry}
           testID={`${testID}-retry`}
@@ -212,7 +288,7 @@ export function ErrorView({
   );
 }
 
-// 更新 button plus a quiet line when the latest reload did not work.
+// 更新 pill plus a quiet line when the latest reload did not work.
 export function LiveStatus({
   live,
   testID,
@@ -220,22 +296,27 @@ export function LiveStatus({
   live: Pick<LiveData<unknown>, 'refresh' | 'refreshFailed' | 'refreshing'>;
   testID: string;
 }) {
+  const label = live.refreshing ? '更新しています' : '更新';
   return (
-    <View testID={testID}>
+    <View style={groupStyles.liveWrap} testID={testID}>
       {live.refreshFailed ? (
         <DemoNotice>
           最新の内容を読みこめませんでした。いま見えているのは前回の内容です。
         </DemoNotice>
       ) : null}
-      <View style={demoStyles.row}>
-        <DemoButton
-          disabled={live.refreshing}
-          label={live.refreshing ? '更新しています' : '更新'}
-          onPress={live.refresh}
-          testID={`${testID}-refresh`}
-          variant="quiet"
-        />
-      </View>
+      <PressableScale
+        accessibilityLabel={label}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: live.refreshing }}
+        disabled={live.refreshing}
+        hitSlop={8}
+        onPress={live.refresh}
+        style={[groupStyles.livePill, live.refreshing ? groupStyles.livePillBusy : null]}
+        testID={`${testID}-refresh`}
+      >
+        <Icon color={ui.color.inkMuted} name="refresh" size={14} strokeWidth={2.4} />
+        <Text style={groupStyles.livePillLabel}>{label}</Text>
+      </PressableScale>
     </View>
   );
 }
@@ -257,17 +338,20 @@ export function LabeledInput({
   testID: string;
   value: string;
 }) {
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={demoStyles.section}>
-      <Text style={demoStyles.context}>{label}</Text>
+    <View style={groupStyles.field}>
+      <Text style={groupStyles.fieldLabel}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         maxLength={maxLength}
+        onBlur={() => setFocused(false)}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
         onSubmitEditing={onSubmitEditing}
         placeholder={placeholder}
-        placeholderTextColor={demoColor.hairline}
-        style={groupStyles.input}
+        placeholderTextColor={ui.color.inkSoft}
+        style={[groupStyles.input, focused ? groupStyles.inputFocused : null]}
         testID={testID}
         value={value}
       />
@@ -275,14 +359,111 @@ export function LabeledInput({
   );
 }
 
-export function PhotoPlaceholder({ label = '写真を読みこんでいます' }: { label?: string }) {
+export function PhotoPlaceholder({
+  label = '写真を読みこんでいます',
+  style,
+}: {
+  label?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
-    <View
-      accessibilityLabel={label}
-      accessible
-      style={groupStyles.photoPlaceholder}
-    >
-      <Text style={demoStyles.context}>読みこみ中</Text>
+    <View accessibilityLabel={label} accessible style={groupStyles.photoPlaceholder}>
+      <Skeleton style={[groupStyles.photoPlaceholderFill, style]} />
+    </View>
+  );
+}
+
+// Bold group name with the member avatars when the list is already loaded.
+export function GroupHeader({
+  caption,
+  groupName,
+  heading = false,
+  members,
+}: {
+  caption?: string;
+  groupName: string;
+  heading?: boolean;
+  members?: readonly GroupMember[];
+}) {
+  return (
+    <View style={groupStyles.header}>
+      <View style={groupStyles.headerText}>
+        {caption ? (
+          <Text numberOfLines={1} style={groupStyles.headerCaption}>
+            {caption}
+          </Text>
+        ) : null}
+        <Text
+          accessibilityRole={heading ? 'header' : undefined}
+          numberOfLines={1}
+          style={groupStyles.headerTitle}
+        >
+          {groupName}
+        </Text>
+      </View>
+      {members && members.length > 0 ? (
+        <AvatarStack
+          members={members.map((member) => ({ id: member.memberId, name: member.displayName }))}
+          size={32}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export type GroupTabItem<T extends string> = { icon: IconName; label: string; name: T };
+
+export function GroupTabBar<T extends string>({
+  onSelect,
+  selected,
+  tabs,
+}: {
+  onSelect: (name: T) => void;
+  selected: T;
+  tabs: readonly GroupTabItem<T>[];
+}) {
+  return (
+    <View style={groupStyles.tabBar}>
+      <View accessibilityRole="tablist" style={groupStyles.tabBarInner}>
+        {tabs.map((tab) => {
+          const active = tab.name === selected;
+          return (
+            <View key={tab.name} style={groupStyles.tabSlot}>
+              <PressableScale
+                accessibilityLabel={tab.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => onSelect(tab.name)}
+                pressedScale={0.92}
+                style={groupStyles.tab}
+                testID={`group-tab-${tab.name}`}
+              >
+                <Icon
+                  color={active ? ui.color.ink : ui.color.inkSoft}
+                  name={tab.icon}
+                  size={24}
+                  strokeWidth={active ? 2.4 : 2}
+                />
+                <Text style={[groupStyles.tabLabel, active ? groupStyles.tabLabelSelected : null]}>
+                  {tab.label}
+                </Text>
+              </PressableScale>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+// Stepped dark bands that read as a soft gradient behind the caption.
+function TileShade() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[groupStyles.tileShadeBand, { height: '50%' }]} />
+      <View style={[groupStyles.tileShadeBand, { height: '36%' }]} />
+      <View style={[groupStyles.tileShadeBand, { height: '24%' }]} />
+      <View style={[groupStyles.tileShadeBand, { height: '12%' }]} />
     </View>
   );
 }
@@ -290,6 +471,7 @@ export function PhotoPlaceholder({ label = '写真を読みこんでいます' }
 export function PostTile({
   authorName,
   disabled = false,
+  large = false,
   onPress,
   post,
   selectionOrder,
@@ -297,6 +479,7 @@ export function PostTile({
 }: {
   authorName?: string;
   disabled?: boolean;
+  large?: boolean;
   onPress?: () => void;
   post: GroupPost;
   selectionOrder?: number;
@@ -305,8 +488,15 @@ export function PostTile({
   const kindLabel = post.kind === 'theme' ? 'Theme' : 'Other';
   const caption = authorName ? `${authorName}・${kindLabel}` : kindLabel;
   const label = `${formatMonthDay(post.localDate)}の写真、${caption}`;
+  const selectable = Boolean(onPress) && !disabled;
   const content: ReactNode = (
-    <>
+    <View
+      style={[
+        groupStyles.tileInner,
+        large ? groupStyles.tileInnerLarge : null,
+        selectionOrder ? groupStyles.tileInnerSelected : null,
+      ]}
+    >
       {url ? (
         <Image
           accessible={false}
@@ -314,16 +504,27 @@ export function PostTile({
           source={{ uri: url }}
           style={StyleSheet.absoluteFill}
         />
-      ) : null}
-      <Text numberOfLines={1} style={groupStyles.tileCaption}>
-        {caption}
-      </Text>
+      ) : (
+        <Skeleton style={StyleSheet.absoluteFill} />
+      )}
+      <TileShade />
+      <View pointerEvents="none" style={groupStyles.tileCaptionRow}>
+        {authorName ? <Avatar name={authorName} seed={post.authorId} size={large ? 24 : 18} /> : null}
+        <Text
+          numberOfLines={1}
+          style={[groupStyles.tileCaption, large ? groupStyles.tileCaptionLarge : null]}
+        >
+          {caption}
+        </Text>
+      </View>
       {selectionOrder ? (
-        <View style={groupStyles.tileBadge}>
+        <PopInView style={groupStyles.tileBadge}>
           <Text style={groupStyles.tileBadgeLabel}>{selectionOrder}</Text>
-        </View>
+        </PopInView>
+      ) : selectable ? (
+        <View pointerEvents="none" style={groupStyles.tileRing} />
       ) : null}
-    </>
+    </View>
   );
 
   if (!onPress) {
@@ -332,7 +533,7 @@ export function PostTile({
         accessibilityLabel={label}
         accessibilityRole="image"
         accessible
-        style={groupStyles.tile}
+        style={[groupStyles.tile, large ? groupStyles.tileLarge : null]}
       >
         {content}
       </View>
@@ -355,10 +556,12 @@ export function PostTile({
       accessibilityState={{ disabled, selected: Boolean(selectionOrder) }}
       disabled={disabled}
       onPress={onPress}
-      style={[
+      style={({ pressed }) => [
         groupStyles.tile,
+        large ? groupStyles.tileLarge : null,
         selectionOrder ? groupStyles.tileSelected : null,
         disabled ? groupStyles.tileDisabled : null,
+        pressed ? groupStyles.tilePressed : null,
       ]}
       testID="group-photo-tile"
     >
@@ -367,18 +570,34 @@ export function PostTile({
   );
 }
 
-const { radius, space, type } = prototypeTokens;
+const { space, type } = prototypeTokens;
+
+const monospace = Platform.select({
+  android: 'monospace',
+  default: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  ios: 'Menlo',
+});
 
 export const groupStyles = StyleSheet.create({
+  // Floating sheet for the photo selection actions.
   actionBar: {
-    alignSelf: 'center',
-    backgroundColor: demoColor.cardSurface,
-    borderTopColor: demoColor.hairline,
-    borderTopWidth: 1,
-    maxWidth: 520,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    backgroundColor: ui.color.surface,
+    borderRadius: ui.radius.sheet,
+    maxWidth: 488,
+    paddingHorizontal: space.md,
+    paddingBottom: space.md,
+    paddingTop: space.md,
     width: '100%',
+    ...ui.shadow.floating,
+  },
+  actionCount: { color: ui.color.ink, fontSize: 15, fontWeight: '800', lineHeight: 20 },
+  actionDock: {
+    alignItems: 'center',
+    bottom: space.sm,
+    left: 0,
+    paddingHorizontal: space.md,
+    position: 'absolute',
+    right: 0,
   },
   body: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center', padding: space.lg },
@@ -388,53 +607,335 @@ export const groupStyles = StyleSheet.create({
     justifyContent: 'center',
     padding: space.lg,
   },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.sm },
-  input: {
-    backgroundColor: demoColor.cardSurface,
-    borderColor: demoColor.hairline,
-    borderRadius: radius.action,
-    borderWidth: 1,
-    color: demoColor.textPrimary,
-    marginTop: space.xs,
-    minHeight: 48,
-    paddingHorizontal: space.md,
-    ...type.body,
-  },
-  pageLabel: { color: demoColor.textPrimary, ...type.body },
-  pager: { alignItems: 'center', justifyContent: 'space-between' },
-  photoPlaceholder: {
-    alignItems: 'center',
-    aspectRatio: 3 / 4,
-    backgroundColor: demoColor.hairline,
-    borderRadius: 6,
-    justifyContent: 'center',
+  content: {
+    alignSelf: 'center',
+    maxWidth: 520,
+    paddingBottom: space.xl + space.md,
+    paddingHorizontal: 20,
+    paddingTop: space.sm,
     width: '100%',
   },
-  preparing: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginTop: space.md },
-  preview: { aspectRatio: 3 / 4, borderRadius: 6, width: '100%' },
+  contentWithDock: { paddingBottom: 200 },
+  dateHeading: {
+    color: ui.color.ink,
+    fontSize: 15,
+    fontWeight: '800',
+    lineHeight: 20,
+  },
+  empty: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.md },
+  emptyAction: { alignSelf: 'stretch', marginTop: space.md },
+  emptyText: {
+    color: ui.color.inkMuted,
+    marginTop: space.md,
+    textAlign: 'center',
+    ...type.body,
+  },
+  errorCompact: { alignItems: 'flex-start' },
+  errorNotice: { maxWidth: 420, width: '100%' },
+  field: { marginTop: space.md },
+  fieldLabel: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+    marginLeft: 4,
+  },
+  fullWidth: { alignSelf: 'stretch' },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    marginHorizontal: -3,
+    marginTop: space.xs,
+  },
+  header: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.sm,
+    justifyContent: 'space-between',
+    minHeight: 44,
+  },
+  headerCaption: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+  },
+  headerText: { flex: 1 },
+  headerTitle: {
+    color: ui.color.ink,
+    fontSize: 24,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    lineHeight: 30,
+  },
+  heroBody: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
+  heroCard: {
+    backgroundColor: ui.color.surface,
+    borderRadius: ui.radius.sheet,
+    marginTop: space.md,
+    padding: space.lg,
+    ...ui.shadow.card,
+  },
+  heroProgress: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+    marginBottom: space.sm,
+    marginTop: space.lg - 4,
+  },
+  heroTitle: {
+    color: ui.color.ink,
+    fontSize: 44,
+    fontWeight: '800',
+    letterSpacing: -1.4,
+    lineHeight: 50,
+    marginTop: 14,
+  },
+  iconCircle: {
+    alignItems: 'center',
+    backgroundColor: ui.color.accentSoft,
+    borderRadius: 40,
+    height: 80,
+    justifyContent: 'center',
+    width: 80,
+  },
+  input: {
+    backgroundColor: ui.color.surface,
+    borderColor: ui.color.hairline,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    color: ui.color.ink,
+    fontSize: 17,
+    lineHeight: 22,
+    marginTop: space.xs,
+    minHeight: 56,
+    paddingHorizontal: space.md + 2,
+    paddingVertical: space.sm,
+  },
+  inputFocused: { borderColor: ui.color.ink },
+  inviteCard: {
+    backgroundColor: ui.color.surface,
+    borderRadius: ui.radius.card,
+    marginTop: space.md,
+    padding: space.md,
+    ...ui.shadow.card,
+  },
+  inviteUrl: {
+    backgroundColor: ui.color.surfaceSunken,
+    borderRadius: 16,
+    color: ui.color.ink,
+    fontFamily: monospace,
+    fontSize: 13,
+    lineHeight: 20,
+    minHeight: 96,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm + 2,
+    textAlignVertical: 'top',
+  },
+  liveWrap: { alignItems: 'center', marginTop: space.lg },
+  livePill: {
+    alignItems: 'center',
+    backgroundColor: ui.color.surfaceSunken,
+    borderRadius: ui.radius.chip,
+    flexDirection: 'row',
+    gap: 6,
+    minHeight: 32,
+    paddingHorizontal: space.md - 2,
+    paddingVertical: 6,
+  },
+  livePillBusy: { opacity: 0.55 },
+  livePillLabel: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  loadingCell: { borderRadius: 14, flex: 1 },
+  loadingEyebrow: { borderRadius: 8, height: 16, width: 120 },
+  loadingHero: {
+    aspectRatio: 4 / 5,
+    borderRadius: ui.radius.sheet,
+    marginTop: space.md,
+    width: '100%',
+  },
+  loadingInner: {
+    alignSelf: 'center',
+    gap: space.sm,
+    maxWidth: 520,
+    paddingHorizontal: 20,
+    paddingTop: space.lg,
+    width: '100%',
+  },
+  loadingList: { gap: space.sm, marginTop: space.sm },
+  loadingRow: { borderRadius: ui.radius.card, height: 108, width: '100%' },
+  loadingTitle: { borderRadius: 12, height: 44, width: '70%' },
+  memberCard: {
+    backgroundColor: ui.color.surface,
+    borderRadius: ui.radius.card,
+    marginTop: space.sm,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+    ...ui.shadow.card,
+  },
+  memberSkeleton: { borderRadius: ui.radius.card, height: 60, width: '100%' },
+  memberName: { color: ui.color.ink, flex: 1, fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  memberRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.sm + 2,
+    minHeight: 52,
+    paddingVertical: space.xs,
+  },
+  onboardContent: {
+    alignSelf: 'center',
+    flexGrow: 1,
+    justifyContent: 'center',
+    maxWidth: 520,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.xl,
+    width: '100%',
+  },
+  onboardBody: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
+  onboardCaption: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    lineHeight: 18,
+    marginTop: 2,
+  },
+  onboardHeadline: {
+    color: ui.color.ink,
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    lineHeight: 38,
+    marginTop: space.lg,
+  },
+  onboardSkip: { marginTop: space.sm },
+  onboardSubmit: { marginTop: space.lg },
+  pageLabel: { color: demoColor.textPrimary, ...type.body },
+  pageTitle: {
+    color: ui.color.ink,
+    fontSize: 32,
+    fontWeight: '800',
+    letterSpacing: -0.8,
+    lineHeight: 38,
+    marginTop: space.sm,
+  },
+  pager: { alignItems: 'center', justifyContent: 'space-between' },
+  photoPlaceholder: { aspectRatio: 3 / 4, width: '100%' },
+  photoPlaceholderFill: { borderRadius: ui.radius.photo, flex: 1 },
+  preparing: {
+    alignItems: 'center',
+    alignSelf: 'center',
+    backgroundColor: ui.color.surfaceSunken,
+    borderRadius: ui.radius.chip,
+    flexDirection: 'row',
+    gap: space.sm,
+    marginTop: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
+  preview: {
+    aspectRatio: 3 / 4,
+    backgroundColor: ui.color.skeleton,
+    borderRadius: 24,
+    width: '100%',
+  },
+  readerBack: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.16)',
+    borderRadius: 22,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  readerBar: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2, marginTop: 14 },
+  readerCanvas: { borderRadius: 20, marginTop: space.md, overflow: 'hidden' },
+  readerContent: {
+    alignSelf: 'center',
+    maxWidth: 520,
+    paddingBottom: space.xl,
+    paddingHorizontal: 20,
+    paddingTop: space.sm + 2,
+    width: '100%',
+  },
+  readerPageLabel: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 15,
+    fontWeight: '700',
+    lineHeight: 22,
+  },
+  readerPager: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: space.md,
+  },
+  readerPlaceholder: { backgroundColor: 'rgba(255, 255, 255, 0.12)' },
+  readerScreen: { backgroundColor: ui.color.ink, flex: 1 },
+  readerTitle: {
+    color: ui.color.onInk,
+    flex: 1,
+    fontSize: 20,
+    fontWeight: '800',
+    lineHeight: 26,
+  },
+  screenIntro: { color: ui.color.inkMuted, marginTop: space.xs, ...type.body },
+  sectionLabel: {
+    color: ui.color.inkMuted,
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    lineHeight: 18,
+  },
+  sectionTitle: {
+    color: ui.color.ink,
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    lineHeight: 26,
+    marginBottom: space.sm,
+  },
+  stack: { gap: space.sm, marginTop: space.md },
   tabBar: {
-    backgroundColor: demoColor.cardSurface,
-    borderTopColor: demoColor.hairline,
-    borderTopWidth: 1,
+    backgroundColor: ui.color.surface,
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  tabBarInner: {
+    alignSelf: 'center',
     flexDirection: 'row',
     justifyContent: 'center',
+    maxWidth: 520,
+    width: '100%',
   },
-  tab: { alignItems: 'center', flex: 1, maxWidth: 180, minHeight: 56, paddingTop: space.sm },
-  tabLabel: { color: demoColor.textSecondary, ...type.body },
-  tabLabelSelected: { color: demoColor.textPrimary, fontWeight: '700' },
+  tab: {
+    alignItems: 'center',
+    gap: 3,
+    justifyContent: 'center',
+    minHeight: 56,
+    paddingBottom: 6,
+    paddingTop: 7,
+  },
+  tabLabel: {
+    color: ui.color.inkSoft,
+    fontSize: 11,
+    fontWeight: '600',
+    lineHeight: 14,
+  },
+  tabLabelSelected: { color: ui.color.ink, fontWeight: '800' },
   tabMark: { borderRadius: 2, height: 3, marginTop: space.xs, width: 28 },
   tabMarkSelected: { backgroundColor: demoColor.actionPrimary },
+  tabSlot: { flex: 1 },
   tile: {
     aspectRatio: 3 / 4,
-    backgroundColor: demoColor.hairline,
-    borderRadius: 4,
-    overflow: 'hidden',
-    width: '31.5%',
+    padding: 3,
+    width: '33.3333%',
   },
   tileBadge: {
     alignItems: 'center',
-    backgroundColor: demoColor.actionPrimary,
+    backgroundColor: ui.color.accent,
+    borderColor: ui.color.surface,
     borderRadius: 14,
+    borderWidth: 2,
     height: 28,
     justifyContent: 'center',
     position: 'absolute',
@@ -442,27 +943,75 @@ export const groupStyles = StyleSheet.create({
     top: space.xs,
     width: 28,
   },
-  tileBadgeLabel: { color: demoColor.onActionPrimary, ...type.context },
+  tileBadgeLabel: { color: ui.color.onInk, fontSize: 13, fontWeight: '800', lineHeight: 16 },
   tileCaption: {
-    backgroundColor: 'rgba(23, 23, 23, 0.6)',
-    bottom: 0,
-    color: demoColor.onActionPrimary,
-    left: 0,
-    paddingHorizontal: space.xs,
+    color: ui.color.onInk,
+    flexShrink: 1,
+    fontSize: 11,
+    fontWeight: '700',
+    lineHeight: 15,
+    textShadowColor: 'rgba(0, 0, 0, 0.4)',
+    textShadowOffset: { height: 1, width: 0 },
+    textShadowRadius: 3,
+  },
+  tileCaptionLarge: { fontSize: 14, lineHeight: 20 },
+  tileCaptionRow: {
+    alignItems: 'center',
+    bottom: 7,
+    flexDirection: 'row',
+    gap: 5,
+    left: 8,
     position: 'absolute',
-    right: 0,
-    ...type.context,
+    right: 8,
   },
   tileDisabled: { opacity: 0.4 },
-  tileSelected: { borderColor: demoColor.actionPrimary, borderWidth: 3 },
-  zineCard: { alignItems: 'center', flexDirection: 'row', gap: space.md },
-  zineCover: { aspectRatio: 3 / 4, borderRadius: 4, width: 72 },
+  tileInner: {
+    backgroundColor: ui.color.skeleton,
+    borderColor: 'transparent',
+    borderRadius: 14,
+    borderWidth: 3,
+    flex: 1,
+    overflow: 'hidden',
+  },
+  tileInnerLarge: { borderRadius: 24 },
+  tileInnerSelected: { borderColor: ui.color.accent },
+  tileLarge: { padding: 0, width: '100%' },
+  tilePressed: { opacity: 0.88 },
+  tileRing: {
+    borderColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: 13,
+    borderWidth: 2,
+    height: 26,
+    position: 'absolute',
+    right: space.xs,
+    top: space.xs,
+    width: 26,
+  },
+  tileSelected: {},
+  tileShadeBand: {
+    backgroundColor: 'rgba(0, 0, 0, 0.14)',
+    bottom: 0,
+    left: 0,
+    position: 'absolute',
+    right: 0,
+  },
+  zineCard: { alignItems: 'center', flexDirection: 'row', gap: 14, padding: space.sm + 2 },
+  zineCover: { aspectRatio: 3 / 4, borderRadius: 14, width: 84 },
   zineCoverPlaceholder: {
     aspectRatio: 3 / 4,
-    backgroundColor: demoColor.hairline,
-    borderRadius: 4,
-    width: 72,
+    backgroundColor: ui.color.surfaceSunken,
+    borderRadius: 14,
+    width: 84,
   },
+  zineMeta: { alignItems: 'center', flexDirection: 'row', gap: 8, marginTop: 8 },
+  zineMetaText: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '600', lineHeight: 18 },
   zineText: { flex: 1 },
-  zineTitle: { color: demoColor.textPrimary, ...type.body, fontWeight: '700' },
+  zineTitle: {
+    color: ui.color.ink,
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: -0.2,
+    lineHeight: 23,
+  },
 });
+

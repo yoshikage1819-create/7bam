@@ -7,21 +7,26 @@ import {
   type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
-import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path, Rect } from 'react-native-svg';
 
 import { normalizePagePoint, type DoodlePoint } from '../doodle/strokeSchema';
 import { pointsToSvgPath } from '../doodle/svgPath';
+import { stickerGraphics } from '../stickers/stickerGraphics';
 import {
   findBundledStickerDefinition,
+  type BundledStickerGraphicKey,
   type BundledStickerPlacement,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
+import { ui } from '../ui/kit';
 import { demoColor } from './demoUi';
 
 type DemoPageCanvasProps = {
   accessibilityLabel: string;
   drawing?: boolean;
   onCompleteStroke?: (points: readonly DoodlePoint[]) => void;
+  // Called once when a Sticker drag ends, with the page-normalized position.
+  onMovePlacement?: (placementId: string, x: number, y: number) => void;
   onSelectPlacement?: (placementId: string | undefined) => void;
   photoUri: string;
   selectedPlacementId?: string;
@@ -35,7 +40,8 @@ const penColor = '#FFFFFF';
 const outlineColor = 'rgba(23, 23, 23, 0.55)';
 const penWidth = 4;
 const outlineWidth = 7;
-const stickerSizeRatio = 0.18;
+const stickerSizeRatio = 0.22;
+const stickerBorderWidth = 9;
 const tapSelectRadius = 0.14;
 const tapMovementLimit = 0.02;
 
@@ -43,6 +49,7 @@ export function DemoPageCanvas({
   accessibilityLabel,
   drawing = false,
   onCompleteStroke,
+  onMovePlacement,
   onSelectPlacement,
   photoUri,
   selectedPlacementId,
@@ -52,6 +59,10 @@ export function DemoPageCanvas({
   const [bounds, setBounds] = useState({ height: 0, width: 0 });
   const [activePoints, setActivePoints] = useState<readonly DoodlePoint[]>([]);
   const activePointsRef = useRef<readonly DoodlePoint[] | undefined>(undefined);
+  const [dragPosition, setDragPosition] = useState<DragPosition | undefined>();
+  const dragRef = useRef<DragStart | undefined>(undefined);
+  // Mirrors dragPosition so a release right after a move still sees it.
+  const dragPositionRef = useRef<DragPosition | undefined>(undefined);
   const hasBounds = bounds.width > 0 && bounds.height > 0;
   const interactive = hasBounds && (drawing || Boolean(onSelectPlacement));
 
@@ -75,7 +86,19 @@ export function DemoPageCanvas({
   const handleGrant = (event: GestureResponderEvent) => {
     const point = pointFromEvent(event, 0);
     activePointsRef.current = point ? [point] : undefined;
-    if (drawing) setActivePoints(point ? [point] : []);
+    if (drawing) {
+      setActivePoints(point ? [point] : []);
+      return;
+    }
+    // A touch that starts on a Sticker drags it; anywhere else stays a tap.
+    const placementId = point && onMovePlacement ? findPlacementAt(snapshot, point) : undefined;
+    const placement = snapshot.bundledStickerPlacements.find(
+      (candidate) => candidate.placementId === placementId,
+    );
+    dragRef.current =
+      point && placement
+        ? { origin: { x: placement.x, y: placement.y }, placementId: placement.placementId, start: point }
+        : undefined;
   };
 
   const handleMove = (event: GestureResponderEvent) => {
@@ -85,21 +108,52 @@ export function DemoPageCanvas({
     if (!point) return;
     const next = [...points, point];
     activePointsRef.current = next;
-    if (drawing) setActivePoints(next);
+    if (drawing) {
+      setActivePoints(next);
+      return;
+    }
+    const drag = dragRef.current;
+    if (!drag) return;
+    const deltaX = point.x - drag.start.x;
+    const deltaY = point.y - drag.start.y;
+    if (
+      !dragPositionRef.current &&
+      Math.abs(deltaX) <= tapMovementLimit &&
+      Math.abs(deltaY) <= tapMovementLimit
+    ) {
+      return;
+    }
+    const position = {
+      placementId: drag.placementId,
+      x: clampUnit(drag.origin.x + deltaX),
+      y: clampUnit(drag.origin.y + deltaY),
+    };
+    dragPositionRef.current = position;
+    setDragPosition(position);
   };
 
   const cancelActive = () => {
     activePointsRef.current = undefined;
+    dragRef.current = undefined;
+    dragPositionRef.current = undefined;
     setActivePoints([]);
+    setDragPosition(undefined);
   };
 
   const handleRelease = () => {
     const points = activePointsRef.current;
+    const dropped = dragPositionRef.current;
     cancelActive();
     if (!points || points.length === 0) return;
 
     if (drawing) {
       onCompleteStroke?.(points);
+      return;
+    }
+
+    if (dropped) {
+      onSelectPlacement?.(dropped.placementId);
+      onMovePlacement?.(dropped.placementId, dropped.x, dropped.y);
       return;
     }
 
@@ -132,9 +186,12 @@ export function DemoPageCanvas({
       onResponderMove={handleMove}
       onResponderRelease={handleRelease}
       onResponderTerminate={cancelActive}
-      onResponderTerminationRequest={() => !drawing}
+      onResponderTerminationRequest={() => !drawing && !dragRef.current}
       onStartShouldSetResponder={() => interactive}
-      style={[styles.page, drawing ? drawingSurfaceStyle : null]}
+      style={[
+        styles.page,
+        drawing || (selectedPlacementId && onMovePlacement) ? drawingSurfaceStyle : null,
+      ]}
       testID={testID}
     >
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -164,7 +221,11 @@ export function DemoPageCanvas({
                 <StickerGraphic
                   height={bounds.height}
                   key={placement.placementId}
-                  placement={placement}
+                  placement={
+                    dragPosition?.placementId === placement.placementId
+                      ? { ...placement, x: dragPosition.x, y: dragPosition.y }
+                      : placement
+                  }
                   selected={placement.placementId === selectedPlacementId}
                   width={bounds.width}
                 />
@@ -201,6 +262,39 @@ function StrokePath({ d }: { d: string }) {
   );
 }
 
+function StickerParts({ graphicKey }: { graphicKey: BundledStickerGraphicKey }) {
+  const parts = stickerGraphics[graphicKey];
+  return (
+    <>
+      {parts.map((part, index) => (
+        // Under-layer: a white paper edge for filled art, a dark edge for line art.
+        <Path
+          d={part.d}
+          fill="none"
+          key={`edge-${index}`}
+          stroke={part.fill === 'none' ? outlineColor : '#FFFFFF'}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={
+            part.fill === 'none' ? (part.strokeWidth ?? 0) + 5 : stickerBorderWidth
+          }
+        />
+      ))}
+      {parts.map((part, index) => (
+        <Path
+          d={part.d}
+          fill={part.fill}
+          key={`art-${index}`}
+          stroke={part.stroke}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={part.strokeWidth}
+        />
+      ))}
+    </>
+  );
+}
+
 function StickerGraphic({
   height,
   placement,
@@ -214,48 +308,54 @@ function StickerGraphic({
 }) {
   const definition = findBundledStickerDefinition(placement.stickerId);
   if (!definition) return null;
-  const size = Math.min(width, height) * stickerSizeRatio;
-  const transform = `translate(${placement.x * width} ${placement.y * height}) rotate(${placement.rotationDegrees}) scale(${placement.scale})`;
-  const shape = (stroke: string, strokeWidth: number) =>
-    definition.graphicKey === 'circle-v1' ? (
-      <Circle
-        cx={0}
-        cy={0}
-        fill="none"
-        r={size / 2}
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-      />
-    ) : (
-      <Rect
-        fill="none"
-        height={size}
-        stroke={stroke}
-        strokeWidth={strokeWidth}
-        width={size}
-        x={-size / 2}
-        y={-size / 2}
-      />
-    );
+  // Artwork is authored in a 100 unit box.
+  const unit = (Math.min(width, height) * stickerSizeRatio) / 100;
+  const transform = `translate(${placement.x * width} ${placement.y * height}) rotate(${placement.rotationDegrees}) scale(${placement.scale * unit})`;
 
   return (
     <G transform={transform}>
-      {shape(outlineColor, outlineWidth)}
-      {shape(penColor, penWidth)}
+      <StickerParts graphicKey={definition.graphicKey} />
       {selected ? (
         <Rect
           fill="none"
-          height={size * 1.5}
+          height={130}
+          rx={14}
           stroke={penColor}
-          strokeDasharray="6 6"
-          strokeWidth={2}
-          width={size * 1.5}
-          x={(-size * 1.5) / 2}
-          y={(-size * 1.5) / 2}
+          strokeDasharray="10 10"
+          strokeWidth={3}
+          width={130}
+          x={-65}
+          y={-65}
         />
       ) : null}
     </G>
   );
+}
+
+// Small still image of one Sticker, for the picker.
+export function StickerPreview({
+  graphicKey,
+  size = 40,
+}: {
+  graphicKey: BundledStickerGraphicKey;
+  size?: number;
+}) {
+  return (
+    <Svg accessible={false} height={size} viewBox="-60 -60 120 120" width={size}>
+      <StickerParts graphicKey={graphicKey} />
+    </Svg>
+  );
+}
+
+type DragPosition = { placementId: string; x: number; y: number };
+type DragStart = {
+  origin: { x: number; y: number };
+  placementId: string;
+  start: DoodlePoint;
+};
+
+function clampUnit(value: number) {
+  return Math.min(1, Math.max(0, value));
 }
 
 function findPlacementAt(
@@ -284,7 +384,7 @@ const styles = StyleSheet.create({
   page: {
     aspectRatio: 3 / 4,
     backgroundColor: demoColor.hairline,
-    borderRadius: 6,
+    borderRadius: ui.radius.photo,
     overflow: 'hidden',
     width: '100%',
   },

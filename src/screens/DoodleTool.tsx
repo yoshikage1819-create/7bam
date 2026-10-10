@@ -28,6 +28,7 @@ import {
   createLocalBundledStickerPlacementId,
   findBundledStickerDefinition,
   provisionalStickerPlacement,
+  type BundledStickerGraphicKey,
   type BundledStickerPlacement,
 } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
@@ -411,7 +412,7 @@ function BundledStickerGraphic({
   placement,
   width,
 }: {
-  graphicKey: 'circle-v1' | 'square-v1';
+  graphicKey: BundledStickerGraphicKey;
   height: number;
   placement: BundledStickerPlacement;
   width: number;

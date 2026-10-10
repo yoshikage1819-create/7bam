@@ -72,6 +72,7 @@ export type LocalDoodleHistoryAction =
   | { type: 'clear' }
   | { placement: BundledStickerPlacement; type: 'place-bundled-sticker' }
   | { placementId: string; type: 'move-bundled-sticker'; direction: 'up' | 'down' | 'left' | 'right' }
+  | { placementId: string; type: 'set-bundled-sticker-position'; x: number; y: number }
   | { placementId: string; type: 'scale-bundled-sticker'; direction: 'smaller' | 'larger' }
   | { placementId: string; type: 'rotate-bundled-sticker'; direction: 'left' | 'right' }
   | { placementId: string; type: 'move-bundled-sticker-z-order'; direction: 'backward' | 'forward' }
@@ -174,6 +175,8 @@ export function reduceLocalDoodleHistory(
       return placeBundledSticker(state, action.placement);
     case 'move-bundled-sticker':
       return moveBundledSticker(state, action.placementId, action.direction);
+    case 'set-bundled-sticker-position':
+      return setBundledStickerPosition(state, action.placementId, action.x, action.y);
     case 'scale-bundled-sticker':
       return scaleBundledSticker(state, action.placementId, action.direction);
     case 'rotate-bundled-sticker':
@@ -284,6 +287,18 @@ function moveBundledSticker(state: LocalDoodleHistoryState, placementId: string,
     const y = placement.y + delta.y;
     return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { ...placement, x, y } : undefined;
   });
+}
+
+// A drag ends as one committed position, so it is one Undo step.
+function setBundledStickerPosition(state: LocalDoodleHistoryState, placementId: string, x: number, y: number) {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return state;
+  const clampedX = Math.min(1, Math.max(0, x));
+  const clampedY = Math.min(1, Math.max(0, y));
+  return updateBundledStickerPlacement(state, placementId, (placement) =>
+    placement.x === clampedX && placement.y === clampedY
+      ? undefined
+      : { ...placement, x: clampedX, y: clampedY },
+  );
 }
 
 function scaleBundledSticker(state: LocalDoodleHistoryState, placementId: string, direction: 'smaller' | 'larger') {

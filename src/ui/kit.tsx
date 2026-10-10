@@ -1,0 +1,590 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  AccessibilityInfo,
+  Animated,
+  Easing,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+
+// Demo-only visual language. These values do not confirm a brand palette;
+// they sit on top of the provisional prototype tokens for the friends demo.
+export const ui = {
+  color: {
+    accent: '#FF5A3C',
+    accentSoft: '#FFE9E3',
+    canvas: '#F6F4EF',
+    hairline: '#E4E0D8',
+    ink: '#141414',
+    inkMuted: '#6B6862',
+    inkSoft: '#9A968E',
+    onInk: '#FFFFFF',
+    overlay: 'rgba(20, 20, 20, 0.55)',
+    skeleton: '#E9E5DC',
+    success: '#1F9D62',
+    surface: '#FFFFFF',
+    surfaceSunken: '#EEEAE2',
+  },
+  radius: { card: 22, chip: 999, photo: 16, sheet: 28, tile: 12 },
+  shadow: {
+    card: Platform.select<ViewStyle>({
+      default: {
+        elevation: 3,
+        shadowColor: '#000000',
+        shadowOffset: { height: 6, width: 0 },
+        shadowOpacity: 0.08,
+        shadowRadius: 16,
+      },
+      web: { boxShadow: '0 6px 24px rgba(20, 20, 20, 0.08)' } as ViewStyle,
+    }) as ViewStyle,
+    floating: Platform.select<ViewStyle>({
+      default: {
+        elevation: 8,
+        shadowColor: '#000000',
+        shadowOffset: { height: 10, width: 0 },
+        shadowOpacity: 0.16,
+        shadowRadius: 24,
+      },
+      web: { boxShadow: '0 10px 32px rgba(20, 20, 20, 0.18)' } as ViewStyle,
+    }) as ViewStyle,
+  },
+} as const;
+
+// Animated's native driver does not exist on web.
+const nativeDriver = Platform.OS !== 'web';
+
+export function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (active) setReduced(value);
+      })
+      .catch(() => undefined);
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduced);
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  return reduced;
+}
+
+// Pressable that springs slightly smaller while held.
+export function PressableScale({
+  children,
+  pressedScale = 0.96,
+  style,
+  ...rest
+}: Omit<PressableProps, 'children' | 'style'> & {
+  children: ReactNode;
+  pressedScale?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const animateTo = (toValue: number) => {
+    Animated.spring(scale, {
+      bounciness: 6,
+      speed: 40,
+      toValue,
+      useNativeDriver: nativeDriver,
+    }).start();
+  };
+  return (
+    <Pressable
+      {...rest}
+      onPressIn={(event) => {
+        if (!rest.disabled) animateTo(pressedScale);
+        rest.onPressIn?.(event);
+      }}
+      onPressOut={(event) => {
+        animateTo(1);
+        rest.onPressOut?.(event);
+      }}
+    >
+      <Animated.View style={[style, { transform: [{ scale }] }]}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+// Fades and lifts its children in once on mount. delay staggers lists.
+export function FadeInView({
+  children,
+  delay = 0,
+  distance = 12,
+  style,
+  testID,
+}: {
+  children: ReactNode;
+  delay?: number;
+  distance?: number;
+  style?: StyleProp<ViewStyle>;
+  testID?: string;
+}) {
+  const [progress] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      delay,
+      duration: 320,
+      easing: Easing.out(Easing.cubic),
+      toValue: 1,
+      useNativeDriver: nativeDriver,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [delay, progress]);
+  return (
+    <Animated.View
+      style={[
+        style,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({
+                inputRange: [0, 1],
+                outputRange: [distance, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+      testID={testID}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+// Scales in with a small overshoot, for badges and completion marks.
+export function PopInView({
+  children,
+  delay = 0,
+  style,
+}: {
+  children: ReactNode;
+  delay?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const [progress] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.spring(progress, {
+      bounciness: 12,
+      delay,
+      speed: 14,
+      toValue: 1,
+      useNativeDriver: nativeDriver,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [delay, progress]);
+  return (
+    <Animated.View style={[style, { opacity: progress, transform: [{ scale: progress }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+// Softly pulsing placeholder block shown while content loads.
+export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
+  const [pulse] = useState(() => new Animated.Value(0.55));
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          duration: 700,
+          easing: Easing.inOut(Easing.quad),
+          toValue: 1,
+          useNativeDriver: nativeDriver,
+        }),
+        Animated.timing(pulse, {
+          duration: 700,
+          easing: Easing.inOut(Easing.quad),
+          toValue: 0.55,
+          useNativeDriver: nativeDriver,
+        }),
+      ]),
+    );
+    animation.start();
+    return () => animation.stop();
+  }, [pulse]);
+  return (
+    <Animated.View
+      accessible={false}
+      style={[styles.skeleton, style, { opacity: pulse }]}
+    />
+  );
+}
+
+const avatarColors = ['#FF8A65', '#4DB6AC', '#7986CB', '#F06292', '#FFB74D', '#64B5F6', '#81C784', '#BA68C8'];
+
+export function avatarColorFor(seed: string): string {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+  }
+  return avatarColors[hash % avatarColors.length];
+}
+
+export function avatarInitial(name: string): string {
+  const trimmed = name.trim();
+  return trimmed ? Array.from(trimmed)[0].toUpperCase() : '?';
+}
+
+// Colored circle with the first character of a name. Decorative by default:
+// the name itself is expected to be shown or announced next to it.
+export function Avatar({
+  name,
+  seed,
+  size = 36,
+  style,
+}: {
+  name: string;
+  seed?: string;
+  size?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View
+      accessible={false}
+      style={[
+        styles.avatar,
+        {
+          backgroundColor: avatarColorFor(seed ?? name),
+          borderRadius: size / 2,
+          height: size,
+          width: size,
+        },
+        style,
+      ]}
+    >
+      <Text style={[styles.avatarLabel, { fontSize: size * 0.44, lineHeight: size * 0.6 }]}>
+        {avatarInitial(name)}
+      </Text>
+    </View>
+  );
+}
+
+// Overlapping avatars for a member list, with a "+N" overflow chip.
+export function AvatarStack({
+  max = 5,
+  members,
+  size = 32,
+}: {
+  max?: number;
+  members: readonly { id: string; name: string }[];
+  size?: number;
+}) {
+  const shown = members.slice(0, max);
+  const rest = members.length - shown.length;
+  return (
+    <View accessible={false} style={styles.avatarStack}>
+      {shown.map((member, index) => (
+        <Avatar
+          key={member.id}
+          name={member.name}
+          seed={member.id}
+          size={size}
+          style={[styles.avatarRing, index > 0 ? { marginLeft: -size * 0.28 } : null]}
+        />
+      ))}
+      {rest > 0 ? (
+        <View
+          style={[
+            styles.avatar,
+            styles.avatarRing,
+            styles.avatarOverflow,
+            { borderRadius: size / 2, height: size, marginLeft: -size * 0.28, width: size },
+          ]}
+        >
+          <Text style={[styles.avatarOverflowLabel, { fontSize: size * 0.36 }]}>+{rest}</Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// Small rounded label, e.g. a status or a count.
+export function Chip({
+  label,
+  tone = 'neutral',
+}: {
+  label: string;
+  tone?: 'accent' | 'ink' | 'neutral' | 'success';
+}) {
+  return (
+    <View
+      style={[
+        styles.chip,
+        tone === 'accent' ? styles.chipAccent : null,
+        tone === 'ink' ? styles.chipInk : null,
+        tone === 'success' ? styles.chipSuccess : null,
+      ]}
+    >
+      <Text
+        style={[
+          styles.chipLabel,
+          tone === 'accent' ? styles.chipLabelAccent : null,
+          tone === 'ink' || tone === 'success' ? styles.chipLabelOnDark : null,
+        ]}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// Story-style segmented position bar for a paged reader.
+export function ProgressSegments({
+  count,
+  current,
+  light = false,
+}: {
+  count: number;
+  current: number;
+  light?: boolean;
+}) {
+  return (
+    <View accessible={false} style={styles.segments}>
+      {Array.from({ length: count }, (_, index) => (
+        <View
+          key={index}
+          style={[
+            styles.segment,
+            light ? styles.segmentLight : null,
+            index <= current ? (light ? styles.segmentLightOn : styles.segmentOn) : null,
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+// Thin animated bar, e.g. "3 of 5 members posted".
+export function ProgressBar({ ratio }: { ratio: number }) {
+  const clamped = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
+  const [value] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.timing(value, {
+      duration: 500,
+      easing: Easing.out(Easing.cubic),
+      toValue: clamped,
+      useNativeDriver: false,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [clamped, value]);
+  return (
+    <View accessible={false} style={styles.progressTrack}>
+      <Animated.View
+        style={[
+          styles.progressFill,
+          { width: value.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) },
+        ]}
+      />
+    </View>
+  );
+}
+
+type ConfettiPiece = {
+  color: string;
+  delay: number;
+  drift: number;
+  left: number;
+  rotate: number;
+  size: number;
+};
+
+const confettiColors = ['#FF5A3C', '#FFC53D', '#3DB8FF', '#7C5CFF', '#1F9D62', '#FF7AB6'];
+
+function createConfettiPieces(count: number): ConfettiPiece[] {
+  return Array.from({ length: count }, (_, index) => ({
+    color: confettiColors[index % confettiColors.length],
+    delay: Math.random() * 350,
+    drift: (Math.random() - 0.5) * 120,
+    left: Math.random() * 100,
+    rotate: 180 + Math.random() * 540,
+    size: 6 + Math.random() * 6,
+  }));
+}
+
+// One short burst of falling paper, for the moment a ZINE is completed.
+// Renders nothing when the user prefers reduced motion.
+export function Confetti({ count = 28 }: { count?: number }) {
+  const reduced = useReducedMotion();
+  const [pieces] = useState(() => createConfettiPieces(count));
+  const [progress] = useState(() => new Animated.Value(0));
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const animation = Animated.timing(progress, {
+      duration: 2200,
+      easing: Easing.out(Easing.quad),
+      toValue: 1,
+      useNativeDriver: nativeDriver,
+    });
+    animation.start(({ finished }) => {
+      if (finished) setDone(true);
+    });
+    return () => animation.stop();
+  }, [progress]);
+  if (reduced || done) return null;
+  return (
+    <View accessible={false} pointerEvents="none" style={StyleSheet.absoluteFill}>
+      {pieces.map((piece, index) => {
+        const start = piece.delay / 2200;
+        return (
+          <Animated.View
+            key={index}
+            style={[
+              styles.confetti,
+              {
+                backgroundColor: piece.color,
+                height: piece.size * 1.6,
+                left: `${piece.left}%`,
+                opacity: progress.interpolate({
+                  extrapolate: 'clamp',
+                  inputRange: [start, start + 0.05, 0.85, 1],
+                  outputRange: [0, 1, 1, 0],
+                }),
+                transform: [
+                  {
+                    translateY: progress.interpolate({
+                      extrapolate: 'clamp',
+                      inputRange: [start, 1],
+                      outputRange: [-20, 620],
+                    }),
+                  },
+                  {
+                    translateX: progress.interpolate({
+                      extrapolate: 'clamp',
+                      inputRange: [start, 1],
+                      outputRange: [0, piece.drift],
+                    }),
+                  },
+                  {
+                    rotate: progress.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ['0deg', `${piece.rotate}deg`],
+                    }),
+                  },
+                ],
+                width: piece.size,
+              },
+            ]}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+// Short message that slides up from the bottom and removes itself.
+export function Toast({
+  message,
+  onDone,
+  testID,
+}: {
+  message: string;
+  onDone: () => void;
+  testID?: string;
+}) {
+  const [progress] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const animation = Animated.sequence([
+      Animated.timing(progress, {
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+        toValue: 1,
+        useNativeDriver: nativeDriver,
+      }),
+      Animated.delay(2200),
+      Animated.timing(progress, {
+        duration: 220,
+        toValue: 0,
+        useNativeDriver: nativeDriver,
+      }),
+    ]);
+    animation.start(({ finished }) => {
+      if (finished) onDone();
+    });
+    return () => animation.stop();
+    // The toast runs once per message; onDone identity must not restart it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [message, progress]);
+  return (
+    <Animated.View
+      accessibilityLiveRegion="polite"
+      accessibilityRole="text"
+      pointerEvents="none"
+      style={[
+        styles.toast,
+        {
+          opacity: progress,
+          transform: [
+            {
+              translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }),
+            },
+          ],
+        },
+      ]}
+      testID={testID}
+    >
+      <Text style={styles.toastLabel}>{message}</Text>
+    </Animated.View>
+  );
+}
+
+const styles = StyleSheet.create({
+  avatar: { alignItems: 'center', justifyContent: 'center' },
+  avatarLabel: { color: ui.color.onInk, fontWeight: '700' },
+  avatarOverflow: { backgroundColor: ui.color.surfaceSunken },
+  avatarOverflowLabel: { color: ui.color.inkMuted, fontWeight: '700' },
+  avatarRing: { borderColor: ui.color.surface, borderWidth: 2 },
+  avatarStack: { alignItems: 'center', flexDirection: 'row' },
+  chip: {
+    alignSelf: 'flex-start',
+    backgroundColor: ui.color.surfaceSunken,
+    borderRadius: ui.radius.chip,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  chipAccent: { backgroundColor: ui.color.accentSoft },
+  chipInk: { backgroundColor: ui.color.ink },
+  chipLabel: { color: ui.color.inkMuted, fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  chipLabelAccent: { color: ui.color.accent },
+  chipLabelOnDark: { color: ui.color.onInk },
+  chipSuccess: { backgroundColor: ui.color.success },
+  confetti: { borderRadius: 2, position: 'absolute', top: 0 },
+  progressFill: { backgroundColor: ui.color.accent, borderRadius: 3, height: 6 },
+  progressTrack: {
+    backgroundColor: ui.color.surfaceSunken,
+    borderRadius: 3,
+    height: 6,
+    overflow: 'hidden',
+    width: '100%',
+  },
+  segment: { backgroundColor: ui.color.hairline, borderRadius: 2, flex: 1, height: 3 },
+  segmentLight: { backgroundColor: 'rgba(255, 255, 255, 0.35)' },
+  segmentLightOn: { backgroundColor: '#FFFFFF' },
+  segmentOn: { backgroundColor: ui.color.ink },
+  segments: { flexDirection: 'row', gap: 4, width: '100%' },
+  skeleton: { backgroundColor: ui.color.skeleton, borderRadius: ui.radius.tile },
+  toast: {
+    alignSelf: 'center',
+    backgroundColor: ui.color.ink,
+    borderRadius: ui.radius.chip,
+    bottom: 88,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    position: 'absolute',
+    ...ui.shadow.floating,
+  },
+  toastLabel: { color: ui.color.onInk, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+});
