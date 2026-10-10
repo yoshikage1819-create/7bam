@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import Svg, { G, Path, Rect } from 'react-native-svg';
 
+import { compactStrokePoints } from '../doodle/compactStroke';
 import { normalizePagePoint, type DoodlePoint } from '../doodle/strokeSchema';
 import { pointsToSmoothSvgPath } from '../doodle/svgPath';
 import { stickerGraphics } from '../stickers/stickerGraphics';
@@ -200,7 +201,7 @@ export function DemoPageCanvas({
     if (!points || points.length === 0) return;
 
     if (drawing) {
-      onCompleteStroke?.(points);
+      onCompleteStroke?.(compactStrokePoints(points));
       return;
     }
 

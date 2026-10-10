@@ -190,3 +190,23 @@ test('every bundled Sticker has fixed artwork and a display name', async () => {
   }
   assert.equal(Object.keys(stickerGraphics).length, bundledStickerCatalog.length);
 });
+
+test('a finished stroke is compacted without losing its ends or its validity', async () => {
+  const { compactStrokePoints } = await import('../src/doodle/compactStroke.ts');
+  const { validateDoodlePoints } = await import('../src/doodle/strokeSchema.ts');
+  const raw = Array.from({ length: 200 }, (_, order) => ({
+    order,
+    x: 0.1 + order * 0.0005123456789,
+    y: 0.2 + Math.sin(order / 10) * 0.00030001,
+  }));
+  const compact = compactStrokePoints(raw);
+  assert.ok(compact.length < raw.length / 4);
+  assert.ok(compact.length >= 2);
+  assert.equal(validateDoodlePoints(compact), true);
+  assert.deepEqual(compact.map((point) => point.order), compact.map((_, index) => index));
+  assert.equal(compact[0].x, 0.1);
+  assert.equal(compact[compact.length - 1].x, Math.round(raw[199].x * 10000) / 10000);
+  assert.ok(compact.every((point) => String(point.x).length <= 6 && String(point.y).length <= 6));
+  assert.deepEqual(compactStrokePoints([{ order: 0, x: 0.123456, y: 0.5 }]), [{ order: 0, x: 0.1235, y: 0.5 }]);
+  assert.deepEqual(compactStrokePoints([]), []);
+});

@@ -577,9 +577,24 @@ BEGIN
   END IF;
   IF p_decoration IS NULL
     OR pg_catalog.jsonb_typeof(p_decoration) <> 'object'
-    OR pg_catalog.octet_length(p_decoration::text) > 300000
+    OR pg_catalog.octet_length(p_decoration::text) > 1000000
   THEN
     RAISE EXCEPTION 'INVALID_INPUT';
+  END IF;
+  -- Shape only: exactly the two layers a Page has, with bounded counts. The
+  -- client still validates every field when it reads a Page back.
+  IF NOT (p_decoration ?& ARRAY['bundledStickerPlacements', 'doodleLayer'])
+    OR (SELECT pg_catalog.count(*) FROM pg_catalog.jsonb_object_keys(p_decoration)) <> 2
+    OR pg_catalog.jsonb_typeof(p_decoration -> 'bundledStickerPlacements') <> 'array'
+    OR pg_catalog.jsonb_typeof(p_decoration -> 'doodleLayer') <> 'object'
+    OR pg_catalog.jsonb_typeof(p_decoration -> 'doodleLayer' -> 'strokes') IS DISTINCT FROM 'array'
+  THEN
+    RAISE EXCEPTION 'INVALID_INPUT';
+  END IF;
+  IF pg_catalog.jsonb_array_length(p_decoration -> 'bundledStickerPlacements') > 200
+    OR pg_catalog.jsonb_array_length(p_decoration -> 'doodleLayer' -> 'strokes') > 2000
+  THEN
+    RAISE EXCEPTION 'LIMIT_REACHED';
   END IF;
 
   SELECT status INTO v_status FROM public.zines WHERE id = v_page.zine_id FOR UPDATE;
