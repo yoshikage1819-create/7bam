@@ -494,8 +494,10 @@ export function PostTile({
   url: string | undefined;
 }) {
   const kindLabel = post.kind === 'theme' ? 'Theme' : 'Other';
-  const caption = authorName ? `${authorName}・${kindLabel}` : kindLabel;
-  const label = `${formatMonthDay(post.localDate)}の写真、${caption}`;
+  // The tile is narrow: the name alone is shown, the kind is read out.
+  const caption = authorName ?? kindLabel;
+  const spokenCaption = authorName ? `${authorName}・${kindLabel}` : kindLabel;
+  const label = `${formatMonthDay(post.localDate)}の写真、${spokenCaption}`;
   const selectable = Boolean(onPress) && !disabled;
   const content: ReactNode = (
     <View

@@ -594,14 +594,14 @@ function PageSession({
                 >
                   {(
                     [
-                      ['←', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
-                      ['↑', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
-                      ['↓', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
-                      ['→', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
+                      ['左', 'Stickerを左へ', { direction: 'left', type: 'move-bundled-sticker' }],
+                      ['上', 'Stickerを上へ', { direction: 'up', type: 'move-bundled-sticker' }],
+                      ['下', 'Stickerを下へ', { direction: 'down', type: 'move-bundled-sticker' }],
+                      ['右', 'Stickerを右へ', { direction: 'right', type: 'move-bundled-sticker' }],
                       ['大きく', 'Stickerを大きく', { direction: 'larger', type: 'scale-bundled-sticker' }],
                       ['小さく', 'Stickerを小さく', { direction: 'smaller', type: 'scale-bundled-sticker' }],
-                      ['↺', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
-                      ['↻', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
+                      ['左回り', 'Stickerを左に回す', { direction: 'left', type: 'rotate-bundled-sticker' }],
+                      ['右回り', 'Stickerを右に回す', { direction: 'right', type: 'rotate-bundled-sticker' }],
                     ] as const
                   ).map(([label, hint, action]) => (
                     <DemoButton
@@ -657,7 +657,7 @@ function PageSession({
 
             {selectedPlacement ? (
               <Text style={demoStyles.dockHint}>
-                指で動かせます。2本の指で大きさと向きも変えられます。
+                指で移動、2本指で大きさと向きを変えられます。
               </Text>
             ) : drawing ? (
               <Text style={demoStyles.dockHint}>

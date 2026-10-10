@@ -137,7 +137,7 @@ export function JoinScreen({
       </FadeInView>
       <FadeInView delay={60}>
         <Text accessibilityRole="header" style={groupStyles.onboardHeadline}>
-          グループに招待されています
+          招待が届いています
         </Text>
         <Text style={groupStyles.onboardBody}>ニックネームを決めて、参加してください。</Text>
       </FadeInView>
