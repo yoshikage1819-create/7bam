@@ -565,24 +565,12 @@ export function PhotosTab({
       {selected.length > 0 ? (
         <FadeInView distance={16} style={groupStyles.actionDock}>
           <View style={groupStyles.actionBar} testID="group-photos-actions">
-            <Text accessibilityLiveRegion="polite" style={groupStyles.actionCount}>
-              {selected.length}枚えらんでいます
-              {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
-            </Text>
-            {message ? (
-              <DemoNotice role="alert" testID="group-photos-error-message">
-                {message}
-              </DemoNotice>
-            ) : null}
-            <View style={demoStyles.row}>
-              <DemoButton
-                disabled={creating}
-                icon="book"
-                label={creating ? 'ZINEを作っています' : 'この順でZINEを作る'}
-                onPress={createZine}
-                testID="group-photos-create-zine"
-                variant="primary"
-              />
+            {/* One compact row for the count and "start over" keeps the grid visible. */}
+            <View style={photoSheet.head}>
+              <Text accessibilityLiveRegion="polite" style={[groupStyles.actionCount, photoSheet.count]}>
+                {selected.length}枚えらんでいます
+                {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
+              </Text>
               <DemoButton
                 disabled={creating}
                 label="えらびなおす"
@@ -591,6 +579,19 @@ export function PhotosTab({
                 variant="quiet"
               />
             </View>
+            {message ? (
+              <DemoNotice role="alert" testID="group-photos-error-message">
+                {message}
+              </DemoNotice>
+            ) : null}
+            <DemoButton
+              disabled={creating}
+              icon="book"
+              label={creating ? 'ZINEを作っています' : 'この順でZINEを作る'}
+              onPress={createZine}
+              testID="group-photos-create-zine"
+              variant="primary"
+            />
           </View>
         </FadeInView>
       ) : null}
@@ -1082,4 +1083,9 @@ export function GroupReader({
 const readerTapZone = StyleSheet.create({
   left: { bottom: 0, left: 0, position: 'absolute', top: 0, width: '50%' },
   right: { bottom: 0, position: 'absolute', right: 0, top: 0, width: '50%' },
+});
+
+const photoSheet = StyleSheet.create({
+  count: { flex: 1 },
+  head: { alignItems: 'center', flexDirection: 'row', gap: 8 },
 });
