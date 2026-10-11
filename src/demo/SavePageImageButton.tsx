@@ -132,11 +132,10 @@ export function SavePageImageButton({
 }
 
 const styles = StyleSheet.create({
-  message: { color: ui.color.ink, fontSize: 14, lineHeight: 20, marginTop: 8, textAlign: 'center' },
+  message: { color: ui.color.ink, ...ui.type.callout, marginTop: 8, textAlign: 'center' },
   note: {
     color: ui.color.inkMuted,
-    fontSize: 12,
-    lineHeight: 18,
+    ...ui.type.caption,
     marginTop: 8,
     textAlign: 'center',
   },

@@ -253,7 +253,7 @@ export function DemoEditor({
         <View style={demoStyles.section}>
           {confirmingComplete ? (
             <View style={demoStyles.card} testID="demo-editor-complete-confirm">
-              <Text style={demoStyles.title}>このZINEを完成させますか？</Text>
+              <Text style={styles.confirmTitle}>このZINEを完成させますか？</Text>
               <Text style={demoStyles.body}>
                 完成させると、このZINEはもう編集できません。
               </Text>
@@ -425,10 +425,11 @@ export function DemoEditor({
   );
 }
 
-const { space, type } = prototypeTokens;
+const { space } = prototypeTokens;
 
 const styles = StyleSheet.create({
   canvasFit: { alignSelf: 'center' },
+  confirmTitle: { color: demoColor.textPrimary, ...ui.type.title },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   scroll: { flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
@@ -437,12 +438,9 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 48,
     minWidth: 0,
-    fontFamily: ui.font.display,
     paddingVertical: space.xs,
-    ...type.stateTitle,
-    fontSize: 22,
-    lineHeight: 30,
+    ...ui.type.title,
   },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
-  pageLabel: { color: demoColor.textPrimary, ...type.body },
+  pageLabel: { color: demoColor.textPrimary, ...ui.type.captionStrong },
 });

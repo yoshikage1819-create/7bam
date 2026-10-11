@@ -279,10 +279,8 @@ export function StartScreen({
 
 const onboardStyles = StyleSheet.create({
   browserNote: {
+    ...ui.type.callout,
     color: ui.color.inkMuted,
-    fontSize: 14,
-    fontWeight: '400',
-    lineHeight: 20,
     marginTop: 10,
   },
   // The three steps are plain lines between hairlines.
@@ -297,18 +295,16 @@ const onboardStyles = StyleSheet.create({
   stepIcon: { alignItems: 'center', justifyContent: 'center', width: 24 },
   steps: { marginTop: 24 },
   stepText: {
+    ...ui.type.bodyStrong,
     color: ui.color.ink,
     flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 20,
   },
   wordmark: {
+    ...ui.type.largeTitle,
     color: ui.color.ink,
-    fontSize: 44,
-    fontWeight: '800',
-    letterSpacing: -1.5,
-    lineHeight: 50,
+    // The wordmark is a mark, not the hero: heavier than a title, below the Theme.
+    fontSize: 34,
+    lineHeight: 38,
   },
   wordmarkDot: {
     backgroundColor: ui.color.accent,

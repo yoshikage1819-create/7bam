@@ -1047,13 +1047,7 @@ const styles = StyleSheet.create({
     marginTop: space.lg,
     paddingTop: space.lg,
   },
-  approvalTitle: {
-    color: demoColor.textPrimary,
-    fontFamily: ui.font.display,
-    fontSize: 20,
-    fontWeight: '700',
-    lineHeight: 28,
-  },
+  approvalTitle: { color: demoColor.textPrimary, ...ui.type.title },
   canvasFit: { alignSelf: 'center' },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   root: { backgroundColor: ui.color.canvas, flex: 1 },
@@ -1062,10 +1056,7 @@ const styles = StyleSheet.create({
   title: {
     color: demoColor.textPrimary,
     flex: 1,
-    fontFamily: ui.font.display,
-    fontSize: 22,
-    fontWeight: '700',
-    lineHeight: 30,
+    ...ui.type.title,
     minWidth: 0,
   },
 });

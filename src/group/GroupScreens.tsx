@@ -225,7 +225,7 @@ export function TodayTab({
   const soloGroup = members.length === 1;
   const progressRatio =
     progress.memberCount > 0 ? progress.postedCount / progress.memberCount : 0;
-  const themeSize = posterThemeSize(theme.title);
+  const themeType = posterThemeType(theme.title);
   // The preview shrinks on a short screen so the post button stays in view.
   const previewWidth = Math.max(
     160,
@@ -443,10 +443,7 @@ export function TodayTab({
           <Text style={groupStyles.heroDate}>{formatMonthDay(today)}</Text>
           <Text
             accessibilityRole="header"
-            style={[
-              groupStyles.heroTitle,
-              { fontSize: themeSize, lineHeight: Math.round(themeSize * 1.3) },
-            ]}
+            style={[groupStyles.heroTitle, themeType]}
           >
             {theme.title}
           </Text>
@@ -463,12 +460,12 @@ export function TodayTab({
 
 // The Theme is set large like a poster title; longer Themes step down so the
 // whole word always fits on screen.
-function posterThemeSize(title: string) {
+function posterThemeType(title: string) {
   const length = Array.from(title).length;
-  if (length <= 4) return 60;
-  if (length <= 6) return 50;
-  if (length <= 10) return 42;
-  return 34;
+  if (length <= 4) return ui.type.hero;
+  if (length <= 6) return ui.type.heroMedium;
+  if (length <= 10) return ui.type.heroSmall;
+  return ui.type.largeTitle;
 }
 
 // ---------------------------------------------------------------------------

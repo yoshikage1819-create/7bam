@@ -89,10 +89,14 @@ function buildCreateZineAction(photoIds: readonly string[]) {
 
 // Largest Theme size that still fits on one line, within the poster range.
 // Longer titles step down; the lowest size lets them wrap.
-function posterThemeFontSize(title: string, windowWidth: number) {
+function posterThemeType(title: string, windowWidth: number) {
   const lineWidth = (Math.min(windowWidth, 520) - 48) * 0.96;
   const length = Math.max(1, Array.from(title).length);
-  return Math.max(32, Math.min(60, Math.floor(lineWidth / length)));
+  const fitted = Math.floor(lineWidth / length);
+  if (fitted >= ui.type.hero.fontSize) return ui.type.hero;
+  if (fitted >= ui.type.heroMedium.fontSize) return ui.type.heroMedium;
+  if (fitted >= ui.type.heroSmall.fontSize) return ui.type.heroSmall;
+  return ui.type.largeTitle;
 }
 
 // Width of a 3:4 photo that leaves room for the title and the actions.
@@ -421,7 +425,7 @@ function Today({
   const screenSize = useWindowDimensions();
   // Before the first post the Theme is the poster; afterwards it steps back.
   const poster = !pendingUri && !hasThemePost;
-  const themeFontSize = poster ? posterThemeFontSize(theme.title, screenSize.width) : 30;
+  const themeType = poster ? posterThemeType(theme.title, screenSize.width) : ui.type.largeTitle;
   const photoWidth = fittedPhotoWidth(screenSize);
 
   const choose = () => {
@@ -483,10 +487,7 @@ function Today({
             accessibilityRole="header"
             style={[
               styles.heroTitle,
-              {
-                fontSize: themeFontSize,
-                lineHeight: Math.round(themeFontSize * 1.25),
-              },
+              themeType,
               poster ? styles.centerText : null,
             ]}
           >
@@ -1085,7 +1086,7 @@ function PhotoTile({
   );
 }
 
-const { space, type } = prototypeTokens;
+const { space } = prototypeTokens;
 
 const styles = StyleSheet.create({
   body: { flex: 1 },
@@ -1093,31 +1094,12 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   fullWidth: { marginTop: space.md, width: '100%' },
   stack: { gap: space.sm, marginTop: space.md },
-  screenTitle: {
-    color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 32,
-    fontWeight: '700',
-    letterSpacing: -0.5,
-    lineHeight: 40,
-  },
+  screenTitle: { color: ui.color.ink, ...ui.type.largeTitle },
   welcomeContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: space.xl },
-  wordmark: {
-    color: ui.color.ink,
-    fontSize: 64,
-    fontWeight: '800',
-    letterSpacing: -2,
-    lineHeight: 72,
-  },
-  welcomeContext: { color: ui.color.inkMuted, ...type.context },
+  wordmark: { color: ui.color.ink, ...ui.type.largeTitle, fontSize: 34, lineHeight: 38 },
+  welcomeContext: { color: ui.color.inkMuted, ...ui.type.captionStrong },
   welcomeSection: { marginTop: space.lg },
-  welcomeTagline: {
-    color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 26,
-    fontWeight: '700',
-    lineHeight: 36,
-  },
+  welcomeTagline: { color: ui.color.ink, ...ui.type.largeTitle },
   nameInput: {
     backgroundColor: ui.color.canvas,
     borderColor: ui.color.hairline,
@@ -1128,12 +1110,13 @@ const styles = StyleSheet.create({
     marginTop: space.xs,
     minHeight: 56,
     paddingHorizontal: 18,
-    ...type.body,
-    fontSize: 17,
+    ...ui.type.body,
+    fontSize: 16,
+    lineHeight: 22,
   },
   nameInputFocused: { borderColor: ui.color.ink },
   userRow: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
-  userName: { color: ui.color.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  userName: { color: ui.color.ink, ...ui.type.bodyStrong },
   todayContent: { flexGrow: 1 },
   hero: { marginTop: space.lg },
   // Before the first post: the Theme fills the screen like a poster.
@@ -1143,12 +1126,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: space.xl,
   },
-  heroDate: { color: ui.color.inkMuted, ...type.context },
+  heroDate: { color: ui.color.inkMuted, ...ui.type.captionStrong },
   heroTitle: {
     color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontWeight: '700',
-    letterSpacing: -0.5,
     marginBottom: space.xs,
     marginTop: space.sm,
   },
@@ -1162,7 +1142,7 @@ const styles = StyleSheet.create({
   },
   preparing: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginTop: space.md },
   confirmRow: { alignItems: 'center', flexDirection: 'row', gap: space.xs, marginTop: space.md },
-  confirmLabel: { color: ui.color.ink, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  confirmLabel: { color: ui.color.ink, ...ui.type.captionStrong },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1180,13 +1160,7 @@ const styles = StyleSheet.create({
   },
   tileSelected: { borderColor: ui.color.ink, borderWidth: 3 },
   tileDisabled: { opacity: 0.4 },
-  tileKind: {
-    color: ui.color.inkMuted,
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 16,
-    marginTop: 4,
-  },
+  tileKind: { color: ui.color.inkMuted, ...ui.type.captionStrong, marginTop: 4 },
   tileBadge: {
     alignItems: 'center',
     backgroundColor: ui.color.ink,
@@ -1200,7 +1174,7 @@ const styles = StyleSheet.create({
     top: 6,
     width: 28,
   },
-  tileBadgeLabel: { color: ui.color.onInk, fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  tileBadgeLabel: { color: ui.color.onInk, ...ui.type.captionStrong },
   actionBarWrap: {
     alignSelf: 'center',
     maxWidth: 520,
@@ -1223,7 +1197,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingLeft: space.xs,
   },
-  actionCount: { color: ui.color.ink, flexShrink: 1, fontSize: 15, fontWeight: '700', lineHeight: 22 },
+  actionCount: { color: ui.color.ink, flexShrink: 1, ...ui.type.bodyStrong },
   empty: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.md },
   emptyCircle: {
     alignItems: 'center',
@@ -1237,11 +1211,11 @@ const styles = StyleSheet.create({
     color: ui.color.inkMuted,
     marginTop: space.md,
     textAlign: 'center',
-    ...type.body,
+    ...ui.type.body,
   },
   emptyAction: { marginTop: space.md },
   footer: { alignItems: 'center', marginTop: space.xl, paddingTop: space.md },
-  footerNote: { color: ui.color.inkMuted, textAlign: 'center', ...type.context },
+  footerNote: { color: ui.color.inkMuted, textAlign: 'center', ...ui.type.caption },
   zineItem: { marginTop: 0 },
   // Rows are told apart by a hairline, not by cards.
   zineCard: {
@@ -1259,15 +1233,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   zineText: { flex: 1, gap: 4 },
-  zineTitle: {
-    color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 20,
-    fontWeight: '700',
-    lineHeight: 28,
-  },
+  zineTitle: { color: ui.color.ink, ...ui.type.headline },
   zineStatus: { alignItems: 'center', flexDirection: 'row', gap: 4 },
-  zineStatusLabel: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  zineStatusLabel: { color: ui.color.inkMuted, ...ui.type.captionStrong },
   readerScreen: { backgroundColor: ui.color.canvas, flex: 1, overflow: 'hidden' },
   readerContent: { paddingBottom: space.xl, paddingTop: space.xs },
   // Back stays in the same place however far the page is scrolled.
@@ -1290,10 +1258,7 @@ const styles = StyleSheet.create({
   readerTitle: {
     color: ui.color.ink,
     flex: 1,
-    fontFamily: ui.font.display,
-    fontSize: 20,
-    fontWeight: '700',
-    lineHeight: 28,
+    ...ui.type.title,
   },
   readerPage: {
     borderRadius: ui.radius.photo,
@@ -1304,7 +1269,7 @@ const styles = StyleSheet.create({
   tapZoneLeft: { bottom: 0, left: 0, position: 'absolute', top: 0, width: '50%' },
   tapZoneRight: { bottom: 0, position: 'absolute', right: 0, top: 0, width: '50%' },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
-  pageLabel: { color: ui.color.ink, ...type.body, fontWeight: '700' },
+  pageLabel: { color: ui.color.ink, ...ui.type.captionStrong },
   tabBarSurface: {
     backgroundColor: ui.color.canvas,
     borderTopColor: ui.color.hairline,
@@ -1326,6 +1291,6 @@ const styles = StyleSheet.create({
     minHeight: 56,
     minWidth: 88,
   },
-  tabLabel: { color: ui.color.inkMuted, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  tabLabel: { color: ui.color.inkMuted, ...ui.type.micro },
   tabLabelSelected: { color: ui.color.ink, fontWeight: '800' },
 });

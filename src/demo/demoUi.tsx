@@ -5,7 +5,7 @@ import { prototypeTokens } from '../theme/tokens';
 import { Icon, type IconName } from '../ui/icons';
 import { PressableScale, ui } from '../ui/kit';
 
-const { space, type } = prototypeTokens;
+const { space } = prototypeTokens;
 
 // The friends demo uses the demo visual language from src/ui/kit instead of
 // the provisional prototype surface colors.
@@ -178,15 +178,10 @@ export const demoStyles = StyleSheet.create({
     paddingTop: space.lg,
     width: '100%',
   },
-  context: { color: color.textSecondary, ...type.context },
-  title: { color: color.textPrimary, fontFamily: ui.font.display, ...type.stateTitle },
-  themeTitle: {
-    color: color.textPrimary,
-    fontFamily: ui.font.display,
-    marginTop: space.sm,
-    ...type.theme,
-  },
-  body: { color: color.textSecondary, marginTop: space.sm, ...type.body },
+  context: { color: color.textSecondary, ...ui.type.captionStrong },
+  title: { color: color.textPrimary, ...ui.type.largeTitle },
+  themeTitle: { color: color.textPrimary, marginTop: space.sm, ...ui.type.hero },
+  body: { color: color.textSecondary, marginTop: space.sm, ...ui.type.body },
   section: { marginTop: space.lg },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.md },
   card: {
@@ -214,7 +209,7 @@ export const demoStyles = StyleSheet.create({
   },
   dockToolbar: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
   dockSpacer: { flex: 1 },
-  dockHint: { color: color.textSecondary, ...type.context, fontWeight: '400' },
+  dockHint: { color: color.textSecondary, ...ui.type.caption },
   dockStickerControls: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
   dockStickerButtons: { flex: 1, minWidth: 0 },
   dockStickerButtonsContent: { alignItems: 'center', gap: space.xs, paddingRight: space.md },
@@ -247,7 +242,7 @@ const styles = StyleSheet.create({
   buttonPrimary: { backgroundColor: color.actionPrimary, borderColor: color.actionPrimary },
   buttonQuiet: { backgroundColor: 'transparent', borderColor: 'transparent' },
   buttonDisabled: { opacity: 0.35 },
-  buttonLabel: { color: color.textPrimary, fontSize: 15, fontWeight: '700', lineHeight: 22 },
+  buttonLabel: { color: color.textPrimary, ...ui.type.button },
   buttonLabelPrimary: { color: color.onActionPrimary },
   iconButton: {
     alignItems: 'center',
@@ -266,5 +261,5 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     padding: space.md,
   },
-  noticeText: { color: color.textPrimary, ...type.body },
+  noticeText: { color: color.textPrimary, ...ui.type.callout },
 });

@@ -383,3 +383,53 @@ function sameJson(left: unknown, right: unknown): boolean {
   }
   return true;
 }
+
+// Milliseconds until the Group's local day ends (the next local midnight in
+// its fixed timezone). The Server decides which day a post belongs to; this
+// is only for showing how much of today is left.
+export function msLeftInGroupDay(nowMs: number, timezone: string): number | undefined {
+  if (!Number.isFinite(nowMs)) return undefined;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      minute: '2-digit',
+      second: '2-digit',
+      timeZone: timezone,
+    }).formatToParts(new Date(nowMs));
+    const read = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    const elapsed = (read('hour') * 60 + read('minute')) * 60 + read('second');
+    if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= 86_400) return undefined;
+    return (86_400 - elapsed) * 1000 - (((nowMs % 1000) + 1000) % 1000);
+  } catch {
+    return undefined;
+  }
+}
+
+// "あと5時間" / "あと42分" / "まもなく日付が変わります". Hours are rounded down so
+// the line never promises more time than there is.
+export function formatTimeLeftToday(msLeft: number | undefined): string | undefined {
+  if (msLeft === undefined || !Number.isFinite(msLeft) || msLeft < 0) return undefined;
+  const minutes = Math.floor(msLeft / 60_000);
+  if (minutes < 1) return 'まもなく日付が変わります';
+  if (minutes < 60) return `今日はあと${minutes}分`;
+  return `今日はあと${Math.floor(minutes / 60)}時間`;
+}
+
+export type ApprovalRow = { approved: boolean; member: GroupMember };
+
+// One row per current Member for the review screen, approved first, each
+// group in the order the Members are listed.
+export function approvalRows(
+  approvals: readonly GroupApproval[],
+  members: readonly GroupMember[],
+  zineRevision: number,
+): ApprovalRow[] {
+  const current = new Set(
+    approvals
+      .filter((approval) => approval.zineRevision === zineRevision)
+      .map((approval) => approval.memberId),
+  );
+  const rows = members.map((member) => ({ approved: current.has(member.memberId), member }));
+  return [...rows.filter((row) => row.approved), ...rows.filter((row) => !row.approved)];
+}

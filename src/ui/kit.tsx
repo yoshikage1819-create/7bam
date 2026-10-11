@@ -37,14 +37,32 @@ export const ui = {
     surface: '#FFFFFF',
     surfaceSunken: '#F4F4F1',
   },
-  // Theme titles and ZINE titles are set like a magazine headline; the rest
-  // of the UI keeps the system sans.
+  // One family everywhere: the platform's own sans (San Francisco and
+  // Hiragino Sans on iOS, Roboto and Noto Sans on Android), which is what the
+  // large social apps use. `display` is kept as a name so headings can be
+  // given a different family later in one place.
   font: {
-    display: Platform.select({
-      default: undefined,
-      ios: 'Hiragino Mincho ProN',
-      web: "'Hiragino Mincho ProN', 'Yu Mincho', YuMincho, 'Noto Serif JP', serif",
-    }),
+    display: undefined as string | undefined,
+  },
+  // Type scale modelled on the large social apps (Product Owner request):
+  // 15 / 21 body as in Threads, 13 / 18 secondary and 20 / 26 heavy section
+  // titles close to X, 14 / 19 dense rows as in Instagram. Line height is
+  // about 1.3-1.4 of the size for text and about 1.15 for large headings.
+  // Provisional, like every value here.
+  type: {
+    hero: { fontSize: 48, fontWeight: '800', letterSpacing: -1.2, lineHeight: 54 },
+    heroMedium: { fontSize: 40, fontWeight: '800', letterSpacing: -1, lineHeight: 46 },
+    heroSmall: { fontSize: 32, fontWeight: '800', letterSpacing: -0.6, lineHeight: 38 },
+    largeTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, lineHeight: 34 },
+    title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.2, lineHeight: 26 },
+    headline: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
+    body: { fontSize: 15, fontWeight: '400', lineHeight: 21 },
+    bodyStrong: { fontSize: 15, fontWeight: '700', lineHeight: 21 },
+    callout: { fontSize: 14, fontWeight: '400', lineHeight: 19 },
+    caption: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
+    captionStrong: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
+    micro: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
+    button: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
   },
   radius: { button: 14, card: 16, chip: 8, photo: 12, sheet: 16, tile: 10 },
   shadow: {
@@ -624,7 +642,7 @@ const styles = StyleSheet.create({
   },
   chipAccent: { backgroundColor: ui.color.accentSoft },
   chipInk: { backgroundColor: ui.color.ink },
-  chipLabel: { color: ui.color.inkMuted, fontSize: 12, fontWeight: '700', lineHeight: 16 },
+  chipLabel: { color: ui.color.inkMuted, ...ui.type.captionStrong },
   chipLabelAccent: { color: ui.color.accentStrong },
   chipLabelOnDark: { color: ui.color.onInk },
   chipSuccess: { backgroundColor: ui.color.success },
@@ -653,5 +671,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     ...ui.shadow.floating,
   },
-  toastLabel: { color: ui.color.onInk, fontSize: 14, fontWeight: '600', lineHeight: 20 },
+  toastLabel: { color: ui.color.onInk, ...ui.type.callout, fontWeight: '600' },
 });

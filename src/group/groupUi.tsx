@@ -524,10 +524,7 @@ export function PostTile({
             uri={authorAvatarUri}
           />
         ) : null}
-        <Text
-          numberOfLines={1}
-          style={[groupStyles.tileCaption, large ? groupStyles.tileCaptionLarge : null]}
-        >
+        <Text numberOfLines={1} style={groupStyles.tileCaption}>
           {caption}
         </Text>
       </View>
@@ -616,7 +613,7 @@ export function OthersPostItem({
   );
 }
 
-const { space, type } = prototypeTokens;
+const { space } = prototypeTokens;
 
 const monospace = Platform.select({
   android: 'monospace',
@@ -637,7 +634,10 @@ export const groupStyles = StyleSheet.create({
     width: '100%',
     ...ui.shadow.floating,
   },
-  actionCount: { color: ui.color.ink, fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  actionCount: {
+    ...ui.type.bodyStrong,
+    color: ui.color.ink,
+  },
   actionDock: {
     alignItems: 'center',
     bottom: space.sm,
@@ -664,31 +664,30 @@ export const groupStyles = StyleSheet.create({
   },
   contentGrow: { flexGrow: 1 },
   contentWithDock: { paddingBottom: 168 },
-  // The date of a photo group: small and quiet; the Theme beside it is set in the display face.
+  // The date of a photo group: small and quiet; the Theme beside it is bolder.
   dateHeading: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
   },
   dateTheme: {
+    ...ui.type.bodyStrong,
     color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 17,
-    fontWeight: '700',
-    lineHeight: 24,
   },
   empty: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.md },
   emptyAction: { alignSelf: 'stretch', marginTop: space.md },
   emptyText: {
+    ...ui.type.body,
     color: ui.color.inkMuted,
     marginTop: space.sm,
     textAlign: 'center',
-    ...type.body,
   },
   errorCompact: { alignItems: 'flex-start' },
   errorNotice: { maxWidth: 420, width: '100%' },
-  feedEmpty: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
+  feedEmpty: {
+    ...ui.type.body,
+    color: ui.color.inkMuted,
+    marginTop: space.sm,
+  },
   feedHeader: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -697,14 +696,15 @@ export const groupStyles = StyleSheet.create({
     minHeight: 32,
   },
   feedItem: { marginTop: space.md },
-  feedKind: { color: ui.color.inkMuted, fontSize: 12, fontWeight: '600', lineHeight: 16 },
+  feedKind: {
+    ...ui.type.caption,
+    color: ui.color.inkMuted,
+  },
   feedName: {
+    ...ui.type.bodyStrong,
     color: ui.color.ink,
     flex: 1,
     flexShrink: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    lineHeight: 20,
   },
   feedPhoto: {
     aspectRatio: 3 / 4,
@@ -714,10 +714,8 @@ export const groupStyles = StyleSheet.create({
   },
   field: { marginTop: space.md },
   fieldLabel: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '700',
-    lineHeight: 18,
   },
   fullWidth: { alignSelf: 'stretch' },
   grid: {
@@ -734,31 +732,24 @@ export const groupStyles = StyleSheet.create({
     minHeight: 44,
   },
   headerCaption: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    lineHeight: 18,
   },
   headerText: { flex: 1 },
   headerTitle: {
+    ...ui.type.largeTitle,
     color: ui.color.ink,
-    fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    lineHeight: 34,
   },
   headerTitleCompact: {
+    ...ui.type.bodyStrong,
     color: ui.color.ink,
-    fontSize: 15,
-    fontWeight: '700',
-    lineHeight: 20,
   },
   // Today before posting: the poster. Everything is centred on the Theme.
   heroBody: {
+    ...ui.type.body,
     color: ui.color.inkMuted,
     marginTop: space.md,
     textAlign: 'center',
-    ...type.body,
   },
   heroCard: {
     alignItems: 'center',
@@ -768,18 +759,13 @@ export const groupStyles = StyleSheet.create({
     paddingTop: space.lg,
   },
   heroDate: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 1,
-    lineHeight: 18,
     textAlign: 'center',
   },
   heroProgress: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 16,
     marginBottom: space.xs + 2,
     textAlign: 'center',
   },
@@ -788,12 +774,13 @@ export const groupStyles = StyleSheet.create({
   progressWrap: { alignItems: 'center', alignSelf: 'stretch', marginTop: space.lg },
   progressWrapStart: { alignItems: 'flex-start' },
   mineLabel: { marginBottom: space.sm, marginTop: space.md },
-  entryNote: { color: ui.color.inkMuted, fontSize: 13, lineHeight: 20 },
+  entryNote: {
+    ...ui.type.caption,
+    color: ui.color.inkMuted,
+  },
   entryStack: { gap: space.sm, marginTop: space.sm },
   heroTitle: {
     color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontWeight: '700',
     marginTop: space.sm,
     textAlign: 'center',
   },
@@ -809,7 +796,8 @@ export const groupStyles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     color: ui.color.ink,
-    fontSize: 17,
+    ...ui.type.body,
+    fontSize: 16, // 16px minimum: iOS Safari zooms the page into smaller inputs.
     lineHeight: 22,
     marginTop: space.xs,
     minHeight: 52,
@@ -840,14 +828,13 @@ export const groupStyles = StyleSheet.create({
     paddingHorizontal: space.sm,
   },
   inviteLineLink: {
+    ...ui.type.captionStrong,
     color: ui.color.ink,
-    fontWeight: '700',
     textDecorationLine: 'underline',
   },
   inviteLineText: {
+    ...ui.type.caption,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    lineHeight: 20,
     textAlign: 'center',
   },
   liveWrap: { alignItems: 'center', marginTop: space.lg },
@@ -861,7 +848,10 @@ export const groupStyles = StyleSheet.create({
     paddingVertical: 6,
   },
   livePillBusy: { opacity: 0.55 },
-  livePillLabel: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '600', lineHeight: 18 },
+  livePillLabel: {
+    ...ui.type.captionStrong,
+    color: ui.color.inkMuted,
+  },
   loadingCell: { borderRadius: ui.radius.tile, flex: 1 },
   loadingEyebrow: { borderRadius: 4, height: 14, width: 120 },
   loadingHero: {
@@ -884,7 +874,11 @@ export const groupStyles = StyleSheet.create({
   // Members are plain rows between hairlines, not a card.
   memberCard: { marginTop: space.xs },
   memberSkeleton: { borderRadius: ui.radius.tile, height: 52, width: '100%' },
-  memberName: { color: ui.color.ink, flex: 1, fontSize: 16, fontWeight: '600', lineHeight: 22 },
+  memberName: {
+    ...ui.type.bodyStrong,
+    color: ui.color.ink,
+    flex: 1,
+  },
   memberRow: {
     alignItems: 'center',
     borderBottomColor: ui.color.hairline,
@@ -903,33 +897,30 @@ export const groupStyles = StyleSheet.create({
     paddingVertical: space.xl,
     width: '100%',
   },
-  onboardBody: { color: ui.color.inkMuted, marginTop: space.sm, ...type.body },
-  onboardCaption: {
+  onboardBody: {
+    ...ui.type.body,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    lineHeight: 18,
+    marginTop: space.sm,
+  },
+  onboardCaption: {
+    ...ui.type.captionStrong,
+    color: ui.color.inkMuted,
     marginTop: 2,
   },
   onboardHeadline: {
+    ...ui.type.largeTitle,
     color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 30,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    lineHeight: 40,
     marginTop: space.lg,
   },
   onboardSkip: { marginTop: space.sm },
   onboardSubmit: { marginTop: space.lg },
-  pageLabel: { color: demoColor.textPrimary, ...type.body },
+  pageLabel: {
+    ...ui.type.body,
+    color: demoColor.textPrimary,
+  },
   pageTitle: {
+    ...ui.type.largeTitle,
     color: ui.color.ink,
-    fontSize: 28,
-    fontWeight: '700',
-    letterSpacing: -0.4,
-    lineHeight: 36,
     marginTop: space.sm,
   },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
@@ -978,10 +969,8 @@ export const groupStyles = StyleSheet.create({
     width: '100%',
   },
   readerPageLabel: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
-    fontSize: 15,
-    fontWeight: '600',
-    lineHeight: 22,
   },
   readerPager: {
     alignItems: 'center',
@@ -993,12 +982,9 @@ export const groupStyles = StyleSheet.create({
   readerScreen: { backgroundColor: ui.color.canvas, flex: 1 },
   readerSegments: { marginTop: space.xs },
   readerTitle: {
+    ...ui.type.title,
     color: ui.color.ink,
     flex: 1,
-    fontFamily: ui.font.display,
-    fontSize: 20,
-    fontWeight: '700',
-    lineHeight: 28,
   },
   // A hairline rule between sections, in place of boxed cards.
   rule: {
@@ -1007,28 +993,24 @@ export const groupStyles = StyleSheet.create({
     marginTop: space.lg,
     paddingTop: space.md,
   },
-  screenIntro: { color: ui.color.inkMuted, marginTop: space.xs, ...type.body },
-  sectionLabel: {
+  screenIntro: {
+    ...ui.type.body,
     color: ui.color.inkMuted,
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.4,
-    lineHeight: 18,
+    marginTop: space.xs,
+  },
+  sectionLabel: {
+    ...ui.type.captionStrong,
+    color: ui.color.inkMuted,
   },
   sectionTitle: {
+    ...ui.type.title,
     color: ui.color.ink,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 24,
   },
   stack: { gap: space.sm, marginTop: space.md },
   // The Theme as a modest heading once the poster has been used.
   themeHeading: {
+    ...ui.type.largeTitle,
     color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 28,
-    fontWeight: '700',
-    lineHeight: 38,
     marginTop: 2,
   },
   youBlock: {
@@ -1038,14 +1020,16 @@ export const groupStyles = StyleSheet.create({
     paddingBottom: space.lg,
   },
   youName: {
+    ...ui.type.headline,
     color: ui.color.ink,
     flex: 1,
     flexShrink: 1,
-    fontSize: 20,
-    fontWeight: '700',
-    lineHeight: 26,
   },
-  youNote: { color: ui.color.inkMuted, fontSize: 13, lineHeight: 20, marginTop: space.sm },
+  youNote: {
+    ...ui.type.caption,
+    color: ui.color.inkMuted,
+    marginTop: space.sm,
+  },
   youRow: { alignItems: 'center', flexDirection: 'row', gap: space.md },
   tabBar: {
     backgroundColor: ui.color.canvas,
@@ -1068,10 +1052,8 @@ export const groupStyles = StyleSheet.create({
     paddingTop: 7,
   },
   tabLabel: {
+    ...ui.type.micro,
     color: ui.color.inkMuted,
-    fontSize: 11,
-    fontWeight: '500',
-    lineHeight: 14,
   },
   tabLabelSelected: { color: ui.color.ink, fontWeight: '800' },
   tabMark: { borderRadius: 2, height: 3, marginTop: space.xs, width: 28 },
@@ -1092,15 +1074,15 @@ export const groupStyles = StyleSheet.create({
     top: 6,
     width: 26,
   },
-  tileBadgeLabel: { color: ui.color.onInk, fontSize: 12, fontWeight: '800', lineHeight: 16 },
+  tileBadgeLabel: {
+    ...ui.type.captionStrong,
+    color: ui.color.onInk,
+  },
   tileCaption: {
+    ...ui.type.captionStrong,
     color: ui.color.inkMuted,
     flexShrink: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    lineHeight: 16,
   },
-  tileCaptionLarge: { fontSize: 13, lineHeight: 18 },
   tileCaptionRow: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -1160,15 +1142,18 @@ export const groupStyles = StyleSheet.create({
     width: 72,
   },
   zineMark: { alignItems: 'center', flexDirection: 'row', gap: 4 },
-  zineMarkText: { color: ui.color.ink, fontSize: 13, fontWeight: '700', lineHeight: 18 },
+  zineMarkText: {
+    ...ui.type.captionStrong,
+    color: ui.color.ink,
+  },
   zineMeta: { alignItems: 'center', flexDirection: 'row', gap: space.sm + 2, marginTop: 6 },
-  zineMetaText: { color: ui.color.inkMuted, fontSize: 13, fontWeight: '500', lineHeight: 18 },
+  zineMetaText: {
+    ...ui.type.caption,
+    color: ui.color.inkMuted,
+  },
   zineText: { flex: 1 },
   zineTitle: {
+    ...ui.type.headline,
     color: ui.color.ink,
-    fontFamily: ui.font.display,
-    fontSize: 18,
-    fontWeight: '700',
-    lineHeight: 26,
   },
 });

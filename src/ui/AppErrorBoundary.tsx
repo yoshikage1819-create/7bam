@@ -48,8 +48,7 @@ export class AppErrorBoundary extends Component<Props, State> {
 const styles = StyleSheet.create({
   body: {
     color: ui.color.inkMuted,
-    fontSize: 16,
-    lineHeight: 24,
+    ...ui.type.body,
     marginTop: 10,
     maxWidth: 360,
     textAlign: 'center',
@@ -63,7 +62,7 @@ const styles = StyleSheet.create({
     minHeight: 48,
     paddingHorizontal: 28,
   },
-  buttonLabel: { color: ui.color.onInk, fontSize: 15, fontWeight: '700', lineHeight: 22 },
+  buttonLabel: { color: ui.color.onInk, ...ui.type.button },
   screen: {
     alignItems: 'center',
     backgroundColor: ui.color.canvas,
@@ -71,5 +70,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 24,
   },
-  title: { color: ui.color.ink, fontSize: 22, fontWeight: '700', lineHeight: 30 },
+  title: { color: ui.color.ink, ...ui.type.title },
 });

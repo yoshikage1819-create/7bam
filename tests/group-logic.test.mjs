@@ -486,3 +486,37 @@ test('a save the Server refuses as too large keeps the page editable and unsaved
   const idle = { ...editable, saving: false };
   assert.equal(reduceEditorSync(idle, { type: 'save-rejected' }), idle);
 });
+
+test('time left in the Group day follows the Group timezone, not the device', async () => {
+  const { formatTimeLeftToday, msLeftInGroupDay } = await import('../src/group/groupLogic.ts');
+  // 2026-10-10T12:30:00Z is 21:30 in Tokyo and 08:30 in New York.
+  const now = Date.UTC(2026, 9, 10, 12, 30, 0);
+  assert.equal(msLeftInGroupDay(now, 'Asia/Tokyo'), 2.5 * 3_600_000);
+  assert.equal(msLeftInGroupDay(now, 'America/New_York'), 15.5 * 3_600_000);
+  assert.equal(msLeftInGroupDay(now, 'Not/AZone'), undefined);
+  assert.equal(msLeftInGroupDay(Number.NaN, 'Asia/Tokyo'), undefined);
+  assert.equal(formatTimeLeftToday(2.5 * 3_600_000), '今日はあと2時間');
+  assert.equal(formatTimeLeftToday(59 * 60_000 + 59_000), '今日はあと59分');
+  assert.equal(formatTimeLeftToday(30_000), 'まもなく日付が変わります');
+  assert.equal(formatTimeLeftToday(undefined), undefined);
+  assert.equal(formatTimeLeftToday(-1), undefined);
+});
+
+test('approval rows list every current Member once, approved first, for the shown revision only', async () => {
+  const { approvalRows } = await import('../src/group/groupLogic.ts');
+  const members = [
+    { displayName: 'あ', memberId: 'a' },
+    { displayName: 'い', memberId: 'b' },
+    { displayName: 'う', memberId: 'c' },
+  ];
+  const approvals = [
+    { memberId: 'c', zineRevision: 4 },
+    { memberId: 'a', zineRevision: 3 },
+    { memberId: 'gone', zineRevision: 4 },
+  ];
+  assert.deepEqual(
+    approvalRows(approvals, members, 4).map((row) => [row.member.memberId, row.approved]),
+    [['c', true], ['a', false], ['b', false]],
+  );
+  assert.deepEqual(approvalRows([], [], 1), []);
+});
