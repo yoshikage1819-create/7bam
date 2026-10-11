@@ -212,6 +212,17 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+2026-10-11, type scale and feature additions (HEAD `e39ace9`; implemented by Claude Code with Sonnet subagents at the Product Owner's direction):
+
+- Typography (Product Owner request: fonts and line height after the well-known social apps): one family everywhere, the platform's own sans; the Mincho display face tried the night before is withdrawn. `ui.type` in `src/ui/kit.tsx` is the only source of text styles (body 15/21, secondary 13/18, section titles 20/26 heavy, Theme 48/54 heavy with two step-downs). Fonts and scale stay PROVISIONAL (design-system Typography is TBD).
+- Final review screen `src/group/GroupReview.tsx` (SCR-REV-001, demo form): every Page in order, one row per current Member with 承認済み / まだ, and the Member's own approval. Approval moved here from the bottom of the Editor; reviewing holds no Page lock. Still different from DEC-010 / DEC-013: no Proposal, no fixed eligible-member snapshot, no Request changes, no Primary Theme selection.
+- Today shows how much of the Group's local day is left (SCR-TOD-001 item 4), computed from the Group timezone on the device for display only; the Server still decides the post date.
+- Post removal: migration `20261011010000_add_post_removal_and_zine_rename.sql` adds `posts.removed_at` and `remove_post` (author only; refused for a post any ZINE uses). A removed post is hidden from every Member at once by RLS; the row and the Storage object are kept (no 30-day physical deletion job exists, so DEC-012's later deletion is NOT implemented, and the object stays readable to Group Members who hold its path). A removed Theme post frees the day's Theme slot; the daily limit still counts it. `create_post` and `create_zine` were replaced to ignore removed posts.
+- ZINE rename: `rename_zine` for ZINEs still being edited, by any active Member; a rename raises the revision and withdraws approvals. The Group Editor title is edited in place.
+- Verification: `node --test --test-isolation=none` 306 pass / 0 fail; typecheck, lint, `build:ios` pass. `scripts/migration-dry-run.mjs` (seven migrations) ALL OK. Both new migrations were applied by the Product Owner; `node scripts/group-sharing-integration.mjs` against the real project: 43 passed, 0 failed. Two-member walk-through of the real demo build in headless Chrome (390x760): create, icon, invite, join, post, feed, ZINE, lock message, a second post taken back, rename, review screen, both approve, Reader for both; no console errors. Feature screens were looked at as 360x640 screenshots.
+- Published: https://yoshikage1819-create.github.io/7bam-demo/ rebuilt from this state.
+- Still NOT verified: any real phone, in-app browsers, how the system fonts render on iOS and Android.
+
 2026-10-10 night, member icon and design recomposition (HEAD `b9ebb09`; implemented by Claude Code with Sonnet subagents at the Product Owner's direction):
 
 - Member icon (Product Owner request): migration `20261011000000_add_member_avatar.sql` adds `group_members.avatar_path` and `set_member_avatar` (own row only; the object must exist in the Group folder of the private bucket and must not be a post's photo; NULL clears). Applied to the Supabase project by the Product Owner. The icon is shown in the Group header, the member list, the Today feed, and under photo tiles; it is set from the Group tab (photo chooser, centre square crop to 320 px) and is visible only to Members of that Group. No object is deleted when an icon changes.
