@@ -104,6 +104,143 @@ function useMountedRef() {
   return mountedRef;
 }
 
+// Taking back one's own post: ask once, then call the API and reload.
+type RemovingPost = { postId: string; working: boolean };
+
+function useRemovePost(
+  api: GroupApi,
+  reload: () => Promise<void>,
+  onRemoved: () => void,
+) {
+  const mountedRef = useMountedRef();
+  const [removing, setRemoving] = useState<RemovingPost | undefined>();
+  const [error, setError] = useState<string | undefined>();
+
+  const ask = (postId: string) => {
+    if (removing?.working) return;
+    setError(undefined);
+    setRemoving({ postId, working: false });
+  };
+  const cancel = () => {
+    if (removing?.working) return;
+    setError(undefined);
+    setRemoving(undefined);
+  };
+  const confirm = () => {
+    if (!removing || removing.working) return;
+    const { postId } = removing;
+    setRemoving({ postId, working: true });
+    setError(undefined);
+    api.removePost(postId).then(
+      async () => {
+        if (!mountedRef.current) return;
+        onRemoved();
+        try {
+          await reload();
+        } catch {
+          // The list refreshes by itself; the post is already gone on the server.
+        }
+        if (mountedRef.current) setRemoving(undefined);
+      },
+      (failure: unknown) => {
+        if (!mountedRef.current) return;
+        setRemoving(undefined);
+        setError(errorMessage(errorCodeOf(failure), 'remove-post'));
+      },
+    );
+  };
+  return { ask, cancel, confirm, error, removing };
+}
+
+// The quiet control that starts taking a post back. `compact` is for the small
+// tiles: a short visible label, the full sentence for screen readers.
+function RemoveLink({
+  compact = false,
+  disabled = false,
+  onPress,
+  testID,
+  label,
+}: {
+  compact?: boolean;
+  disabled?: boolean;
+  label: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  return (
+    <Pressable
+      accessibilityLabel={label}
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={removeStyles.link}
+      testID={testID}
+    >
+      <Text style={removeStyles.linkText}>{compact ? '取り下げる' : label}</Text>
+    </Pressable>
+  );
+}
+
+// The question that replaces the control, in the same place.
+function RemoveConfirm({
+  onNo,
+  onYes,
+  testIDBase,
+  working,
+}: {
+  onNo: () => void;
+  onYes: () => void;
+  testIDBase: string;
+  working: boolean;
+}) {
+  return (
+    <View style={removeStyles.confirm} testID={`${testIDBase}-confirm`}>
+      <Text accessibilityLiveRegion="polite" style={removeStyles.confirmText}>
+        この写真を取り下げますか？ みんなの画面から見えなくなります。
+      </Text>
+      <View style={removeStyles.actions}>
+        <View style={removeStyles.action}>
+          <DemoButton
+            disabled={working}
+            label={working ? '取り下げています' : '取り下げる'}
+            onPress={onYes}
+            testID={`${testIDBase}-yes`}
+            variant="primary"
+          />
+        </View>
+        <View style={removeStyles.action}>
+          <DemoButton
+            disabled={working}
+            label="やめる"
+            onPress={onNo}
+            testID={`${testIDBase}-no`}
+          />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const removeStyles = StyleSheet.create({
+  action: { flexGrow: 1, flexShrink: 1, minWidth: 140 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
+  checking: { color: ui.color.inkMuted, paddingTop: 14, ...ui.type.captionStrong },
+  confirm: {
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: 1,
+    marginTop: 8,
+    paddingTop: 12,
+  },
+  confirmText: { color: ui.color.ink, ...ui.type.body },
+  link: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44 },
+  linkText: {
+    color: ui.color.inkMuted,
+    textDecorationLine: 'underline',
+    ...ui.type.captionStrong,
+  },
+});
+
 // ---------------------------------------------------------------------------
 // 今日
 // ---------------------------------------------------------------------------
@@ -146,6 +283,8 @@ export function TodayTab({
   const [message, setMessage] = useState<string | undefined>();
   const [pickFailed, setPickFailed] = useState(false);
   const [lastKind, setLastKind] = useState<GroupPost['kind'] | undefined>();
+  // A removed post must not leave "投稿しました" behind.
+  const remove = useRemovePost(api, live.reload, () => setLastKind(undefined));
   const canPick = isPhotoSourceAvailable();
   const screen = useWindowDimensions();
 
@@ -392,13 +531,65 @@ export function TodayTab({
               <Text style={[groupStyles.sectionLabel, groupStyles.mineLabel]}>
                 {hasThemePost && !lastKind ? '今日のTheme Postを投稿しました' : '今日の投稿'}
               </Text>
-              <PostTile large post={heroPost} url={urls[heroPost.objectPath]} />
+              <PostTile
+                footer={
+                  remove.removing?.postId === heroPost.id ? (
+                    <RemoveConfirm
+                      onNo={remove.cancel}
+                      onYes={remove.confirm}
+                      testIDBase="group-today-remove"
+                      working={remove.removing.working}
+                    />
+                  ) : (
+                    <RemoveLink
+                      disabled={remove.removing?.working}
+                      label="この投稿を取り下げる"
+                      onPress={() => remove.ask(heroPost.id)}
+                      testID="group-today-remove"
+                    />
+                  )
+                }
+                large
+                post={heroPost}
+                url={urls[heroPost.objectPath]}
+              />
               {otherPosts.length > 0 ? (
                 <View style={groupStyles.grid}>
                   {otherPosts.map((mine) => (
-                    <PostTile key={mine.id} post={mine} url={urls[mine.objectPath]} />
+                    <PostTile
+                      footer={
+                        remove.removing?.postId === mine.id ? (
+                          <Text style={removeStyles.checking}>確認中</Text>
+                        ) : (
+                          <RemoveLink
+                            compact
+                            disabled={remove.removing?.working}
+                            label="この投稿を取り下げる"
+                            onPress={() => remove.ask(mine.id)}
+                            testID="group-today-remove"
+                          />
+                        )
+                      }
+                      key={mine.id}
+                      post={mine}
+                      url={urls[mine.objectPath]}
+                    />
                   ))}
                 </View>
+              ) : null}
+              {/* The small tiles are too narrow for the question, so it opens under them. */}
+              {remove.removing && remove.removing.postId !== heroPost.id ? (
+                <RemoveConfirm
+                  onNo={remove.cancel}
+                  onYes={remove.confirm}
+                  testIDBase="group-today-remove"
+                  working={remove.removing.working}
+                />
+              ) : null}
+              {remove.error ? (
+                <DemoNotice role="alert" testID="group-today-remove-error">
+                  {remove.error}
+                </DemoNotice>
               ) : null}
             </View>
             {progressLine}
@@ -512,7 +703,7 @@ export function PhotosTab({
   onOpenEditor: (zineId: string) => void;
   onOpenToday: () => void;
 }) {
-  const { api, ensureUrls, groupId, urls } = context;
+  const { api, ensureUrls, groupId, memberId, urls } = context;
   const live = useLiveData(async () => {
     const [today, posts, members] = await Promise.all([
       api.getToday(groupId),
@@ -527,6 +718,7 @@ export function PhotosTab({
   const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<string | undefined>();
+  const remove = useRemovePost(api, live.reload, () => setSelectedIds([]));
   // One id per selection, so pressing again after a lost reply cannot make a twin.
   const zineIdRef = useRef<{ id: string; key: string } | undefined>(undefined);
 
@@ -577,8 +769,15 @@ export function PhotosTab({
     right.localeCompare(left),
   );
 
+  // Only the author is offered the take-back, and only for a single selection.
+  const ownSelected =
+    selected.length === 1
+      ? posts.find((post) => post.id === selected[0] && post.authorId === memberId)
+      : undefined;
+
   const toggle = (postId: string) => {
     setMessage(undefined);
+    remove.cancel();
     setSelectedIds(
       selected.includes(postId)
         ? selected.filter((id) => id !== postId)
@@ -667,7 +866,10 @@ export function PhotosTab({
               <DemoButton
                 disabled={creating}
                 label="えらびなおす"
-                onPress={() => setSelectedIds([])}
+                onPress={() => {
+                  remove.cancel();
+                  setSelectedIds([]);
+                }}
                 testID="group-photos-clear"
                 variant="quiet"
               />
@@ -685,6 +887,28 @@ export function PhotosTab({
               testID="group-photos-create-zine"
               variant="primary"
             />
+            {ownSelected ? (
+              remove.removing?.postId === ownSelected.id ? (
+                <RemoveConfirm
+                  onNo={remove.cancel}
+                  onYes={remove.confirm}
+                  testIDBase="group-photos-remove"
+                  working={remove.removing.working}
+                />
+              ) : (
+                <RemoveLink
+                  disabled={creating || remove.removing?.working}
+                  label="この写真を取り下げる"
+                  onPress={() => remove.ask(ownSelected.id)}
+                  testID="group-photos-remove"
+                />
+              )
+            ) : null}
+            {remove.error ? (
+              <DemoNotice role="alert" testID="group-photos-remove-error">
+                {remove.error}
+              </DemoNotice>
+            ) : null}
           </View>
         </FadeInView>
       ) : null}

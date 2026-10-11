@@ -470,6 +470,7 @@ export function PostTile({
   authorAvatarUri,
   authorName,
   disabled = false,
+  footer,
   large = false,
   onPress,
   post,
@@ -479,6 +480,8 @@ export function PostTile({
   authorAvatarUri?: string;
   authorName?: string;
   disabled?: boolean;
+  // Controls under a plain (not selectable) tile, e.g. taking the post back.
+  footer?: ReactNode;
   large?: boolean;
   onPress?: () => void;
   post: GroupPost;
@@ -532,14 +535,13 @@ export function PostTile({
   );
 
   if (!onPress) {
+    // The footer sits outside the labelled image so its controls stay reachable.
     return (
-      <View
-        accessibilityLabel={label}
-        accessibilityRole="image"
-        accessible
-        style={[groupStyles.tile, large ? groupStyles.tileLarge : null]}
-      >
-        {content}
+      <View style={[groupStyles.tile, large ? groupStyles.tileLarge : null]}>
+        <View accessibilityLabel={label} accessibilityRole="image" accessible>
+          {content}
+        </View>
+        {footer}
       </View>
     );
   }

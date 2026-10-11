@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
 import { DemoPageCanvas, StickerPreview } from '../demo/DemoPageCanvas';
 import { stickerDisplayNames } from '../stickers/stickerGraphics';
@@ -783,6 +790,11 @@ export function GroupEditor({
   const [pageIndex, setPageIndex] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [pageUnsaved, setPageUnsaved] = useState(false);
+  // undefined = show the ZINE's own title (so a rename by someone else shows up).
+  const [titleDraft, setTitleDraft] = useState<string | undefined>();
+  const [renaming, setRenaming] = useState(false);
+  const renamingRef = useRef(false);
+  const [renameError, setRenameError] = useState<string | undefined>();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -852,6 +864,37 @@ export function GroupEditor({
     setPageIndex(nextIndex);
   };
 
+  // Commits on blur and on submit; an empty value falls back to the current title.
+  const commitTitle = () => {
+    if (renamingRef.current || titleDraft === undefined) return;
+    const text = titleDraft.trim();
+    if (text.length === 0 || text === zine.title) {
+      setTitleDraft(undefined);
+      return;
+    }
+    renamingRef.current = true;
+    setRenaming(true);
+    setRenameError(undefined);
+    const finish = (failure: string | undefined) => {
+      renamingRef.current = false;
+      if (!mountedRef.current) return;
+      setRenaming(false);
+      setTitleDraft(undefined);
+      setRenameError(failure);
+    };
+    api.renameZine(zine.id, text).then(
+      async () => {
+        try {
+          await reloadLive();
+        } catch {
+          // The title is saved; the next refresh shows it.
+        }
+        finish(undefined);
+      },
+      (error: unknown) => finish(errorMessage(errorCodeOf(error), 'rename')),
+    );
+  };
+
   const header = (
     <>
       <View style={styles.header}>
@@ -861,11 +904,27 @@ export function GroupEditor({
           onPress={onBack}
           testID="group-editor-back"
         />
-        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>
-          {zine.title}
-        </Text>
+        <TextInput
+          accessibilityLabel="ZINEのタイトル"
+          editable={!renaming}
+          maxLength={30}
+          onBlur={commitTitle}
+          onChangeText={(text) => {
+            setRenameError(undefined);
+            setTitleDraft(text);
+          }}
+          onSubmitEditing={commitTitle}
+          style={styles.titleInput}
+          testID="group-editor-title"
+          value={titleDraft ?? zine.title}
+        />
         <Chip label={pageLabel} />
       </View>
+      {renameError ? (
+        <DemoNotice role="alert" testID="group-editor-rename-error">
+          {renameError}
+        </DemoNotice>
+      ) : null}
       <View style={styles.segments}>
         <ProgressSegments count={pages.length} current={index} />
       </View>
@@ -960,10 +1019,17 @@ const styles = StyleSheet.create({
   root: { backgroundColor: ui.color.canvas, flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
   status: { color: demoColor.textSecondary, marginTop: space.sm },
-  title: {
+  // The title is edited in place: same type as plain text, a hairline marks it.
+  titleInput: {
+    borderBottomColor: demoColor.hairline,
+    borderBottomWidth: 1,
+    borderWidth: 0,
     color: demoColor.textPrimary,
     flex: 1,
     ...ui.type.title,
+    minHeight: 44,
     minWidth: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 4,
   },
 });
