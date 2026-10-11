@@ -89,6 +89,11 @@ export type GroupApi = {
   listZinePages(zineId: string): Promise<GroupZinePage[]>;
   listZines(groupId: string): Promise<GroupZine[]>;
   releasePageLock(pageId: string): Promise<void>;
+  // Takes back the caller's own post: hidden from every Member at once. A post
+  // that a ZINE uses is refused with INVALID_INPUT.
+  removePost(postId: string): Promise<void>;
+  // Renames a ZINE that is still being edited; resolves to its new revision.
+  renameZine(zineId: string, title: string): Promise<number>;
   // Uploads a square JPEG and shows it as the caller's icon in this Group.
   // Resolves to the Storage path of the new icon.
   setAvatar(groupId: string, jpegDataUri: string, avatarId?: string): Promise<string>;
@@ -297,6 +302,18 @@ function createApi(client: SupabaseClient): GroupApi {
       await uploadJpeg(groupId, postId, jpegDataUri);
       return rpc('create_post', { p_post_id: postId, p_group_id: groupId }, mapGroupPost);
     },
+
+    async removePost(postId) {
+      await call(
+        () => client.rpc('remove_post', { p_post_id: postId }),
+        () => true,
+      );
+    },
+
+    renameZine: (zineId, title) =>
+      rpc('rename_zine', { p_title: title, p_zine_id: zineId }, (data) =>
+        typeof data === 'number' && Number.isSafeInteger(data) && data >= 1 ? data : undefined,
+      ),
 
     async setAvatar(groupId, jpegDataUri, avatarId = newUuid()) {
       await uploadJpeg(groupId, avatarId, jpegDataUri);

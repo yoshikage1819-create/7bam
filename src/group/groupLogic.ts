@@ -37,11 +37,15 @@ export type ErrorContext =
   | 'save'
   | 'approve'
   | 'invite'
-  | 'avatar';
+  | 'avatar'
+  | 'remove-post'
+  | 'rename';
 
 const failureLine: Record<ErrorContext, string> = {
   approve: '承認できませんでした。',
   avatar: 'アイコンを変えられませんでした。',
+  'remove-post': '投稿を取り下げられませんでした。',
+  rename: 'タイトルを変えられませんでした。',
   'create-group': 'グループを作れませんでした。',
   invite: '招待リンクを作れませんでした。',
   join: 'グループに参加できませんでした。',
@@ -91,6 +95,10 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
           return `${base}別の写真でためしてください。`;
         case 'save':
           return `${base}ページを読みこみなおしてください。`;
+        case 'remove-post':
+          return `${base}ZINEに使われている写真は取り下げられません。`;
+        case 'rename':
+          return `${base}タイトルは1〜30文字で、完成したZINEは変えられません。`;
         default:
           return `${base}${retryLine}`;
       }

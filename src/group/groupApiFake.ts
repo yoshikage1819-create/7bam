@@ -86,6 +86,8 @@ type FakeState = {
   photoSeeds: Map<string, number>;
   photos: Map<string, string>;
   posts: GroupPost[];
+  // Ids of posts that were taken back, so a repeated removal stays quiet.
+  removedPostIds: Set<string>;
   zines: GroupZine[];
 };
 
@@ -120,6 +122,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         photoSeeds: new Map(),
         photos: new Map(),
         posts: [],
+        removedPostIds: new Set(),
         zines: [],
       }
     : createSeed(now());
@@ -323,6 +326,38 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           .sort((left, right) => left.approvedAtMs - right.approvedAtMs)
           .map(({ memberId, zineRevision }) => ({ memberId, zineRevision })),
       ),
+
+    // Same rules as remove_post: the author only, never a post a ZINE uses;
+    // the photo itself is kept.
+    removePost: (postId) =>
+      run(() => {
+        const index = state.posts.findIndex((post) => post.id === postId);
+        const post = state.posts[index];
+        if (!post) {
+          if (state.removedPostIds.has(postId)) return;
+          return fail('NOT_FOUND');
+        }
+        if (post.authorId !== fakeCurrentUserId) return fail('NOT_FOUND');
+        if (state.pages.some((page) => page.postId === postId)) return fail('INVALID_INPUT');
+        state.posts.splice(index, 1);
+        state.removedPostIds.add(postId);
+      }),
+
+    // Same rules as rename_zine: editing ZINEs only; a new title raises the
+    // revision and withdraws approvals.
+    renameZine: (zineId, title) =>
+      run(() => {
+        const { zine } = requireZine(zineId);
+        const cleanTitle = normalizeLabel(title, 30);
+        if (!cleanTitle || zine.status !== 'editing') return fail('INVALID_INPUT');
+        if (zine.title === cleanTitle) return zine.revision;
+        zine.title = cleanTitle;
+        zine.revision += 1;
+        for (let index = state.approvals.length - 1; index >= 0; index -= 1) {
+          if (state.approvals[index].zineId === zine.id) state.approvals.splice(index, 1);
+        }
+        return zine.revision;
+      }),
 
     // Same rules as set_member_avatar: own row only, the object is in this
     // Group's folder, and a post's photo is not reused as an icon.
@@ -546,6 +581,7 @@ function createSeed(nowMs: number): FakeState {
     invites: [],
     pages: [],
     photoSeeds: new Map(),
+    removedPostIds: new Set(),
     photos: new Map(),
     posts: [],
     zines: [],

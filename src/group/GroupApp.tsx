@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { demoStyles } from '../demo/demoUi';
 import { FadeInView } from '../ui/kit';
 import { GroupEditor } from './GroupEditor';
+import { GroupReview } from './GroupReview';
 import { JoinScreen, StartScreen } from './GroupOnboarding';
 import {
   GroupReader,
@@ -41,6 +42,7 @@ const tabItems: readonly GroupTabItem<TabName>[] = [
 type Route =
   | { name: TabName }
   | { name: 'editor'; zineId: string }
+  | { name: 'review'; zineId: string }
   | { name: 'reader'; zineId: string };
 
 type BootState =
@@ -256,6 +258,19 @@ function GroupHome({
         key={zineId}
         onBack={openZines}
         onCompleted={() => openReader(zineId)}
+        onOpenReview={() => setRoute({ name: 'review', zineId })}
+        zineId={zineId}
+      />
+    );
+  }
+  if (route.name === 'review') {
+    const zineId = route.zineId;
+    return (
+      <GroupReview
+        context={context}
+        key={zineId}
+        onBack={() => setRoute({ name: 'editor', zineId })}
+        onCompleted={() => openReader(zineId)}
         zineId={zineId}
       />
     );
@@ -284,6 +299,7 @@ function GroupHome({
             groupName={group.name}
             onOpenGroup={() => setRoute({ name: 'group' })}
             onOpenPhotos={() => setRoute({ name: 'photos' })}
+            timezone={group.timezone}
           />
         ) : null}
         {tab === 'photos' ? (

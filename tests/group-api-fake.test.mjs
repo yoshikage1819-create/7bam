@@ -455,3 +455,40 @@ test('a Member sets their own icon; a post photo cannot become an icon', async (
   await assertCode(api.setAvatar('7b000000-0000-4000-8000-00000000ffff', jpeg), 'NOT_FOUND');
   await assertCode(api.setAvatar(fakeGroupId, 'not an image'), 'INVALID_INPUT');
 });
+
+test('a Member takes back their own post; a post in a ZINE or by someone else stays', async () => {
+  const { api } = setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const mine = await api.uploadPost(fakeGroupId, jpeg);
+  assert.equal(mine.kind, 'theme');
+  await api.removePost(mine.id);
+  assert.ok(!(await api.listPosts(fakeGroupId)).some((post) => post.id === mine.id));
+  await api.removePost(mine.id);
+  // The Theme slot of the day is free again.
+  assert.equal((await api.uploadPost(fakeGroupId, jpeg)).kind, 'theme');
+
+  const posts = await api.listPosts(fakeGroupId);
+  const others = posts.find((post) => post.authorId !== fakeCurrentUserId);
+  await assertCode(api.removePost(others.id), 'NOT_FOUND');
+  await assertCode(api.removePost('7b000000-0000-4000-8000-00000000dead'), 'NOT_FOUND');
+
+  const own = posts.find((post) => post.authorId === fakeCurrentUserId);
+  await api.createZine(fakeGroupId, 'つかう', [own.id]);
+  await assertCode(api.removePost(own.id), 'INVALID_INPUT');
+});
+
+test('renaming an editing ZINE raises its revision and withdraws approvals', async () => {
+  const { api } = setup();
+  const { zine } = await findEditingZine(api);
+  assert.ok((await api.listApprovals(zine.id)).length > 0);
+  assert.equal(await api.renameZine(zine.id, zine.title), zine.revision);
+  const revision = await api.renameZine(zine.id, '  あたらしい  名前 ');
+  assert.equal(revision, zine.revision + 1);
+  const renamed = (await api.listZines(fakeGroupId)).find((candidate) => candidate.id === zine.id);
+  assert.equal(renamed.title, 'あたらしい 名前');
+  assert.deepEqual(await api.listApprovals(zine.id), []);
+  await assertCode(api.renameZine(zine.id, '   '), 'INVALID_INPUT');
+  const completed = (await api.listZines(fakeGroupId)).find((candidate) => candidate.status === 'completed');
+  await assertCode(api.renameZine(completed.id, 'だめ'), 'INVALID_INPUT');
+  await assertCode(api.renameZine('7b000000-0000-4000-8000-00000000dead', 'x'), 'NOT_FOUND');
+});

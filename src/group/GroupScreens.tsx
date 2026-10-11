@@ -49,6 +49,8 @@ import {
   defaultZineTitle,
   errorMessage,
   formatMonthDay,
+  formatTimeLeftToday,
+  msLeftInGroupDay,
   inviteNoticeText,
   memberAvatarPaths,
   selectOthersTodayPosts,
@@ -113,13 +115,17 @@ export function TodayTab({
   groupName,
   onOpenGroup,
   onOpenPhotos,
+  timezone,
 }: {
   context: GroupScreenContext;
   groupName: string;
   onOpenGroup: () => void;
   onOpenPhotos: () => void;
+  // The Group's fixed timezone, for the "time left today" line.
+  timezone: string;
 }) {
   const { api, ensureUrls, groupId, memberId, urls } = context;
+  const timeLeft = useTimeLeftToday(timezone);
   const live = useLiveData(async () => {
     const [today, posts, members] = await Promise.all([
       api.getToday(groupId),
@@ -448,6 +454,12 @@ export function TodayTab({
             {theme.title}
           </Text>
           <Text style={groupStyles.heroBody}>{theme.description}</Text>
+          {/* SCR-TOD-001: how much of the Group's day is left, before the Camera CTA. */}
+          {timeLeft ? (
+            <Text style={todayStyles.timeLeft} testID="group-today-time-left">
+              {timeLeft}
+            </Text>
+          ) : null}
           {chooseControls}
           {inviteLine}
           {progressLine}
@@ -460,6 +472,25 @@ export function TodayTab({
 
 // The Theme is set large like a poster title; longer Themes step down so the
 // whole word always fits on screen.
+// Re-read once a minute; the text only changes by the hour or the minute.
+function useTimeLeftToday(timezone: string) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return formatTimeLeftToday(msLeftInGroupDay(nowMs, timezone));
+}
+
+const todayStyles = StyleSheet.create({
+  timeLeft: {
+    color: ui.color.inkMuted,
+    marginTop: 12,
+    textAlign: 'center',
+    ...ui.type.captionStrong,
+  },
+});
+
 function posterThemeType(title: string) {
   const length = Array.from(title).length;
   if (length <= 4) return ui.type.hero;

@@ -655,5 +655,48 @@ await check('C cannot read the icon; A can clear it', async () => {
   assert.ok(rows.every((row) => row.avatar_path === null));
 });
 
+// ---------------------------------------------------------------------------
+// Post removal and ZINE rename
+// ---------------------------------------------------------------------------
+
+await check('B takes back an unused post; it disappears for A; A cannot remove B posts', async () => {
+  ctx.spare = randomUUID();
+  const uploaded = await upload(b.client, `${ctx.groupId}/${ctx.spare}`);
+  assert.equal(uploaded.error, null, 'upload failed');
+  await rpcOk(b.client, 'create_post', { p_post_id: ctx.spare, p_group_id: ctx.groupId });
+  await rpcFails(a.client, 'remove_post', { p_post_id: ctx.spare }, 'NOT_FOUND');
+  await rpcFails(c.client, 'remove_post', { p_post_id: ctx.spare }, 'NOT_FOUND');
+  await rpcOk(b.client, 'remove_post', { p_post_id: ctx.spare });
+  await rpcOk(b.client, 'remove_post', { p_post_id: ctx.spare });
+  const seen = await selectRows(a.client, 'posts', (query) => query.eq('id', ctx.spare));
+  assert.equal(seen.length, 0);
+});
+
+await check('a post used by a ZINE cannot be removed, and a removed post cannot become a Page', async () => {
+  await rpcFails(a.client, 'remove_post', { p_post_id: ctx.postA1 }, 'INVALID_INPUT');
+  await rpcFails(
+    a.client,
+    'create_zine',
+    { p_zine_id: randomUUID(), p_group_id: ctx.groupId, p_title: 'x', p_post_ids: [ctx.spare] },
+    'NOT_FOUND',
+  );
+});
+
+await check('rename_zine works on an editing ZINE only and withdraws approvals', async () => {
+  const zineId = randomUUID();
+  await rpcOk(a.client, 'create_zine', {
+    p_zine_id: zineId,
+    p_group_id: ctx.groupId,
+    p_title: 'なまえ',
+    p_post_ids: [ctx.postA1],
+  });
+  await rpcOk(a.client, 'approve_zine', { p_zine_id: zineId, p_zine_revision: 1 });
+  assert.equal(await rpcOk(b.client, 'rename_zine', { p_zine_id: zineId, p_title: 'あたらしい名前' }), 2);
+  const approvals = await selectRows(a.client, 'zine_approvals', (query) => query.eq('zine_id', zineId));
+  assert.equal(approvals.length, 0);
+  await rpcFails(c.client, 'rename_zine', { p_zine_id: zineId, p_title: 'x' }, 'NOT_FOUND');
+  await rpcFails(a.client, 'rename_zine', { p_zine_id: ctx.zineId, p_title: 'x' }, 'INVALID_INPUT');
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

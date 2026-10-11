@@ -249,6 +249,47 @@ const badShape = await db
   .then(() => 'accepted', (error) => error.message);
 check('the column only accepts a bucket path', badShape !== 'accepted', badShape);
 
+// Post removal: author only, hidden from everyone at once, never a post a ZINE uses.
+const spareId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+await as('b', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [`${groupId}/${spareId}`]);
+const sparePost = await as('b', 'SELECT (public.create_post($1, $2)).kind AS kind', [spareId, groupId]);
+check('spare post created', !sparePost.error, JSON.stringify(sparePost));
+const notAuthor = await as('a', 'SELECT public.remove_post($1)', [spareId]);
+check('only the author can remove a post', /NOT_FOUND/.test(notAuthor.error ?? ''), JSON.stringify(notAuthor));
+const outsiderRemove = await as('c', 'SELECT public.remove_post($1)', [spareId]);
+check('outsider cannot remove a post', /NOT_FOUND/.test(outsiderRemove.error ?? ''), JSON.stringify(outsiderRemove));
+const usedInZine = await as('a', 'SELECT public.remove_post($1)', [postIds[0]]);
+check('a post used by a ZINE cannot be removed', /INVALID_INPUT/.test(usedInZine.error ?? ''), JSON.stringify(usedInZine));
+const removed = await as('b', 'SELECT public.remove_post($1)', [spareId]);
+check('author removes their post', !removed.error, JSON.stringify(removed));
+const removedAgain = await as('b', 'SELECT public.remove_post($1)', [spareId]);
+check('removing twice is quiet', !removedAgain.error, JSON.stringify(removedAgain));
+const stillSeen = await as('a', 'SELECT count(*)::int FROM public.posts WHERE id = $1', [spareId]);
+check('a removed post is hidden from every member', one(stillSeen) === 0, JSON.stringify(stillSeen));
+const stillStored = (await db.query(`SELECT count(*)::int AS n FROM public.posts WHERE id = $1 AND removed_at IS NOT NULL`, [spareId])).rows[0].n;
+check('the removed row is kept, not deleted', stillStored === 1, String(stillStored));
+const zineFromRemoved = await as('a', 'SELECT public.create_zine($1, $2, $3, $4)', [(await db.query('SELECT gen_random_uuid() AS id')).rows[0].id, groupId, 'x', [spareId]]);
+check('a removed post cannot become a Page', /NOT_FOUND/.test(zineFromRemoved.error ?? ''), JSON.stringify(zineFromRemoved));
+const directRemove = await as('b', `UPDATE public.posts SET removed_at = NULL WHERE id = $1`, [spareId]);
+check('direct change of removal is refused', Boolean(directRemove.error), 'update succeeded');
+
+// ZINE rename: editing ZINEs only; raises the revision and withdraws approvals.
+const renameZineId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+await as('a', 'SELECT public.create_zine($1, $2, $3, $4)', [renameZineId, groupId, 'なまえ', [postIds[1]]]);
+await as('a', 'SELECT public.approve_zine($1, 1)', [renameZineId]);
+const sameTitle = await as('b', 'SELECT public.rename_zine($1, $2) AS r', [renameZineId, 'なまえ']);
+check('same title changes nothing', sameTitle.rows?.[0]?.r === 1, JSON.stringify(sameTitle));
+const renamedZine = await as('b', 'SELECT public.rename_zine($1, $2) AS r', [renameZineId, '  あたらしい  名前 ']);
+check('any member renames an editing ZINE', renamedZine.rows?.[0]?.r === 2, JSON.stringify(renamedZine));
+const afterRename = await as('a', 'SELECT title, (SELECT count(*)::int FROM public.zine_approvals WHERE zine_id = $1) AS approvals FROM public.zines WHERE id = $1', [renameZineId]);
+check('rename normalises the title and withdraws approvals', afterRename.rows?.[0]?.title === 'あたらしい 名前' && afterRename.rows?.[0]?.approvals === 0, JSON.stringify(afterRename));
+const emptyTitle = await as('a', 'SELECT public.rename_zine($1, $2)', [renameZineId, '   ']);
+check('empty title is refused', /INVALID_INPUT/.test(emptyTitle.error ?? ''), JSON.stringify(emptyTitle));
+const renameCompleted = await as('a', 'SELECT public.rename_zine($1, $2)', [zineId, 'だめ']);
+check('a completed ZINE cannot be renamed', /INVALID_INPUT/.test(renameCompleted.error ?? ''), JSON.stringify(renameCompleted));
+const outsiderRename = await as('c', 'SELECT public.rename_zine($1, $2)', [renameZineId, 'x']);
+check('outsider cannot rename', /NOT_FOUND/.test(outsiderRename.error ?? ''), JSON.stringify(outsiderRename));
+
 // The app reads these rows and results through its own validators. Feeding
 // it what Postgres really returns catches a column or shape mismatch between
 // the migrations and src/group/groupApiMapping.ts.

@@ -106,6 +106,7 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
     'migrations/20260907000000_create_group_post_foundation_rls.sql',
     'migrations/20261010000000_create_group_sharing_demo.sql',
     'migrations/20261011000000_add_member_avatar.sql',
+    'migrations/20261011010000_add_post_removal_and_zine_rename.sql',
     'tests/group_identity_read_rls.test.sql',
     'tests/group_membership_helper.test.sql',
     'tests/group_post_foundation_rls.test.sql',

@@ -762,14 +762,17 @@ export function GroupEditor({
   context,
   onBack,
   onCompleted,
+  onOpenReview,
   zineId,
 }: {
   context: GroupScreenContext;
   onBack: () => void;
   onCompleted: () => void;
+  // Approval happens on the review screen, where no Page is held.
+  onOpenReview: () => void;
   zineId: string;
 }) {
-  const { api, ensureUrls, groupId, memberId, urls } = context;
+  const { api, ensureUrls, groupId, urls } = context;
   const live = useLiveData(async () => {
     const bundle = await loadZineBundle(api, groupId, zineId);
     ensureUrls(pagePhotoPaths(bundle));
@@ -780,8 +783,6 @@ export function GroupEditor({
   const [pageIndex, setPageIndex] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [pageUnsaved, setPageUnsaved] = useState(false);
-  const [approving, setApproving] = useState(false);
-  const [notice, setNotice] = useState<{ alert: boolean; text: string } | undefined>();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -801,23 +802,7 @@ export function GroupEditor({
   const handleZineChanged = useCallback(() => {
     void reloadLive();
   }, [reloadLive]);
-  // Each save of ours raises the ZINE revision by one. Counting them lets an
-  // approval right after our own edit go through before the reload lands,
-  // while a change by someone else is still noticed.
-  const shownRevisionRef = useRef<number | undefined>(undefined);
-  const ownSavesRef = useRef({ base: -1, count: 0 });
-  useEffect(() => {
-    shownRevisionRef.current = live.data?.zine.revision;
-  });
-  const handleSaved = useCallback(() => {
-    const shown = shownRevisionRef.current;
-    if (shown !== undefined) {
-      const own = ownSavesRef.current;
-      ownSavesRef.current =
-        own.base === shown ? { base: shown, count: own.count + 1 } : { base: shown, count: 1 };
-    }
-    void reloadLive();
-  }, [reloadLive]);
+  const handleSaved = handleZineChanged;
 
   if (live.status === 'loading') {
     return <LoadingView label="ZINEを読みこんでいます" testID="group-editor-loading" />;
@@ -858,80 +843,13 @@ export function GroupEditor({
   const photoUrl = post ? urls[post.objectPath] : undefined;
   const pageLabel = `${index + 1} / ${pages.length}`;
   const summary = summarizeApprovals(approvals, members, zine.revision);
-  const iApproved = approvals.some(
-    (approval) => approval.memberId === memberId && approval.zineRevision === zine.revision,
-  );
   const approvalLine =
     summary.approved === 0
       ? `${summary.required}人中0人が承認`
       : `${summary.required}人中${summary.approved}人が承認（${summary.approvedNames.join('、')}）`;
 
   const changePage = (nextIndex: number) => {
-    setNotice(undefined);
     setPageIndex(nextIndex);
-  };
-
-  const approve = async () => {
-    if (approving || pageUnsaved) return;
-    setApproving(true);
-    setNotice(undefined);
-    try {
-      // A page that was just left may still be saving its last change.
-      await pendingPageExits.get(page.id);
-      // Approve only the revision shown on this screen: if another member
-      // changed the ZINE in the meantime, show the new state first.
-      const zines = await api.listZines(groupId);
-      if (!mountedRef.current) return;
-      const fresh = zines.find((candidate) => candidate.id === zineId);
-      if (!fresh) {
-        setNotice({ alert: true, text: errorMessage('NOT_FOUND', 'approve') });
-        return;
-      }
-      if (fresh.status === 'completed') {
-        onCompleted();
-        return;
-      }
-      const own = ownSavesRef.current;
-      const seenRevision = own.base === zine.revision ? zine.revision + own.count : zine.revision;
-      if (fresh.revision !== seenRevision) {
-        setNotice({
-          alert: true,
-          text: 'ZINEが更新されました。最新の内容を確認してから、もう一度承認してください。',
-        });
-        reloadPage();
-        await live.reload();
-        return;
-      }
-      const result = await api.approveZine(fresh.id, fresh.revision);
-      if (!mountedRef.current) return;
-      if (result.status === 'completed' || result.reason === 'completed') {
-        onCompleted();
-        return;
-      }
-      if (result.reason === 'stale-revision') {
-        setNotice({
-          alert: true,
-          text: 'ZINEが更新されたため、もう一度確認してから承認してください。',
-        });
-      } else if (result.reason === 'editing-in-progress') {
-        setNotice({
-          alert: true,
-          text: 'ほかのメンバーが編集中のため、まだ承認できません。',
-        });
-      } else {
-        setNotice({
-          alert: false,
-          text: `承認しました。${result.required}人中${result.approved}人が承認しています。`,
-        });
-      }
-      await live.reload();
-    } catch (error) {
-      if (mountedRef.current) {
-        setNotice({ alert: true, text: errorMessage(errorCodeOf(error), 'approve') });
-      }
-    } finally {
-      if (mountedRef.current) setApproving(false);
-    }
   };
 
   const header = (
@@ -985,30 +903,19 @@ export function GroupEditor({
         <View style={styles.approvalBar}>
           <ProgressBar ratio={summary.required > 0 ? summary.approved / summary.required : 0} />
         </View>
-        <Text style={demoStyles.body}>ページを変更すると、それまでの承認は取り消されます。</Text>
+        <Text style={demoStyles.body}>
+          完成の確認では、全ページを順に見てから承認できます。ページを変更すると、それまでの承認は取り消されます。
+        </Text>
         {pageUnsaved ? (
-          <Text style={demoStyles.body}>変更の保存が終わってから承認できます。</Text>
-        ) : null}
-        {notice ? (
-          <DemoNotice role={notice.alert ? 'alert' : 'text'} testID="group-editor-notice">
-            {notice.text}
-          </DemoNotice>
+          <Text style={demoStyles.body}>変更の保存が終わると、確認へ進めます。</Text>
         ) : null}
         <View style={demoStyles.row}>
           <DemoButton
-            disabled={approving || pageUnsaved || iApproved}
-            label={
-              iApproved
-                ? '承認しました'
-                : approving
-                  ? '承認しています'
-                  : 'このZINEの完成を承認する'
-            }
-            onPress={() => {
-              void approve();
-            }}
-            icon={iApproved ? 'check' : 'sparkle'}
-            testID="group-editor-approve"
+            disabled={pageUnsaved}
+            icon="sparkle"
+            label="完成の確認へ"
+            onPress={onOpenReview}
+            testID="group-editor-open-review"
             variant="primary"
           />
         </View>
