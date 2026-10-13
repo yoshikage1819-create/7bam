@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '../ui/icons';
-import { Avatar, PopInView, ui } from '../ui/kit';
+import { Avatar, ui } from '../ui/kit';
 import {
   reactionEmojis,
   reactionNames,
@@ -38,7 +38,33 @@ export function ReactionRow({
   };
 
   return (
-    <View testID="group-reactions">
+    <View style={styles.root} testID="group-reactions">
+      {/* The choices float over the post, so opening them moves nothing. */}
+      {open ? (
+        <View accessibilityRole="menu" style={styles.picker} testID="group-reaction-picker">
+          {reactionEmojis.map((emoji) => (
+            <Pressable
+              accessibilityLabel={
+                emoji === own ? `${reactionNames[emoji]}をとりけす` : reactionNames[emoji]
+              }
+              accessibilityRole="button"
+              accessibilityState={{ selected: emoji === own }}
+              key={emoji}
+              onPress={() => choose(emoji)}
+              style={({ pressed }) => [
+                styles.option,
+                emoji === own ? styles.optionOwn : null,
+                pressed ? styles.pressed : null,
+              ]}
+              testID="group-reaction-option"
+            >
+              <Text allowFontScaling={false} style={styles.optionEmoji}>
+                {emoji}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <View style={styles.row}>
         <Pressable
           accessibilityLabel={
@@ -56,12 +82,17 @@ export function ReactionRow({
           ]}
           testID="group-reaction-toggle"
         >
-          {own ? (
-            <Text style={styles.emoji}>{own}</Text>
-          ) : (
-            <Icon color={ui.color.inkMuted} name="plus" size={16} />
-          )}
-          {own ? null : <Text style={styles.addLabel}>リアクション</Text>}
+          {/* The same width with or without a reaction, so the row stays put. */}
+          <View style={styles.addMark}>
+            {own ? (
+              <Text allowFontScaling={false} style={styles.emoji}>
+                {own}
+              </Text>
+            ) : (
+              <Icon color={ui.color.inkMuted} name="plus" size={16} />
+            )}
+          </View>
+          <Text style={styles.addLabel}>リアクション</Text>
         </Pressable>
         {chips.map((chip) => (
           <View
@@ -72,35 +103,12 @@ export function ReactionRow({
             testID="group-reaction-chip"
           >
             <Avatar name={chip.name} seed={chip.memberId} size={20} uri={chip.avatarUri} />
-            <Text style={styles.chipEmoji}>{chip.emoji}</Text>
+            <Text allowFontScaling={false} style={styles.chipEmoji}>
+              {chip.emoji}
+            </Text>
           </View>
         ))}
       </View>
-      {open ? (
-        <PopInView>
-          <View accessibilityRole="menu" style={styles.picker} testID="group-reaction-picker">
-            {reactionEmojis.map((emoji) => (
-              <Pressable
-                accessibilityLabel={
-                  emoji === own ? `${reactionNames[emoji]}をとりけす` : reactionNames[emoji]
-                }
-                accessibilityRole="button"
-                accessibilityState={{ selected: emoji === own }}
-                key={emoji}
-                onPress={() => choose(emoji)}
-                style={({ pressed }) => [
-                  styles.option,
-                  emoji === own ? styles.optionOwn : null,
-                  pressed ? styles.pressed : null,
-                ]}
-                testID="group-reaction-option"
-              >
-                <Text style={styles.optionEmoji}>{emoji}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </PopInView>
-      ) : null}
     </View>
   );
 }
@@ -110,19 +118,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderColor: ui.color.hairline,
     borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     flexDirection: 'row',
     gap: 4,
     height: 32,
-    justifyContent: 'center',
-    minWidth: 44,
     paddingHorizontal: 10,
   },
   addLabel: { color: ui.color.inkMuted, ...ui.type.caption },
-  addOwn: { borderColor: ui.color.accent, borderWidth: 1 },
+  addMark: { alignItems: 'center', height: 20, justifyContent: 'center', width: 20 },
+  addOwn: { borderColor: ui.color.accent },
   chip: { alignItems: 'center', flexDirection: 'row', gap: 2, height: 32 },
-  chipEmoji: { fontSize: 15, lineHeight: 20 },
-  emoji: { fontSize: 16, lineHeight: 20 },
+  chipEmoji: { fontSize: 15, height: 20, lineHeight: 20, textAlign: 'center', width: 20 },
+  emoji: { fontSize: 15, height: 20, lineHeight: 20, textAlign: 'center', width: 20 },
   option: {
     alignItems: 'center',
     borderRadius: 22,
@@ -130,18 +137,30 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 44,
   },
-  optionEmoji: { fontSize: 24, lineHeight: 30 },
+  // A fixed box and no font scaling: emoji glyphs differ in size per platform.
+  optionEmoji: { fontSize: 24, height: 32, lineHeight: 32, textAlign: 'center', width: 32 },
   optionOwn: { backgroundColor: ui.color.accentSoft },
   picker: {
-    alignSelf: 'flex-start',
+    backgroundColor: ui.color.surface,
     borderColor: ui.color.hairline,
     borderRadius: 26,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    bottom: 40,
     flexDirection: 'row',
-    marginTop: 8,
+    left: 0,
     paddingHorizontal: 4,
     paddingVertical: 3,
+    position: 'absolute',
+    zIndex: 2,
   },
   pressed: { opacity: 0.6 },
-  row: { alignItems: 'center', columnGap: 10, flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
+  root: { position: 'relative', zIndex: 1 },
+  row: {
+    alignItems: 'center',
+    columnGap: 10,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    minHeight: 32,
+    rowGap: 4,
+  },
 });
