@@ -212,6 +212,15 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+2026-10-14, email sign-in confirmed and push notifications (HEAD `73be4bd`; implemented by Claude Code, partly with a Sonnet subagent, at the Product Owner's direction):
+
+- Email sign-in: the Product Owner configured custom SMTP through Gmail and code-based email templates in the Supabase dashboard, received a code, and signed in on the published demo. The published build no longer offers the guest entry (`EXPO_PUBLIC_7BAM_ALLOW_GUEST` unset); browsers that already hold a guest session keep working and can add an address from Profile.
+- Push notifications: migration `20261014000000_add_push_notifications.sql` (`private.push_subscriptions`, `save_push_subscription` / `delete_push_subscription` for Members, `notifications.pushed_at`, a trigger that asks the Edge Function through pg_net, `claim_push_delivery` / `report_push_gone` for the service role only — the one deliberate exception to service_role having no grants). Edge Function `supabase/functions/send-push` sends Web Push with VAPID; it is public by design and can only deliver an existing notification once. Browser side: `public/sw.js` (push only, no cache), `src/group/pushClient.ts`, a switch on Profile. The web manifest is `standalone` again and the iOS meta tags are back, because sign-in by email lets a Home Screen copy be the same person; iPhone receives push only from the Home Screen app.
+- The VAPID key pair was generated locally into the git-ignored `.env.push.local`; the public key is also in `.env.local` for the build. The private key is not in the repository or the published bundle (checked).
+- Verification: `node --test --test-isolation=none` 343 pass / 0 fail; typecheck, lint, `build:ios` pass. `scripts/migration-dry-run.mjs` (nine migrations) ALL OK, including subscription and claim rules. In headless Chrome on the in-memory backend the Profile switch registered the worker, subscribed, and showed 「通知はオンです」.
+- NOT yet done / verified at this HEAD: the push migration, `supabase secrets set --env-file .env.push.local`, and `supabase functions deploy send-push --no-verify-jwt` are waiting for the Product Owner; no push has been delivered end to end; the Edge Function has never run (its Deno runtime and the `npm:web-push` import are untested); iPhone Home Screen behaviour is untested.
+- Published: https://yoshikage1819-create.github.io/7bam-demo/ rebuilt from this state.
+
 2026-10-13, shell, three Themes a day, captions, notifications, email sign-in (HEAD `8c2d958`; implemented by Claude Code with Sonnet subagents at the Product Owner's direction):
 
 - Navigation after SCR-NAV-001: the bottom tab bar is gone; Today, Group, ZINE, Profile are pages moved between by horizontal swipe, with small dots (each dot is also a tap target with a label, and the page name is written under them). Feed is not a page (Public is off). Deviation: Profile → Today wraps only through the dot and the keyboard, not by an endless swipe.
