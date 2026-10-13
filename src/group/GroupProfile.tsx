@@ -9,11 +9,19 @@ import {
   pickPhoto,
 } from '../demo/photoSource';
 import { prototypeTokens } from '../theme/tokens';
+import { Icon } from '../ui/icons';
 import { Avatar, FadeInView, Skeleton, ui } from '../ui/kit';
 import { EmailCodeForm } from './GroupAuth';
 import type { GroupScreenContext } from './GroupScreens';
 import { avatarUriOf, errorMessage, memberAvatarPaths } from './groupLogic';
 import { ErrorView, errorCodeOf, useLiveData } from './groupUi';
+import {
+  disablePush,
+  enablePush,
+  getPushStatus,
+  syncPushSubscription,
+  type PushStatus,
+} from './pushClient';
 
 const { space } = prototypeTokens;
 
@@ -41,6 +49,107 @@ function SignedInAccount({ email }: { email: string | undefined }) {
       <Text style={styles.note}>
         このメールアドレスでログインすれば、ほかのスマホやブラウザでも使えます。
       </Text>
+    </View>
+  );
+}
+
+// Notifications for this browser. Shows nothing when push is not offered in
+// this build or browser.
+function PushSection({ api, signedIn }: { api: GroupScreenContext['api']; signedIn: boolean }) {
+  const mountedRef = useMountedRef();
+  const [status, setStatus] = useState<PushStatus | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const syncedRef = useRef(false);
+
+  useEffect(() => {
+    void getPushStatus().then((found) => {
+      if (mountedRef.current) setStatus(found);
+    });
+  }, [mountedRef]);
+
+  // Once per visit, after sign-in: keeps the Server in step with a browser
+  // that was subscribed before this sign-in.
+  useEffect(() => {
+    if (!signedIn || syncedRef.current) return;
+    syncedRef.current = true;
+    void syncPushSubscription(api);
+  }, [api, signedIn]);
+
+  if (!status || status === 'unavailable') return null;
+
+  const turnOn = () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    enablePush(api).then((result) => {
+      if (!mountedRef.current) return;
+      setBusy(false);
+      if (result === 'failed') setFailed(true);
+      else setStatus(result);
+    });
+  };
+
+  const turnOff = () => {
+    if (busy) return;
+    setBusy(true);
+    setFailed(false);
+    disablePush(api).then((result) => {
+      if (!mountedRef.current) return;
+      setBusy(false);
+      if (result === 'failed') setFailed(true);
+      else setStatus('off');
+    });
+  };
+
+  return (
+    <View style={[styles.section, styles.ruled]} testID="group-profile-push">
+      <Text style={styles.sectionLabel}>通知</Text>
+      {status === 'off' ? (
+        <View>
+          <Text style={styles.pushText}>
+            アプリを閉じていても、投稿やZINEの完成をお知らせします。
+          </Text>
+          <View style={styles.stack}>
+            <DemoButton
+              disabled={busy}
+              label={busy ? '設定しています' : '通知をオンにする'}
+              onPress={turnOn}
+              testID="group-profile-push-on"
+              variant="primary"
+            />
+          </View>
+        </View>
+      ) : status === 'on' ? (
+        <View>
+          <View accessible style={styles.pushOnRow}>
+            <Icon color={ui.color.ink} name="check" size={20} />
+            <Text style={styles.pushOn}>通知はオンです</Text>
+          </View>
+          <View style={styles.stack}>
+            <DemoButton
+              disabled={busy}
+              label={busy ? '設定しています' : '通知をオフにする'}
+              onPress={turnOff}
+              testID="group-profile-push-off"
+              variant="quiet"
+            />
+          </View>
+        </View>
+      ) : status === 'blocked' ? (
+        <Text style={styles.pushText}>
+          このブラウザでは通知がブロックされています。ブラウザやスマホの設定で、このサイトの通知を許可してください。
+        </Text>
+      ) : (
+        <Text style={styles.pushText}>
+          iPhoneでは、このページを「ホーム画面に追加」してから開くと、通知を受け取れます。共有ボタン →「ホーム画面に追加」の順に進んでください。追加したあとは、同じメールアドレスでログインしてください。
+        </Text>
+      )}
+      {failed ? (
+        <DemoNotice role="alert" testID="group-profile-push-error">
+          通知を設定できませんでした。少し時間をおいて、もう一度ためしてください。
+        </DemoNotice>
+      ) : null}
     </View>
   );
 }
@@ -205,6 +314,8 @@ export function ProfilePage({
         ) : null}
       </View>
 
+      <PushSection api={api} signedIn={auth.data?.status === 'signed-in'} />
+
       <View style={[styles.section, styles.ruled]} testID="group-profile-account">
         <Text style={styles.sectionLabel}>アカウント</Text>
         {auth.status === 'loading' ? (
@@ -329,6 +440,9 @@ const styles = StyleSheet.create({
   meText: { flex: 1, gap: 2, minWidth: 0 },
   nameSkeleton: { borderRadius: 6, height: 24, width: '50%' },
   note: { ...ui.type.caption, color: ui.color.inkMuted, marginTop: space.xs },
+  pushOn: { ...ui.type.bodyStrong, color: ui.color.ink },
+  pushOnRow: { alignItems: 'center', flexDirection: 'row', gap: space.xs, marginTop: space.xs },
+  pushText: { ...ui.type.body, color: ui.color.inkMuted, marginTop: space.xs },
   // Sections are separated by a hairline and whitespace, not boxed.
   ruled: {
     borderTopColor: ui.color.hairline,
