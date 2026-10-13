@@ -16,8 +16,10 @@ import {
   mapGroupZine,
   mapGroupZinePage,
   mapPageLockResult,
+  mapPostReaction,
   mapSavePageResult,
 } from '../src/group/groupApiMapping.ts';
+import { reactionEmojis } from '../src/group/groupReactions.ts';
 import {
   createLocalBundledStickerPlacementId,
   createPageDecorationSnapshot,
@@ -399,9 +401,10 @@ test('createGroup adds a Group with the current user as its only Member', async 
     timezone: 'Asia/Tokyo',
   });
   assert.equal((await api.listGroups()).length, 2);
-  assert.deepEqual(await api.listMembers(groupId), [
-    { displayName: 'ひろ', memberId: fakeCurrentUserId },
-  ]);
+  // The person already has a profile, so the new Group shows that name.
+  const { displayName } = await api.getProfile();
+  assert.notEqual(displayName, 'ひろ');
+  assert.deepEqual(await api.listMembers(groupId), [{ displayName, memberId: fakeCurrentUserId }]);
   assert.equal(await api.getToday(groupId), '2026-10-10');
   await assertCode(
     api.createGroup({ displayName: 'a', name: 'b', timezone: 'Not/AZone' }),
@@ -543,4 +546,118 @@ test('the preview signs in with an email code and out again', async () => {
   assert.deepEqual(await api.getAuthState(), { status: 'signed-out' });
   await api.signInAsGuest();
   assert.deepEqual(await api.getAuthState(), { guest: true, status: 'signed-in' });
+});
+
+test('any Member sets the Group icon; a post photo cannot become one', async () => {
+  const { api } = setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const iconId = '7b000000-0000-4000-8000-00000000b001';
+  assert.equal((await api.listGroups()).find((group) => group.id === fakeGroupId).iconPath, undefined);
+  const path = await api.setGroupIcon(fakeGroupId, jpeg, iconId);
+  assert.equal(path, `${fakeGroupId}/${iconId}`);
+  const group = (await api.listGroups()).find((candidate) => candidate.id === fakeGroupId);
+  assert.equal(group.iconPath, path);
+  assert.equal(typeof (await api.getPhotoUrls([path]))[path], 'string');
+
+  const post = await api.uploadPost(fakeGroupId, jpeg);
+  await assertCode(api.setGroupIcon(fakeGroupId, jpeg, post.id), 'INVALID_INPUT');
+  await assertCode(api.setGroupIcon('7b000000-0000-4000-8000-00000000ffff', jpeg), 'NOT_FOUND');
+  await assertCode(api.setGroupIcon(fakeGroupId, 'not an image'), 'INVALID_INPUT');
+});
+
+test('photos are added to an editing ZINE in order, up to eight Pages', async () => {
+  const { api, clock } = setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const { zine } = await findEditingZine(api);
+  const before = await api.listZinePages(zine.id);
+  const first = await api.uploadPost(fakeGroupId, jpeg);
+  const second = await api.uploadPost(fakeGroupId, jpeg);
+  assert.ok((await api.listApprovals(zine.id)).length > 0);
+
+  assert.equal(await api.addZinePages(zine.id, [first.id, second.id]), zine.revision + 1);
+  const after = await api.listZinePages(zine.id);
+  assert.deepEqual(
+    after.map((page) => page.postId),
+    [...before.map((page) => page.postId), first.id, second.id],
+  );
+  assert.deepEqual(
+    after.map((page) => page.position),
+    after.map((_, index) => index + 1),
+  );
+  assert.deepEqual(await api.listApprovals(zine.id), []);
+
+  await assertCode(api.addZinePages(zine.id, [first.id]), 'INVALID_INPUT');
+  await assertCode(api.addZinePages(zine.id, []), 'INVALID_INPUT');
+  await assertCode(api.addZinePages(zine.id, ['7b000000-0000-4000-8000-00000000dead']), 'NOT_FOUND');
+  await assertCode(api.addZinePages('7b000000-0000-4000-8000-00000000dead', [first.id]), 'NOT_FOUND');
+  const extra = [];
+  for (let index = 0; index < 9 - after.length; index += 1) {
+    clock.ms += 24 * 60 * 60_000;
+    extra.push((await api.uploadPost(fakeGroupId, jpeg)).id);
+  }
+  await assertCode(api.addZinePages(zine.id, extra), 'LIMIT_REACHED');
+  const completed = (await api.listZines(fakeGroupId)).find((candidate) => candidate.status === 'completed');
+  await assertCode(api.addZinePages(completed.id, [extra[0]]), 'INVALID_INPUT');
+});
+
+test('one reaction per Member per post, from the fixed set', async () => {
+  const { api } = setup();
+  const [heart, joy] = reactionEmojis;
+  const post = (await api.listPosts(fakeGroupId)).find((candidate) => candidate.authorId !== fakeCurrentUserId);
+  const mine = async () =>
+    (await api.listReactions(fakeGroupId)).filter(
+      (reaction) => reaction.postId === post.id && reaction.memberId === fakeCurrentUserId,
+    );
+
+  await api.setReaction(post.id, heart);
+  await api.setReaction(post.id, joy);
+  assert.deepEqual(await mine(), [{ emoji: joy, memberId: fakeCurrentUserId, postId: post.id }]);
+  await api.setReaction(post.id, undefined);
+  assert.deepEqual(await mine(), []);
+  await api.setReaction(post.id, undefined);
+
+  await assertCode(api.setReaction(post.id, 'x'), 'INVALID_INPUT');
+  await assertCode(api.setReaction('7b000000-0000-4000-8000-00000000dead', heart), 'NOT_FOUND');
+  assert.ok((await api.listReactions(fakeGroupId)).every((reaction) => mapPostReaction({
+    emoji: reaction.emoji,
+    member_id: reaction.memberId,
+    post_id: reaction.postId,
+  })));
+});
+
+test('the profile name and icon are the same in every Group', async () => {
+  const { api } = setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const secondId = await api.createGroup({ displayName: 'べつの名前', name: 'ふたつめ', timezone: 'Asia/Tokyo' });
+  const myNames = async () => {
+    const names = [];
+    for (const group of await api.listGroups()) {
+      const me = (await api.listMembers(group.id)).find((member) => member.memberId === fakeCurrentUserId);
+      names.push(me.displayName);
+    }
+    return names;
+  };
+
+  // The new Group shows the name the person already has.
+  assert.equal(new Set(await myNames()).size, 1);
+  assert.equal(await api.setProfileName('  あたらしい  なまえ '), 'あたらしい なまえ');
+  assert.deepEqual([...new Set(await myNames())], ['あたらしい なまえ']);
+  assert.equal((await api.getProfile()).displayName, 'あたらしい なまえ');
+  await assertCode(api.setProfileName('   '), 'INVALID_INPUT');
+
+  const avatarId = '7b000000-0000-4000-8000-00000000c001';
+  const path = await api.setProfileAvatar(jpeg, avatarId);
+  assert.equal(path, `${fakeCurrentUserId}/${avatarId}`);
+  for (const groupId of [fakeGroupId, secondId]) {
+    const me = (await api.listMembers(groupId)).find((member) => member.memberId === fakeCurrentUserId);
+    assert.equal(me.avatarPath, path);
+  }
+  assert.equal((await api.getProfile()).avatarPath, path);
+  assert.equal(typeof (await api.getPhotoUrls([path]))[path], 'string');
+  await assertCode(api.setProfileAvatar('not an image'), 'INVALID_INPUT');
+});
+
+test('someone in no Group has no profile yet', async () => {
+  const api = createFakeGroupApi({ delayMs: 0, startEmpty: true });
+  assert.equal(await api.getProfile(), undefined);
 });

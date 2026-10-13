@@ -420,3 +420,53 @@ test('sign-in failures are told apart from a project that is not set up', () => 
   assert.equal(toGroupApiErrorCode({ code: 'over_email_send_rate_limit', message: 'x' }), 'LIMIT_REACHED');
   assert.equal(toGroupApiErrorCode({ code: 'email_address_not_authorized', message: 'x' }), 'NOT_CONFIGURED');
 });
+
+test('Group icons, profiles and reactions are read only when well formed', async () => {
+  const { mapGroupProfile, mapGroupSummary, mapPostReaction } = await import('../src/group/groupApiMapping.ts');
+  const { reactionEmojis } = await import('../src/group/groupReactions.ts');
+  const group = '7b000000-0000-4000-8000-000000000001';
+  const other = '7b000000-0000-4000-8000-000000000002';
+  const base = { group_id: group, name: 'なかま', timezone: 'Asia/Tokyo' };
+  assert.deepEqual(mapGroupSummary({ ...base, icon_path: `${group}/${other}` }), {
+    iconPath: `${group}/${other}`,
+    id: group,
+    name: 'なかま',
+    timezone: 'Asia/Tokyo',
+  });
+  assert.equal(mapGroupSummary({ ...base, icon_path: null }).iconPath, undefined);
+  assert.equal(mapGroupSummary({ ...base, icon_path: '../x' }).iconPath, undefined);
+
+  assert.deepEqual(mapGroupProfile({ avatar_path: null, display_name: 'あ' }), { displayName: 'あ' });
+  assert.deepEqual(mapGroupProfile({ avatar_path: `${group}/${other}`, display_name: 'あ' }), {
+    avatarPath: `${group}/${other}`,
+    displayName: 'あ',
+  });
+  assert.equal(mapGroupProfile({ display_name: '' }), undefined);
+  assert.equal(mapGroupProfile(null), undefined);
+
+  assert.deepEqual(mapPostReaction({ emoji: reactionEmojis[0], member_id: group, post_id: other }), {
+    emoji: reactionEmojis[0],
+    memberId: group,
+    postId: other,
+  });
+  assert.equal(mapPostReaction({ emoji: 'x', member_id: group, post_id: other }), undefined);
+  assert.equal(mapPostReaction({ emoji: reactionEmojis[0], member_id: 'no', post_id: other }), undefined);
+});
+
+test('reactions of a post are listed by Member, without counting', async () => {
+  const { ownReactionOf, reactionsOfPost, reactionEmojis } = await import('../src/group/groupReactions.ts');
+  const members = [{ memberId: 'a' }, { memberId: 'b' }, { memberId: 'c' }];
+  const reactions = [
+    { emoji: reactionEmojis[1], memberId: 'c', postId: 'p' },
+    { emoji: reactionEmojis[0], memberId: 'a', postId: 'p' },
+    { emoji: reactionEmojis[2], memberId: 'b', postId: 'q' },
+    { emoji: reactionEmojis[3], memberId: 'gone', postId: 'p' },
+  ];
+  assert.deepEqual(reactionsOfPost(reactions, members, 'p'), [
+    { emoji: reactionEmojis[0], member: members[0] },
+    { emoji: reactionEmojis[1], member: members[2] },
+  ]);
+  assert.deepEqual(reactionsOfPost(reactions, members, 'none'), []);
+  assert.equal(ownReactionOf(reactions, 'p', 'a'), reactionEmojis[0]);
+  assert.equal(ownReactionOf(reactions, 'q', 'a'), undefined);
+});

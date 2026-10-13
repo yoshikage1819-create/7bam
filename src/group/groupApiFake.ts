@@ -8,6 +8,7 @@ import {
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema.ts';
 import { GroupApiError, isPushSubscriptionKeys, type GroupApi } from './groupApi.ts';
+import { isReactionEmoji, reactionEmojis, type PostReaction } from './groupReactions.ts';
 import {
   dataUriToJpegBytes,
   isUuid,
@@ -57,6 +58,7 @@ const fallbackPhoto =
 
 type FakeGroup = {
   createdAtMs: number;
+  iconPath?: string;
   id: string;
   members: GroupMember[];
   name: string;
@@ -94,6 +96,7 @@ type FakeState = {
   photos: Map<string, string>;
   posts: GroupPost[];
   notifications: GroupNotification[];
+  reactions: PostReaction[];
   // Ids of posts that were taken back, so a repeated removal stays quiet.
   removedPostIds: Set<string>;
   zines: GroupZine[];
@@ -141,6 +144,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         notifications: [],
         photos: new Map(),
         posts: [],
+        reactions: [],
         removedPostIds: new Set(),
         zines: [],
       }
@@ -298,7 +302,12 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         state.groups
           .slice()
           .sort((left, right) => left.createdAtMs - right.createdAtMs)
-          .map(({ id, name, timezone }) => ({ id, name, timezone })),
+          .map(({ iconPath, id, name, timezone }) => ({
+            id,
+            name,
+            timezone,
+            ...(iconPath ? { iconPath } : {}),
+          })),
       ),
 
     createGroup: ({ displayName, name, timezone }) =>
@@ -309,10 +318,14 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           return fail('INVALID_INPUT');
         }
         if (state.groups.length >= maxGroupsPerUser) return fail('LIMIT_REACHED');
+        // Someone who already has a profile keeps its name and icon.
+        const profile = state.groups
+          .flatMap((existing) => existing.members)
+          .find((member) => member.memberId === fakeCurrentUserId);
         const group: FakeGroup = {
           createdAtMs: now(),
           id: randomUuid(),
-          members: [{ displayName: cleanDisplayName, memberId: fakeCurrentUserId }],
+          members: [profile ? { ...profile } : { displayName: cleanDisplayName, memberId: fakeCurrentUserId }],
           name: cleanName,
           timezone,
         };
@@ -405,6 +418,108 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           .sort((left, right) => left.approvedAtMs - right.approvedAtMs)
           .map(({ memberId, zineRevision }) => ({ memberId, zineRevision })),
       ),
+
+    // Same rules as add_zine_pages.
+    addZinePages: (zineId, postIds) =>
+      run(() => {
+        const { zine } = requireZine(zineId);
+        if (zine.status !== 'editing' || postIds.length < 1 || new Set(postIds).size !== postIds.length) {
+          return fail('INVALID_INPUT');
+        }
+        const pages = state.pages.filter((page) => page.zineId === zineId);
+        if (pages.length + postIds.length > 8) return fail('LIMIT_REACHED');
+        if (pages.some((page) => postIds.includes(page.postId))) return fail('INVALID_INPUT');
+        if (!postIds.every((id) => state.posts.some((post) => post.id === id && post.groupId === zine.groupId))) {
+          return fail('NOT_FOUND');
+        }
+        postIds.forEach((postId, index) => {
+          state.pages.push({
+            decoration: must(createPageDecorationSnapshot()),
+            groupId: zine.groupId,
+            id: randomUuid(),
+            position: pages.length + index + 1,
+            postId,
+            revision: 1,
+            zineId,
+          });
+        });
+        zine.revision += 1;
+        for (let index = state.approvals.length - 1; index >= 0; index -= 1) {
+          if (state.approvals[index].zineId === zine.id) state.approvals.splice(index, 1);
+        }
+        return zine.revision;
+      }),
+
+    getProfile: () =>
+      run(() => {
+        const me = state.groups
+          .flatMap((group) => group.members)
+          .find((member) => member.memberId === fakeCurrentUserId);
+        return me
+          ? { displayName: me.displayName, ...(me.avatarPath ? { avatarPath: me.avatarPath } : {}) }
+          : undefined;
+      }),
+
+    listReactions: (groupId) =>
+      run(() =>
+        state.reactions
+          .filter((reaction) =>
+            state.posts.some((post) => post.id === reaction.postId && post.groupId === groupId),
+          )
+          .map((reaction) => ({ ...reaction })),
+      ),
+
+    setGroupIcon: (groupId, jpegDataUri, iconId = randomUuid()) =>
+      run(() => {
+        if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(groupId) || !isUuid(iconId)) {
+          return fail('INVALID_INPUT');
+        }
+        const group = requireGroup(groupId);
+        const objectPath = `${groupId}/${iconId}`;
+        if (state.posts.some((post) => post.objectPath === objectPath)) return fail('INVALID_INPUT');
+        if (!state.photos.has(objectPath)) state.photos.set(objectPath, jpegDataUri);
+        group.iconPath = objectPath;
+        return objectPath;
+      }),
+
+    // One name and one icon, the same in every Group.
+    setProfileName: (displayName) =>
+      run(() => {
+        const clean = normalizeLabel(displayName, 20);
+        if (!clean) return fail('INVALID_INPUT');
+        for (const group of state.groups) {
+          for (const member of group.members) {
+            if (member.memberId === fakeCurrentUserId) member.displayName = clean;
+          }
+        }
+        return clean;
+      }),
+
+    setProfileAvatar: (jpegDataUri, avatarId = randomUuid()) =>
+      run(() => {
+        if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(avatarId)) return fail('INVALID_INPUT');
+        const mine = state.groups
+          .flatMap((group) => group.members)
+          .filter((member) => member.memberId === fakeCurrentUserId);
+        if (mine.length === 0) return fail('NOT_FOUND');
+        const objectPath = `${fakeCurrentUserId}/${avatarId}`;
+        if (!state.photos.has(objectPath)) state.photos.set(objectPath, jpegDataUri);
+        for (const member of mine) member.avatarPath = objectPath;
+        return objectPath;
+      }),
+
+    setReaction: (postId, emoji) =>
+      run(() => {
+        if (!state.posts.some((post) => post.id === postId)) return fail('NOT_FOUND');
+        if (emoji !== undefined && !isReactionEmoji(emoji)) return fail('INVALID_INPUT');
+        const index = state.reactions.findIndex(
+          (reaction) => reaction.postId === postId && reaction.memberId === fakeCurrentUserId,
+        );
+        if (index >= 0) state.reactions.splice(index, 1);
+        if (emoji !== undefined) {
+          state.reactions.push({ emoji, memberId: fakeCurrentUserId, postId });
+        }
+      }),
 
     // The preview only remembers that this browser subscribed.
     savePushSubscription: (subscription) =>
@@ -685,6 +800,7 @@ function createSeed(nowMs: number): FakeState {
     invites: [],
     pages: [],
     photoSeeds: new Map(),
+    reactions: [],
     removedPostIds: new Set(),
     notifications: [],
     photos: new Map(),
@@ -760,6 +876,12 @@ function createSeed(nowMs: number): FakeState {
       ...extra,
     });
   };
+  // Friends have already reacted to one of the current user's older posts.
+  state.reactions.push(
+    { emoji: reactionEmojis[0], memberId: yui, postId: earlierMe.id },
+    { emoji: reactionEmojis[4], memberId: mio, postId: earlierMe.id },
+    { emoji: reactionEmojis[3], memberId: sota, postId: todayYui.id },
+  );
   notify('post', 15 * 60_000, { actorName: 'そうた', postId: todaySota.id });
   notify('post', 40 * 60_000, { actorName: 'ゆい', postId: todayYui.id });
 

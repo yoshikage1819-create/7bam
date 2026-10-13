@@ -39,7 +39,7 @@ test('missing or blank names fall back to a neutral word', () => {
 });
 
 test('sentences never count, rank or name who has not posted', () => {
-  const kinds = ['post', 'zine_created', 'zine_completed', 'member_joined'];
+  const kinds = ['post', 'zine_created', 'zine_completed', 'member_joined', 'reaction'];
   for (const kind of kinds) {
     const sentence = notificationSentence({ actorName: 'そうた', kind, zineTitle: '旅' });
     assert.doesNotMatch(sentence, /[0-9０-９]|まだ|位|人/);

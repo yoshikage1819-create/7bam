@@ -362,6 +362,94 @@ check('a delivery is handed out only once', claim2 === null, JSON.stringify(clai
 const removedSub = await as('a', 'SELECT public.delete_push_subscription($1)', [endpoint]);
 check('a Member removes their subscription', !removedSub.error && (await db.query('SELECT count(*)::int AS n FROM private.push_subscriptions')).rows[0].n === 0, JSON.stringify(removedSub));
 
+// Group icon: any active Member, an uploaded object of the Group, never a post photo.
+const iconId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+await as('b', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [`${groupId}/${iconId}`]);
+const setGroupIcon = await as('b', 'SELECT public.set_group_icon($1, $2) AS r', [groupId, iconId]);
+check('any Member sets the Group icon', setGroupIcon.rows?.[0]?.r === `${groupId}/${iconId}`, JSON.stringify(setGroupIcon));
+const iconSeen = await as('a', 'SELECT icon_path FROM public.group_details WHERE group_id = $1', [groupId]);
+check('the other Member sees the Group icon', iconSeen.rows?.[0]?.icon_path === `${groupId}/${iconId}`, JSON.stringify(iconSeen));
+const outsiderGroupIcon = await as('c', 'SELECT public.set_group_icon($1, $2)', [groupId, iconId]);
+check('outsider cannot set the Group icon', /NOT_FOUND/.test(outsiderGroupIcon.error ?? ''), JSON.stringify(outsiderGroupIcon));
+const postAsGroupIcon = await as('a', 'SELECT public.set_group_icon($1, $2)', [groupId, postIds[0]]);
+check('a post photo cannot become the Group icon', /INVALID_INPUT/.test(postAsGroupIcon.error ?? ''), JSON.stringify(postAsGroupIcon));
+
+// Adding photos to a ZINE that is still being edited.
+const growId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+await as('a', 'SELECT public.create_zine($1, $2, $3, $4)', [growId, groupId, 'ふやす', [postIds[0]]]);
+await as('a', 'SELECT public.approve_zine($1, 1)', [growId]);
+const added = await as('b', 'SELECT public.add_zine_pages($1, $2) AS r', [growId, [postIds[1], postIds[2]]]);
+check('a Member adds photos to an editing ZINE', added.rows?.[0]?.r === 2, JSON.stringify(added));
+const grown = await as('a', 'SELECT array_agg(post_id ORDER BY position) AS posts, (SELECT count(*)::int FROM public.zine_approvals WHERE zine_id = $1) AS approvals FROM public.zine_pages WHERE zine_id = $1', [growId]);
+check('new Pages are appended in order and approvals are withdrawn', JSON.stringify(grown.rows?.[0]?.posts) === JSON.stringify([postIds[0], postIds[1], postIds[2]]) && grown.rows?.[0]?.approvals === 0, JSON.stringify(grown));
+const addTwice = await as('a', 'SELECT public.add_zine_pages($1, $2)', [growId, [postIds[1]]]);
+check('a photo cannot be added twice', /INVALID_INPUT/.test(addTwice.error ?? ''), JSON.stringify(addTwice));
+const addToDone = await as('a', 'SELECT public.add_zine_pages($1, $2)', [zineId, [pushId]]);
+check('a completed ZINE takes no more photos', /INVALID_INPUT/.test(addToDone.error ?? ''), JSON.stringify(addToDone));
+const addRemoved = await as('a', 'SELECT public.add_zine_pages($1, $2)', [growId, [spareId]]);
+check('a removed post cannot be added', /NOT_FOUND/.test(addRemoved.error ?? ''), JSON.stringify(addRemoved));
+const outsiderAdd = await as('c', 'SELECT public.add_zine_pages($1, $2)', [growId, [pushId]]);
+check('outsider cannot add photos', /NOT_FOUND/.test(outsiderAdd.error ?? ''), JSON.stringify(outsiderAdd));
+
+// Reactions: one per Member per post, a fixed set, the author is told once.
+const heart = String.fromCodePoint(0x2764, 0xfe0f);
+const fire = String.fromCodePoint(0x1f525);
+const clap = String.fromCodePoint(0x1f44f);
+const joy = String.fromCodePoint(0x1f602);
+const react1 = await as('b', 'SELECT public.set_post_reaction($1, $2)', [postIds[0], heart]);
+check('a Member reacts to a post', !react1.error, JSON.stringify(react1));
+const react2 = await as('b', 'SELECT public.set_post_reaction($1, $2)', [postIds[0], fire]);
+const reactRows = await as('a', 'SELECT member_id, emoji FROM public.post_reactions WHERE post_id = $1', [postIds[0]]);
+check('changing the emoji keeps one reaction per Member', !react2.error && (reactRows.rows ?? []).length === 1 && reactRows.rows[0].emoji === fire, JSON.stringify(reactRows));
+const badEmoji = await as('b', 'SELECT public.set_post_reaction($1, $2)', [postIds[0], 'x']);
+check('only the fixed set is accepted', /INVALID_INPUT/.test(badEmoji.error ?? ''), JSON.stringify(badEmoji));
+const outsiderReact = await as('c', 'SELECT public.set_post_reaction($1, $2)', [postIds[0], heart]);
+check('outsider cannot react', /NOT_FOUND/.test(outsiderReact.error ?? ''), JSON.stringify(outsiderReact));
+const outsiderSeesReactions = await as('c', 'SELECT count(*)::int FROM public.post_reactions');
+check('outsider sees no reactions', one(outsiderSeesReactions) === 0, JSON.stringify(outsiderSeesReactions));
+const directReact = await as('a', `INSERT INTO public.post_reactions (post_id, member_id, group_id, emoji) VALUES ($1, gen_random_uuid(), $2, $3)`, [postIds[0], groupId, heart]);
+check('direct reaction write is refused', Boolean(directReact.error), 'insert succeeded');
+await as('b', 'SELECT public.set_post_reaction($1, NULL)', [postIds[0]]);
+await as('b', 'SELECT public.set_post_reaction($1, $2)', [postIds[0], clap]);
+await as('a', 'SELECT public.set_post_reaction($1, $2)', [postIds[0], joy]);
+const reactionNotes = (await db.query(`SELECT count(*)::int AS n FROM public.notifications WHERE kind = 'reaction' AND post_id = $1`, [postIds[0]])).rows[0].n;
+check('the author is told once per Member, and never about their own reaction', reactionNotes === 1, String(reactionNotes));
+const reactionListed = await as('a', 'SELECT public.list_notifications() AS r');
+check('the app reads the reaction notification', (reactionListed.rows?.[0]?.r ?? []).some((item) => item.kind === 'reaction' && mappingEarly.mapGroupNotification(item) !== undefined), JSON.stringify((reactionListed.rows?.[0]?.r ?? []).filter((item) => item.kind === 'reaction')));
+
+// One profile per person, shown in every Group.
+const profileA = await as('a', 'SELECT public.get_profile() AS r');
+check('the first membership created the profile', profileA.rows?.[0]?.r?.display_name === 'あ', JSON.stringify(profileA));
+const secondGroup = await as('a', `SELECT public.create_group('ふたつめ', 'べつの名前', 'Asia/Tokyo') AS r`);
+const secondGroupId = secondGroup.rows?.[0]?.r;
+const nameInSecond = await as('a', 'SELECT display_name FROM public.group_members WHERE group_id = $1', [secondGroupId]);
+check('a new Group shows the profile name, not a new one', nameInSecond.rows?.[0]?.display_name === 'あ', JSON.stringify(nameInSecond));
+const renamed2 = await as('a', 'SELECT public.set_profile_name($1) AS r', ['  あたらしい  なまえ ']);
+const userIdA = (await as('a', 'SELECT member_id FROM public.group_members WHERE group_id = $1 LIMIT 1', [secondGroupId])).rows[0].member_id;
+const namesAfter = await as('a', 'SELECT DISTINCT display_name FROM public.group_members WHERE member_id = $1', [userIdA]);
+check('a new name appears in every Group', renamed2.rows?.[0]?.r === 'あたらしい なまえ' && (namesAfter.rows ?? []).length === 1 && namesAfter.rows[0].display_name === 'あたらしい なまえ', JSON.stringify(namesAfter));
+const nameSeenByB = await as('b', 'SELECT count(*)::int FROM public.group_members WHERE group_id = $1 AND display_name = $2', [groupId, 'あたらしい なまえ']);
+check('the other Member sees the new name', one(nameSeenByB) === 1, JSON.stringify(nameSeenByB));
+const emptyName = await as('a', 'SELECT public.set_profile_name($1)', ['   ']);
+check('an empty name is refused', /INVALID_INPUT/.test(emptyName.error ?? ''), JSON.stringify(emptyName));
+const profilePhotoId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+const ownFolder = await as('a', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [`${userIdA}/${profilePhotoId}`]);
+check('a person uploads into their own folder', !ownFolder.error, JSON.stringify(ownFolder));
+const strayId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+const othersFolder = await as('b', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [`${userIdA}/${strayId}`]);
+check('nobody uploads into the folder of another person', Boolean(othersFolder.error), 'insert succeeded');
+const setProfileIcon = await as('a', 'SELECT public.set_profile_avatar($1) AS r', [profilePhotoId]);
+const iconEverywhere = await as('a', 'SELECT count(*)::int FROM public.group_members WHERE member_id = $1 AND avatar_path = $2', [userIdA, `${userIdA}/${profilePhotoId}`]);
+check('the profile icon appears in every Group', setProfileIcon.rows?.[0]?.r === `${userIdA}/${profilePhotoId}` && one(iconEverywhere) === 2, JSON.stringify(iconEverywhere));
+const bReadsIcon = await as('b', 'SELECT count(*)::int FROM storage.objects WHERE name = $1', [`${userIdA}/${profilePhotoId}`]);
+check('someone who shares a Group can read the icon photo', one(bReadsIcon) === 1, JSON.stringify(bReadsIcon));
+const cReadsIcon = await as('c', 'SELECT count(*)::int FROM storage.objects WHERE name = $1', [`${userIdA}/${profilePhotoId}`]);
+check('someone who shares no Group cannot', one(cReadsIcon) === 0, JSON.stringify(cReadsIcon));
+const directProfile = await as('a', 'SELECT count(*) FROM public.profiles');
+check('profiles cannot be read directly', Boolean(directProfile.error), 'select succeeded');
+const noProfileYet = await as('c', 'SELECT public.get_profile() AS r');
+check('someone in no Group has no profile yet', noProfileYet.rows?.[0]?.r === null, JSON.stringify(noProfileYet));
+
 // The app reads these rows and results through its own validators. Feeding
 // it what Postgres really returns catches a column or shape mismatch between
 // the migrations and src/group/groupApiMapping.ts.
@@ -382,7 +470,7 @@ allMap('posts', await rowsAs('a', 'posts', 'group_id = $1', [groupId]), mapping.
 const memberRows = await rowsAs('a', 'group_members', 'group_id = $1', [groupId]);
 check(
   'app reads the icon path',
-  memberRows.map(mapping.mapGroupMember).filter((member) => member?.avatarPath === avatarPath).length === 1,
+  memberRows.map(mapping.mapGroupMember).filter((member) => member?.avatarPath !== undefined).length === 1,
   JSON.stringify(memberRows),
 );
 allMap('zines', await rowsAs('a', 'zines', 'group_id = $1', [groupId]), mapping.mapGroupZine, 1);

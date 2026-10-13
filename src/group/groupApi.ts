@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import type { PageDecorationSnapshot } from '../stickers/stickerSchema.ts';
+import type { PostReaction, ReactionEmoji } from './groupReactions.ts';
 import {
   dataUriToJpegBytes,
   isUuid,
@@ -10,6 +11,8 @@ import {
   mapGroupMember,
   mapGroupNotification,
   mapGroupPost,
+  mapGroupProfile,
+  mapPostReaction,
   mapGroupSummary,
   mapGroupZine,
   mapGroupZinePage,
@@ -23,6 +26,7 @@ import {
   type GroupAuthState,
   type GroupClock,
   type GroupNotification,
+  type GroupProfile,
   type GroupMember,
   type GroupPost,
   type GroupSummary,
@@ -110,6 +114,21 @@ export type GroupApi = {
   listZinePages(zineId: string): Promise<GroupZinePage[]>;
   listZines(groupId: string): Promise<GroupZine[]>;
   releasePageLock(pageId: string): Promise<void>;
+  // Adds photos, in the given order, to a ZINE that is still being edited
+  // (eight Pages at most). Resolves to the new ZINE revision.
+  addZinePages(zineId: string, postIds: readonly string[]): Promise<number>;
+  // The caller's own name and icon; undefined before they joined any Group.
+  getProfile(): Promise<GroupProfile | undefined>;
+  // Every reaction on posts of the Group.
+  listReactions(groupId: string): Promise<PostReaction[]>;
+  // Uploads a square JPEG and makes it the Group's icon. Any Member may.
+  setGroupIcon(groupId: string, jpegDataUri: string, iconId?: string): Promise<string>;
+  // The caller's name in every Group. Resolves to the name as stored.
+  setProfileName(displayName: string): Promise<string>;
+  // Uploads a square JPEG and makes it the caller's icon in every Group.
+  setProfileAvatar(jpegDataUri: string, avatarId?: string): Promise<string>;
+  // One reaction per Member per post; undefined takes it away.
+  setReaction(postId: string, emoji: ReactionEmoji | undefined): Promise<void>;
   // Stores this browser's push subscription for the caller, so the Server can
   // send them notifications while the app is closed. Saving the same endpoint
   // again is safe.
@@ -436,6 +455,49 @@ function createApi(client: SupabaseClient): GroupApi {
       pendingEmail = undefined;
       // Only this browser is signed out; other devices stay signed in.
       await auth(() => client.auth.signOut({ scope: 'local' }));
+    },
+
+    addZinePages: (zineId, postIds) =>
+      rpc('add_zine_pages', { p_post_ids: [...postIds], p_zine_id: zineId }, (data) =>
+        typeof data === 'number' && Number.isSafeInteger(data) && data >= 1 ? data : undefined,
+      ),
+
+    async getProfile() {
+      // The function answers null before the first Group, which is not an error.
+      let result: ServerResult;
+      try {
+        result = await client.rpc('get_profile', {});
+      } catch (error) {
+        throw new GroupApiError(toGroupApiErrorCode(error));
+      }
+      if (result.error) throw new GroupApiError(toGroupApiErrorCode(result.error));
+      return result.data === null ? undefined : mapGroupProfile(result.data);
+    },
+
+    listReactions: (groupId) =>
+      select('post_reactions', { column: 'group_id', value: groupId }, 'created_at', mapPostReaction),
+
+    async setGroupIcon(groupId, jpegDataUri, iconId = newUuid()) {
+      await uploadJpeg(groupId, iconId, jpegDataUri);
+      return rpc('set_group_icon', { p_group_id: groupId, p_icon_id: iconId }, stringResult);
+    },
+
+    setProfileName: (displayName) =>
+      rpc('set_profile_name', { p_display_name: displayName }, stringResult),
+
+    async setProfileAvatar(jpegDataUri, avatarId = newUuid()) {
+      // The icon lives in the caller's own folder, readable by people who
+      // share a Group with them.
+      const { memberId } = await ensureSession();
+      await uploadJpeg(memberId, avatarId, jpegDataUri);
+      return rpc('set_profile_avatar', { p_avatar_id: avatarId }, stringResult);
+    },
+
+    async setReaction(postId, emoji) {
+      await call(
+        () => client.rpc('set_post_reaction', { p_emoji: emoji ?? null, p_post_id: postId }),
+        () => true,
+      );
     },
 
     async savePushSubscription({ auth: authSecret, endpoint, p256dh }) {

@@ -3,13 +3,17 @@ import {
   validatePageDecorationSnapshot,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema.ts';
+import { isReactionEmoji, type PostReaction } from './groupReactions.ts';
 
 // Pure mappers for rows and RPC results that come back from the Server. The
 // Server is untrusted input here: anything malformed becomes undefined (or is
 // dropped from a list) and is never repaired or defaulted.
 export const maxJpegBytes = 1_000_000;
 
-export type GroupSummary = { id: string; name: string; timezone: string };
+// iconPath is the Storage path of the Group's icon photo, when one is set.
+export type GroupSummary = { id: string; name: string; timezone: string; iconPath?: string };
+// The caller's own name and icon, the same in every Group.
+export type GroupProfile = { avatarPath?: string; displayName: string };
 // avatarPath is the Storage path of the Member's icon photo, when they set one.
 export type GroupMember = { memberId: string; displayName: string; avatarPath?: string };
 export type GroupPost = {
@@ -31,7 +35,7 @@ export type GroupNotification = {
   id: string;
   groupId: string;
   groupName: string;
-  kind: 'post' | 'zine_created' | 'zine_completed' | 'member_joined';
+  kind: 'post' | 'zine_created' | 'zine_completed' | 'member_joined' | 'reaction';
   actorName?: string;
   postId?: string;
   zineId?: string;
@@ -108,9 +112,27 @@ function isObjectPath(value: string) {
 
 export function mapGroupSummary(row: unknown): GroupSummary | undefined {
   if (!isRecord(row)) return undefined;
-  const { group_id: id, name, timezone } = row;
-  return isUuid(id) && isNonEmptyString(name) && isNonEmptyString(timezone)
-    ? { id, name, timezone }
+  const { group_id: id, icon_path: iconPath, name, timezone } = row;
+  if (!isUuid(id) || !isNonEmptyString(name) || !isNonEmptyString(timezone)) return undefined;
+  return typeof iconPath === 'string' && isObjectPath(iconPath)
+    ? { iconPath, id, name, timezone }
+    : { id, name, timezone };
+}
+
+export function mapGroupProfile(value: unknown): GroupProfile | undefined {
+  if (!isRecord(value)) return undefined;
+  const { avatar_path: avatarPath, display_name: displayName } = value;
+  if (!isNonEmptyString(displayName)) return undefined;
+  return typeof avatarPath === 'string' && isObjectPath(avatarPath)
+    ? { avatarPath, displayName }
+    : { displayName };
+}
+
+export function mapPostReaction(row: unknown): PostReaction | undefined {
+  if (!isRecord(row)) return undefined;
+  const { emoji, member_id: memberId, post_id: postId } = row;
+  return isUuid(memberId) && isUuid(postId) && isReactionEmoji(emoji)
+    ? { emoji, memberId, postId }
     : undefined;
 }
 
@@ -171,7 +193,13 @@ export function mapGroupClock(value: unknown): GroupClock | undefined {
     : undefined;
 }
 
-const notificationKinds = ['post', 'zine_created', 'zine_completed', 'member_joined'] as const;
+const notificationKinds = [
+  'post',
+  'zine_created',
+  'zine_completed',
+  'member_joined',
+  'reaction',
+] as const;
 
 export function mapGroupNotification(row: unknown): GroupNotification | undefined {
   if (!isRecord(row)) return undefined;

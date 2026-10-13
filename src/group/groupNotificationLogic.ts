@@ -1,7 +1,12 @@
 // Pure helpers for the in-app notifications. No React, no clock: the caller
 // passes "now" in, so every function here can be tested with fixed times.
 
-export type NotificationKind = 'post' | 'zine_created' | 'zine_completed' | 'member_joined';
+export type NotificationKind =
+  | 'post'
+  | 'zine_created'
+  | 'zine_completed'
+  | 'member_joined'
+  | 'reaction';
 
 export type NotificationSentenceInput = {
   actorName?: string;
@@ -28,6 +33,8 @@ export function notificationSentence(input: NotificationSentenceInput): string {
       return `ZINE「${zine}」が完成しました`;
     case 'member_joined':
       return `${actor}さんがグループに参加しました`;
+    case 'reaction':
+      return `${actor}さんがあなたの写真にリアクションしました`;
   }
 }
 
