@@ -334,7 +334,14 @@ export function StartScreen({
             variant="primary"
           />
         </View>
-        {returning ? null : <BrowserNote />}
+        {returning ? null : (
+          <>
+            <BrowserNote />
+            <Text style={onboardStyles.browserNote} testID="group-start-invited-note">
+              招待されたグループが出ないときは、招待リンクをもう一度ひらいてください。
+            </Text>
+          </>
+        )}
       </FadeInView>
       {returning ? null : <HowItWorks />}
     </ScrollView>

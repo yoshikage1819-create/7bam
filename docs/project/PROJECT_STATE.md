@@ -212,6 +212,13 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Old copies of the app (written 2026-10-13 by the machine clock, after the entries below; implemented by Claude Code):
+
+- A friend still saw the create-Group screen. The screenshot carried a sentence that was removed in `398841a`, so that phone was running a build older than that; there is no cache in `sw.js`, the page itself had simply stayed open.
+- `public/index.html` now checks for a newer build when the app is looked at again after ten minutes or more in the background (or comes back from the page cache) and loads the page again, once per build. A short pause never reloads, so choosing a photo is not interrupted. The first-run create-Group screen also says to open the invite link again when the invited Group is missing.
+- Verification: 379 unit tests, typecheck, lint pass. In headless Chrome on the public build: same build after a long pause stays; a new build after a short pause stays; a new build after a long pause loads again and runs the new script.
+- Not verified: an iPhone Home Screen app. Phones that already hold an old copy do not have this check and need one manual reload.
+
 ZINE styles (written 2026-10-13 by the machine clock, after the entries below; implemented by Claude Code at the Product Owner's request over Telegram: "make the newest ZINE of FIRST_GROUP look like 032c, add what is needed", with two reference images of black-and-white zines):
 
 - This goes beyond the β Editor range written in `AGENTS.md` (fixed pen and bundled Stickers only): a Page can now carry type and a layout. It was done for the demo at the Product Owner's direction; no DEC records it and `AGENTS.md` is unchanged.
