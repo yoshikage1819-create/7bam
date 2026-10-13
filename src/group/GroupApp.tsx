@@ -32,6 +32,7 @@ import {
   type PagerItem,
   type PhotoUrls,
 } from './groupUi';
+import { unifyOldIcon } from './unifyIcon';
 
 // The main pages, in swipe order: Camera, Today, Group, ZINE, Profile. The app
 // opens on Today; the Camera is one swipe to its left. Feed (public) is off in
@@ -327,6 +328,23 @@ function GroupHome({
     },
     [api],
   );
+
+  // An icon set before "one icon per person" lives in one Group only: it is
+  // made the person's icon everywhere, starting with the Group on screen.
+  const unifyStartedRef = useRef(false);
+  useEffect(() => {
+    if (unifyStartedRef.current) return;
+    unifyStartedRef.current = true;
+    const others = groups.map((candidate) => candidate.id).filter((id) => id !== groupId);
+    unifyOldIcon(api, [groupId, ...others], memberId).then(
+      (path) => {
+        if (path) ensureUrls([path]);
+      },
+      () => {
+        // The icons stay as they were; the next start tries again.
+      },
+    );
+  }, [api, ensureUrls, groupId, groups, memberId]);
 
   const context: GroupScreenContext = { api, ensureUrls, groupId, memberId, urls };
 

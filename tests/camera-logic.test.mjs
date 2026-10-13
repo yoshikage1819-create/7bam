@@ -9,6 +9,8 @@ import {
   fitFrameWidth,
   otherFacing,
   outputSize,
+  planZoom,
+  zoomCropRect,
 } from '../src/group/cameraLogic.ts';
 
 test('coverCropRect cuts the sides of a landscape video to 3:4', () => {
@@ -83,4 +85,35 @@ test('fitFrameWidth fits width, height and the maximum', () => {
   // Never below the minimum.
   assert.equal(fitFrameWidth(360, 200, 170), 150);
   assert.equal(fitFrameWidth(Number.NaN, 600, 100), 150);
+});
+
+test('fitFrameWidth can use the whole width of the page', () => {
+  assert.equal(fitFrameWidth(390, 760, 112, { maxWidth: 520, sideMargin: 0 }), 390);
+  assert.equal(fitFrameWidth(360, 576, 112, { maxWidth: 520, sideMargin: 0 }), 348);
+});
+
+test('planZoom is digital only when the camera reports no zoom range', () => {
+  assert.deepEqual(planZoom(1), { digital: 1 });
+  assert.deepEqual(planZoom(2), { digital: 2 });
+  assert.deepEqual(planZoom(3, { max: 1, min: 1 }), { digital: 3 });
+  assert.deepEqual(planZoom(Number.NaN), { digital: 1 });
+  assert.deepEqual(planZoom(0.5), { digital: 1 });
+});
+
+test('planZoom uses the camera first and makes up the rest', () => {
+  assert.deepEqual(planZoom(2, { max: 10, min: 1 }), { digital: 1, hardware: 2 });
+  assert.deepEqual(planZoom(3, { max: 2, min: 1 }), { digital: 1.5, hardware: 2 });
+  // A camera that can go wider than normal still starts at its normal view.
+  assert.deepEqual(planZoom(1, { max: 6, min: 0.5 }), { digital: 1, hardware: 1 });
+  assert.deepEqual(planZoom(2, { max: 6, min: 0.5 }), { digital: 1, hardware: 2 });
+  // A range that starts above 1 counts from its start.
+  assert.deepEqual(planZoom(2, { max: 8, min: 2 }), { digital: 1, hardware: 4 });
+});
+
+test('zoomCropRect keeps the middle and the 3:4 shape', () => {
+  const rect = { height: 1440, width: 1080, x: 420, y: 0 };
+  assert.equal(zoomCropRect(rect, 1), rect);
+  assert.deepEqual(zoomCropRect(rect, 2), { height: 720, width: 540, x: 690, y: 360 });
+  assert.deepEqual(zoomCropRect(rect, 3), { height: 480, width: 360, x: 780, y: 480 });
+  assert.equal(zoomCropRect(rect, Number.NaN), rect);
 });

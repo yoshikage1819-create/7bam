@@ -212,6 +212,16 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Second phone feedback round (written 2026-10-13 by the machine clock, after the entries below; implemented by Claude Code; no Server change):
+
+- Group page: the Member list is folded into one line (icons, count) and opens on a tap (`group-members-toggle`). The icons in the page header were removed because the line shows them.
+- Icons: an icon set before migration `20261015000000` existed in one Group only, so the same person looked different from Group to Group. At app start, a person whose profile has no icon but who has one in a Group gets that icon as their profile icon in every Group, the Group on screen first (`src/group/unifyIcon.ts`, called from `GroupApp.tsx`). It runs once per person, because afterwards the profile has an icon.
+- Camera: the viewfinder takes the whole width of the page; the library is an icon button beside the shutter; 1× / 2× / 3× magnification, using the camera's own zoom where the browser reports one and the middle of the picture otherwise (`planZoom`, `zoomCropRect` in `cameraLogic.ts`). The saved photo is the part that was on screen.
+- Not changed, and why: the camera permission question and the red camera mark at the top left of the iPhone screen belong to iOS / Safari and cannot be switched off by a web page.
+- Verification: `node --test --test-isolation=none` 373 pass / 0 fail; typecheck and lint pass. Preview screenshots at 360x640 and 393x760 with Chrome's synthetic camera: Members closed and open, viewfinder at 1× and 2×, a 2× capture saved 540x720, no console errors. Against the real project on a local guest build: a guest with an icon set the old way in one Group and a second Group without one had the same icon, in their own folder, in both Groups after the app started again.
+- Not verified: any real phone. The camera's own zoom (only the digital path ran, since the synthetic camera reports no zoom range), and the look of the viewfinder under the iPhone status bar.
+- The check left test Groups 「アイコン統一テスト1」 and 「アイコン統一テスト2」 in the real database.
+
 Feedback round sent by the Product Owner from a phone (written 2026-10-13 by the machine clock, after the entry below; HEAD `e69e52c`; implemented by Claude Code with two Sonnet subagents):
 
 - Published without a Server change: people who hold an old guest session are asked for an email address first instead of landing on the create-Group screen; invite links carry `openExternalBrowser=1` so LINE opens them in Safari / Chrome, and other in-app browsers get a screen with 「ブラウザでひらく」 (`src/group/inAppBrowser.ts`, `InAppBrowserGate.tsx`); Today is one feed of everyone's posts, newest first, with the Theme reduced to one quiet line after posting; a Camera page sits left of Today (`GroupCamera.tsx`, `cameraLogic.ts`; the pager is Camera, Today, Group, ZINE, Profile and still opens on Today).

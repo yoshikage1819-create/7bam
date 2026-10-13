@@ -1097,6 +1097,13 @@ export const groupStyles = StyleSheet.create({
     color: ui.color.ink,
     flex: 1,
   },
+  memberSummary: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.sm,
+    minHeight: 48,
+  },
+  memberSummaryStack: { alignItems: 'flex-end', flex: 1 },
   memberRow: {
     alignItems: 'center',
     borderBottomColor: ui.color.hairline,

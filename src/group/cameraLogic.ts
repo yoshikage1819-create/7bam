@@ -118,3 +118,45 @@ export function fitFrameWidth(
   if (!Number.isFinite(fitted)) return minWidth;
   return Math.floor(Math.max(minWidth, fitted));
 }
+
+// The magnifications the Camera page offers.
+export const zoomLevels = [1, 2, 3] as const;
+export type ZoomLevel = (typeof zoomLevels)[number];
+export type ZoomRange = { max: number; min: number };
+
+// How a magnification is reached: as much as the camera itself can do (its
+// own zoom range, where the browser reports one), and the rest by showing and
+// saving a smaller middle part of the picture. `hardware` is the value to ask
+// the camera for; it is left out when the camera cannot zoom.
+export function planZoom(
+  level: number,
+  range?: ZoomRange,
+): { digital: number; hardware?: number } {
+  const wanted = Number.isFinite(level) && level > 1 ? level : 1;
+  if (
+    !range ||
+    !Number.isFinite(range.min) ||
+    !Number.isFinite(range.max) ||
+    range.min <= 0 ||
+    range.max <= range.min
+  ) {
+    return { digital: wanted };
+  }
+  // "1x" is the camera's normal view, also where it could go wider than that.
+  const base = Math.min(range.max, Math.max(1, range.min));
+  const hardware = Math.min(range.max, base * wanted);
+  return { digital: Math.max(1, wanted / (hardware / base)), hardware };
+}
+
+// The middle part of a crop that a digital magnification shows.
+export function zoomCropRect(rect: CropRect, digital: number): CropRect {
+  if (!Number.isFinite(digital) || digital <= 1) return rect;
+  const width = Math.max(1, Math.round(rect.width / digital));
+  const height = Math.max(1, Math.round(rect.height / digital));
+  return {
+    height,
+    width,
+    x: rect.x + Math.floor((rect.width - width) / 2),
+    y: rect.y + Math.floor((rect.height - height) / 2),
+  };
+}

@@ -24,8 +24,13 @@ import {
   otherFacing,
   outputSize,
   photoJpegQuality,
+  planZoom,
+  zoomCropRect,
+  zoomLevels,
   type CameraErrorKind,
   type CameraFacing,
+  type ZoomLevel,
+  type ZoomRange,
 } from './cameraLogic';
 import type { GroupClock, GroupPost } from './groupApiMapping';
 import { errorMessage } from './groupLogic';
@@ -42,7 +47,7 @@ import { createUuid, errorCodeOf } from './groupUi';
 const { space } = prototypeTokens;
 
 // Room the page keeps for everything that is not the 3:4 frame.
-const reservedWithViewfinder = 156;
+const reservedWithViewfinder = 112;
 const reservedWithComposing = 180;
 const shutterSize = 72;
 
@@ -69,16 +74,31 @@ function readMediaDevices(): MediaDevices | undefined {
   return devices && typeof devices.getUserMedia === 'function' ? devices : undefined;
 }
 
+// The camera's own zoom range, where the browser reports one.
+function readZoomRange(track: MediaStreamTrack | undefined): ZoomRange | undefined {
+  if (!track || typeof track.getCapabilities !== 'function') return undefined;
+  try {
+    const zoom = (track.getCapabilities() as { zoom?: { max?: unknown; min?: unknown } }).zoom;
+    return zoom && typeof zoom.min === 'number' && typeof zoom.max === 'number'
+      ? { max: zoom.max, min: zoom.min }
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function stopStream(stream: MediaStream | undefined) {
   if (!stream) return;
   for (const track of stream.getTracks()) track.stop();
 }
 
 // The part of the video the person saw in the 3:4 frame, as a JPEG data URI.
-// The front camera is mirrored on screen only; the photo is not mirrored.
-function captureFrame(video: HTMLVideoElement): string | undefined {
-  const rect = coverCropRect(video.videoWidth, video.videoHeight);
-  if (!rect) return undefined;
+// The front camera is mirrored on screen only; the photo is not mirrored. A
+// digital magnification saves the same middle part that was on screen.
+function captureFrame(video: HTMLVideoElement, digitalZoom: number): string | undefined {
+  const cover = coverCropRect(video.videoWidth, video.videoHeight);
+  if (!cover) return undefined;
+  const rect = zoomCropRect(cover, digitalZoom);
   const size = outputSize(rect.width, rect.height);
   const canvas = document.createElement('canvas');
   canvas.width = size.width;
@@ -106,24 +126,29 @@ function Viewfinder({
   canSample,
   facing,
   frameWidth,
+  fullBleed,
   multiple,
   onCaptured,
   onDeviceCount,
   onFlip,
   onLibrary,
   onSample,
+  pageWidth,
 }: {
   busy: boolean;
   canPick: boolean;
   canSample: boolean;
   facing: CameraFacing;
   frameWidth: number;
+  // The frame reaches both edges of the page, so its corners are square.
+  fullBleed: boolean;
   multiple: boolean;
   onCaptured: (uri: string) => void;
   onDeviceCount: (count: number) => void;
   onFlip: () => void;
   onLibrary: () => void;
   onSample: () => void;
+  pageWidth: number;
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const liveRef = useRef(false);
@@ -133,6 +158,31 @@ function Viewfinder({
       : { phase: 'unavailable', reason: 'failed' },
   );
   const [captureFailed, setCaptureFailed] = useState(false);
+  const trackRef = useRef<MediaStreamTrack | undefined>(undefined);
+  const [zoom, setZoom] = useState<ZoomLevel>(1);
+  // The part of the magnification the picture itself makes up (see planZoom).
+  const [digitalZoom, setDigitalZoom] = useState(1);
+
+  const changeZoom = (level: ZoomLevel) => {
+    setZoom(level);
+    const track = trackRef.current;
+    const plan = planZoom(level, readZoomRange(track));
+    if (!track || plan.hardware === undefined) {
+      setDigitalZoom(planZoom(level).digital);
+      return;
+    }
+    track
+      .applyConstraints({ advanced: [{ zoom: plan.hardware } as MediaTrackConstraintSet] })
+      .then(
+        () => {
+          if (trackRef.current === track) setDigitalZoom(plan.digital);
+        },
+        () => {
+          // The camera refused: the picture makes up all of it.
+          if (trackRef.current === track) setDigitalZoom(planZoom(level).digital);
+        },
+      );
+  };
 
   useEffect(() => {
     const mediaDevices = readMediaDevices();
@@ -160,6 +210,7 @@ function Viewfinder({
             return;
           }
           stream = opened;
+          trackRef.current = opened.getVideoTracks()[0];
           for (const track of opened.getVideoTracks()) {
             track.addEventListener('ended', () => {
               if (!cancelled) setState({ phase: 'unavailable', reason: 'failed' });
@@ -194,6 +245,7 @@ function Viewfinder({
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      trackRef.current = undefined;
       stopStream(stream);
       if (video) video.srcObject = null;
     };
@@ -204,7 +256,7 @@ function Viewfinder({
     if (!video || state.phase !== 'live') return;
     let uri: string | undefined;
     try {
-      uri = captureFrame(video);
+      uri = captureFrame(video, digitalZoom);
     } catch {
       uri = undefined;
     }
@@ -222,7 +274,10 @@ function Viewfinder({
 
   return (
     <View style={styles.center}>
-      <View style={[styles.frame, frameStyle]} testID="group-camera-frame">
+      <View
+        style={[styles.frame, fullBleed ? styles.frameFullBleed : null, frameStyle]}
+        testID="group-camera-frame"
+      >
         {Platform.OS === 'web' ? (
           <video
             aria-label="カメラのプレビュー"
@@ -243,7 +298,7 @@ function Viewfinder({
               objectFit: 'cover',
               position: 'absolute',
               top: 0,
-              transform: facing === 'user' ? 'scaleX(-1)' : 'none',
+              transform: `${facing === 'user' ? 'scaleX(-1) ' : ''}scale(${digitalZoom})`,
               visibility: live ? 'visible' : 'hidden',
               width: '100%',
             }}
@@ -295,12 +350,46 @@ function Viewfinder({
             </View>
           </View>
         ) : null}
+        {live ? (
+          <View accessibilityLabel="倍率" accessibilityRole="radiogroup" style={styles.zoomRow}>
+            {zoomLevels.map((level) => {
+              const selected = level === zoom;
+              return (
+                <PressableScale
+                  accessibilityLabel={`${level}倍`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  aria-checked={selected}
+                  key={level}
+                  onPress={() => changeZoom(level)}
+                  pressedScale={0.92}
+                  style={[styles.zoomChip, selected ? styles.zoomChipSelected : null]}
+                  testID={`group-camera-zoom-${level}`}
+                >
+                  <Text style={[styles.zoomText, selected ? styles.zoomTextSelected : null]}>
+                    {level}×
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+        ) : null}
       </View>
 
       {unavailable ? null : (
         <>
-          <View style={[styles.shutterRow, { width: frameWidth }]}>
-            <View style={styles.shutterSide} />
+          <View style={[styles.shutterRow, { width: Math.min(frameWidth, pageWidth - 40) }]}>
+            <View style={styles.shutterSide}>
+              {canPick ? (
+                <DemoIconButton
+                  disabled={busy}
+                  icon="grid"
+                  label="ライブラリからえらぶ"
+                  onPress={onLibrary}
+                  testID="group-camera-library"
+                />
+              ) : null}
+            </View>
             <PressableScale
               accessibilityLabel="撮る"
               accessibilityRole="button"
@@ -325,21 +414,14 @@ function Viewfinder({
               ) : null}
             </View>
           </View>
-          {canPick ? (
-            <DemoButton
-              disabled={busy}
-              label="ライブラリからえらぶ"
-              onPress={onLibrary}
-              testID="group-camera-library"
-              variant="quiet"
-            />
-          ) : null}
         </>
       )}
       {captureFailed ? (
-        <DemoNotice role="alert" testID="group-camera-capture-failed">
-          撮影できませんでした。もう一度ためしてください。
-        </DemoNotice>
+        <View style={styles.notice}>
+          <DemoNotice role="alert" testID="group-camera-capture-failed">
+            撮影できませんでした。もう一度ためしてください。
+          </DemoNotice>
+        </View>
       ) : null}
     </View>
   );
@@ -408,11 +490,11 @@ export function CameraPage({
   const width = container?.width ?? screen.width;
   const height = container?.height ?? Math.max(0, screen.height - 64);
   const composing = captured !== undefined;
-  const frameWidth = fitFrameWidth(
-    width,
-    height,
-    composing ? reservedWithComposing : reservedWithViewfinder,
-  );
+  // The viewfinder takes the whole width of the page; the photo being
+  // posted keeps the page's side margins.
+  const frameWidth = composing
+    ? fitFrameWidth(width, height, reservedWithComposing)
+    : fitFrameWidth(width, height, reservedWithViewfinder, { maxWidth: 520, sideMargin: 0 });
   const busy = status !== 'idle';
 
   const onLayout = (event: LayoutChangeEvent) => {
@@ -563,6 +645,7 @@ export function CameraPage({
         canSample={isPhotoSourceAvailable()}
         facing={facing}
         frameWidth={frameWidth}
+        fullBleed={frameWidth >= width}
         key={facing}
         multiple={deviceCount > 1}
         onCaptured={accept}
@@ -570,6 +653,7 @@ export function CameraPage({
         onFlip={() => setFacing(otherFacing)}
         onLibrary={choose}
         onSample={trySample}
+        pageWidth={width}
       />
     );
   } else {
@@ -600,9 +684,11 @@ export function CameraPage({
       >
         {body}
         {pickFailed ? (
-          <DemoNotice role="alert" testID="group-camera-pick-failed">
-            写真を読みこめませんでした。写真は保存されていません。もう一度おためしください。
-          </DemoNotice>
+          <View style={styles.notice}>
+            <DemoNotice role="alert" testID="group-camera-pick-failed">
+              写真を読みこめませんでした。写真は保存されていません。もう一度おためしください。
+            </DemoNotice>
+          </View>
         ) : null}
       </ScrollView>
     </View>
@@ -634,6 +720,7 @@ const styles = StyleSheet.create({
     borderRadius: ui.radius.photo,
     overflow: 'hidden',
   },
+  frameFullBleed: { borderRadius: 0 },
   frameOverlay: {
     alignItems: 'center',
     bottom: 0,
@@ -645,6 +732,7 @@ const styles = StyleSheet.create({
     top: 0,
   },
   frameText: { ...ui.type.body, color: ui.color.inkMuted, textAlign: 'center' },
+  notice: { alignSelf: 'stretch', paddingHorizontal: space.lg },
   nextKind: {
     ...ui.type.caption,
     color: ui.color.inkMuted,
@@ -661,8 +749,6 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     maxWidth: 520,
     paddingBottom: space.sm,
-    paddingHorizontal: space.lg,
-    paddingTop: space.sm,
     width: '100%',
   },
   shutter: {
@@ -690,4 +776,22 @@ const styles = StyleSheet.create({
   },
   shutterSide: { alignItems: 'flex-start', flex: 1 },
   shutterSideEnd: { alignItems: 'flex-end' },
+  zoomChip: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    borderRadius: 22,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  zoomChipSelected: { backgroundColor: '#ffffff' },
+  zoomRow: {
+    alignSelf: 'center',
+    bottom: space.sm + 2,
+    flexDirection: 'row',
+    gap: space.xs,
+    position: 'absolute',
+  },
+  zoomText: { color: '#ffffff', fontSize: 14, fontWeight: '700' },
+  zoomTextSelected: { color: ui.color.ink },
 });

@@ -18,6 +18,7 @@ import { cropSquareJpeg, isPhotoSourceAvailable, pickPhoto } from '../demo/photo
 import { Icon } from '../ui/icons';
 import {
   Avatar,
+  AvatarStack,
   Confetti,
   FadeImage,
   FadeInView,
@@ -354,6 +355,8 @@ export function GroupPage({
   const [adding, setAdding] = useState(false);
   const [iconBusy, setIconBusy] = useState(false);
   const [iconMessage, setIconMessage] = useState<string | undefined>();
+  // The Member list is folded into one line until the person opens it.
+  const [membersOpen, setMembersOpen] = useState(false);
 
   if (live.status === 'loading') {
     return <LoadingView label="グループを読みこんでいます" shape="grid" testID="group-photos-loading" />;
@@ -490,7 +493,6 @@ export function GroupPage({
       >
         <GroupHeader
           groupName={groupName}
-          members={members}
           nameTestID="group-switch-open"
           onPressName={onOpenSwitcher}
           urls={urls}
@@ -528,24 +530,54 @@ export function GroupPage({
         ) : null}
 
         <View style={demoStyles.section}>
-          <Text accessibilityRole="header" style={groupStyles.sectionLabel}>
-            メンバー
-          </Text>
-          <View style={groupStyles.memberCard}>
-            {members.map((member) => (
-              <View key={member.memberId} style={groupStyles.memberRow}>
-                <Avatar
-                  name={member.displayName}
-                  seed={member.memberId}
-                  size={36}
-                  uri={avatarUriOf(member, urls)}
-                />
-                <Text style={groupStyles.memberName} testID="group-member">
-                  {member.displayName}
-                </Text>
-              </View>
-            ))}
-          </View>
+          <Pressable
+            accessibilityHint={membersOpen ? 'メンバーの一覧をとじます。' : 'メンバー全員を表示します。'}
+            accessibilityLabel={`メンバー ${members.length}人`}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: membersOpen }}
+            aria-expanded={membersOpen}
+            onPress={() => setMembersOpen((open) => !open)}
+            style={groupStyles.memberSummary}
+            testID="group-members-toggle"
+          >
+            <Text style={groupStyles.sectionLabel}>メンバー</Text>
+            <View style={groupStyles.memberSummaryStack}>
+              <AvatarStack
+                max={6}
+                members={members.map((member) => ({
+                  id: member.memberId,
+                  name: member.displayName,
+                  uri: avatarUriOf(member, urls),
+                }))}
+                size={28}
+              />
+            </View>
+            <Text style={groupStyles.quietLine}>{members.length}人</Text>
+            {/* The left chevron turned to point down (closed) or up (open). */}
+            <View
+              accessible={false}
+              style={{ transform: [{ rotate: membersOpen ? '90deg' : '-90deg' }] }}
+            >
+              <Icon color={ui.color.inkMuted} name="back" size={18} />
+            </View>
+          </Pressable>
+          {membersOpen ? (
+            <View style={groupStyles.memberCard} testID="group-members-list">
+              {members.map((member) => (
+                <View key={member.memberId} style={groupStyles.memberRow}>
+                  <Avatar
+                    name={member.displayName}
+                    seed={member.memberId}
+                    size={36}
+                    uri={avatarUriOf(member, urls)}
+                  />
+                  <Text style={groupStyles.memberName} testID="group-member">
+                    {member.displayName}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </View>
 
         <View style={demoStyles.section}>
