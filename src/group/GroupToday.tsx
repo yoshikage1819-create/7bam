@@ -20,6 +20,13 @@ import { prototypeTokens } from '../theme/tokens';
 import { Icon } from '../ui/icons';
 import { Avatar, FadeImage, FadeInView, ProgressBar, Skeleton, ui } from '../ui/kit';
 import type { GroupApi } from './groupApi';
+import { ReactionRow } from './GroupReactionRow';
+import {
+  ownReactionOf,
+  reactionsOfPost,
+  type PostReaction,
+  type ReactionEmoji,
+} from './groupReactions';
 import type { GroupMember, GroupPost } from './groupApiMapping';
 import {
   avatarUriOf,
@@ -33,11 +40,12 @@ import {
   captionForUpload,
   captionMaxLength,
   describeNextPost,
+  formatPostTime,
   hasAnsweredSlot,
   posterTitleSize,
   postKindLabel,
-  splitTodayPosts,
   summarizeSlotProgress,
+  todayFeed,
   type SlotStripItem,
 } from './groupTodayLogic';
 import {
@@ -89,23 +97,23 @@ type RemovingPost = { postId: string; working: boolean };
 function useRemovePost(api: GroupApi, reload: () => Promise<void>, onRemoved: () => void) {
   const mountedRef = useMountedRef();
   const [removing, setRemoving] = useState<RemovingPost | undefined>();
-  const [error, setError] = useState<string | undefined>();
+  const [failure, setFailure] = useState<{ message: string; postId: string } | undefined>();
 
   const ask = (postId: string) => {
     if (removing?.working) return;
-    setError(undefined);
+    setFailure(undefined);
     setRemoving({ postId, working: false });
   };
   const cancel = () => {
     if (removing?.working) return;
-    setError(undefined);
+    setFailure(undefined);
     setRemoving(undefined);
   };
   const confirm = () => {
     if (!removing || removing.working) return;
     const { postId } = removing;
     setRemoving({ postId, working: true });
-    setError(undefined);
+    setFailure(undefined);
     api.removePost(postId).then(
       async () => {
         if (!mountedRef.current) return;
@@ -117,17 +125,66 @@ function useRemovePost(api: GroupApi, reload: () => Promise<void>, onRemoved: ()
         }
         if (mountedRef.current) setRemoving(undefined);
       },
-      (failure: unknown) => {
+      (reason: unknown) => {
         if (!mountedRef.current) return;
         setRemoving(undefined);
-        setError(errorMessage(errorCodeOf(failure), 'remove-post'));
+        setFailure({ message: errorMessage(errorCodeOf(reason), 'remove-post'), postId });
       },
     );
   };
-  return { ask, cancel, confirm, error, removing };
+  return { ask, cancel, confirm, error: failure?.message, errorPostId: failure?.postId, removing };
 }
 
 type RemoveControl = ReturnType<typeof useRemovePost>;
+
+// What a feed item needs to show and change reactions.
+type ReactionControl = {
+  busyPostId: string | undefined;
+  error: string | undefined;
+  errorPostId: string | undefined;
+  list: readonly PostReaction[];
+  memberId: string;
+  members: readonly GroupMember[];
+  set: (postId: string, emoji: ReactionEmoji | undefined) => void;
+  urls: GroupScreenContext['urls'];
+};
+
+// The viewer's own reaction is shown at once and corrected by the next load.
+function useReactions(api: GroupApi, memberId: string, reload: () => Promise<void>) {
+  const mountedRef = useMountedRef();
+  const [pending, setPending] = useState<
+    { emoji: ReactionEmoji | undefined; postId: string } | undefined
+  >();
+  const [failure, setFailure] = useState<{ message: string; postId: string } | undefined>();
+
+  const set = (postId: string, emoji: ReactionEmoji | undefined) => {
+    if (pending) return;
+    setPending({ emoji, postId });
+    setFailure(undefined);
+    api
+      .setReaction(postId, emoji)
+      .then(reload)
+      .catch((error: unknown) => {
+        if (!mountedRef.current) return;
+        setFailure({ message: errorMessage(errorCodeOf(error), 'reaction'), postId });
+      })
+      .finally(() => {
+        if (mountedRef.current) setPending(undefined);
+      });
+  };
+
+  const apply = (loaded: readonly PostReaction[]): PostReaction[] => {
+    if (!pending) return [...loaded];
+    const rest = loaded.filter(
+      (reaction) => !(reaction.postId === pending.postId && reaction.memberId === memberId),
+    );
+    return pending.emoji
+      ? [...rest, { emoji: pending.emoji, memberId, postId: pending.postId }]
+      : rest;
+  };
+
+  return { apply, busyPostId: pending?.postId, failure, set };
+}
 
 // The quiet control that starts taking a post back.
 function RemoveLink({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
@@ -268,15 +325,23 @@ function PhotoBlock({ label, url }: { label: string; url: string | undefined }) 
 
 function ProgressLine({
   align,
+  compact = false,
   label,
   ratio,
 }: {
   align: 'center' | 'start';
+  compact?: boolean;
   label: string;
   ratio: number;
 }) {
   return (
-    <View style={[styles.progress, align === 'center' ? styles.progressCenter : null]}>
+    <View
+      style={[
+        styles.progress,
+        align === 'center' ? styles.progressCenter : null,
+        compact ? styles.progressCompact : null,
+      ]}
+    >
       <Text
         accessibilityLiveRegion="polite"
         style={[styles.progressText, align === 'center' ? styles.centerText : null]}
@@ -291,122 +356,141 @@ function ProgressLine({
   );
 }
 
-// One of my own posts of today, with the take-back control under it.
-function MyPost({
-  post,
-  remove,
-  url,
-}: {
-  post: GroupPost;
-  remove: RemoveControl;
-  url: string | undefined;
-}) {
-  const asking = remove.removing?.postId === post.id;
-  return (
-    <View style={styles.feedItem} testID="group-today-mine-post">
-      <PhotoBlock
-        label={`${formatMonthDay(post.localDate)}の自分の写真、${postKindLabel(post)}`}
-        url={url}
-      />
-      <Text style={styles.kindLabel}>{postKindLabel(post)}</Text>
-      {post.caption ? <Text style={styles.captionText}>{post.caption}</Text> : null}
-      {asking && remove.removing ? (
-        <RemoveConfirm
-          onNo={remove.cancel}
-          onYes={remove.confirm}
-          working={remove.removing.working}
-        />
-      ) : (
-        <RemoveLink
-          disabled={remove.removing?.working === true}
-          onPress={() => remove.ask(post.id)}
-        />
-      )}
-    </View>
-  );
-}
-
-function OtherPost({
+// One post of today in the feed: who and when, the photo as it is, what it
+// answers, the caption, and the reactions.
+function FeedItem({
   avatarUri,
+  first,
+  mine,
   name,
   post,
+  reactions,
+  remove,
+  timeText,
   url,
 }: {
   avatarUri: string | undefined;
+  first: boolean;
+  mine: boolean;
   name: string;
   post: GroupPost;
+  reactions: ReactionControl | undefined;
+  remove: RemoveControl;
+  timeText: string;
   url: string | undefined;
 }) {
+  const asking = mine && remove.removing?.postId === post.id;
   return (
-    <View style={styles.feedItem} testID="group-today-other-post">
+    <View
+      style={[styles.feedItem, first ? styles.feedItemFirst : null]}
+      testID={mine ? 'group-today-mine' : 'group-today-other-post'}
+    >
       <View style={styles.authorRow}>
-        <Avatar name={name} seed={post.authorId} size={28} uri={avatarUri} />
+        <Avatar name={name} seed={post.authorId} size={32} uri={avatarUri} />
         <Text numberOfLines={1} style={styles.authorName}>
           {name}
         </Text>
+        {mine ? <Text style={styles.mineMark}>自分</Text> : null}
+        <View style={styles.authorSpacer} />
+        {timeText ? <Text style={styles.postTime}>{timeText}</Text> : null}
       </View>
       <PhotoBlock
-        label={`${name}さんの今日の写真、${postKindLabel(post)}${post.caption ? `、${post.caption}` : ''}`}
+        label={`${mine ? '自分' : `${name}さん`}の写真${timeText ? `、${timeText}` : ''}、${postKindLabel(post)}${
+          post.caption ? `、${post.caption}` : ''
+        }`}
         url={url}
       />
       <Text style={styles.kindLabel}>{postKindLabel(post)}</Text>
       {post.caption ? <Text style={styles.captionText}>{post.caption}</Text> : null}
-    </View>
-  );
-}
-
-// "Today so far": my posts, then everyone else's.
-function TodayFeed({
-  members,
-  mine,
-  others,
-  remove,
-  urls,
-}: {
-  members: readonly GroupMember[];
-  mine: readonly GroupPost[];
-  others: readonly GroupPost[];
-  remove: RemoveControl;
-  urls: GroupScreenContext['urls'];
-}) {
-  return (
-    <>
-      {mine.length > 0 ? (
-        <View testID="group-today-mine">
-          <Text style={styles.sectionLabel}>今日の投稿</Text>
-          {mine.map((post) => (
-            <MyPost key={post.id} post={post} remove={remove} url={urls[post.objectPath]} />
-          ))}
-          {remove.error ? (
+      <View style={styles.postActions} testID="group-today-post-actions">
+        {reactions ? (
+          <>
+            <ReactionRow
+              chips={reactionsOfPost(reactions.list, reactions.members, post.id).map(
+                ({ emoji, member }) => ({
+                  avatarUri: avatarUriOf(member, reactions.urls),
+                  emoji,
+                  memberId: member.memberId,
+                  name: member.displayName,
+                }),
+              )}
+              disabled={reactions.busyPostId === post.id}
+              onSet={(emoji) => reactions.set(post.id, emoji)}
+              own={ownReactionOf(reactions.list, post.id, reactions.memberId)}
+            />
+            {reactions.errorPostId === post.id && reactions.error ? (
+              <DemoNotice role="alert" testID="group-reaction-error">
+                {reactions.error}
+              </DemoNotice>
+            ) : null}
+          </>
+        ) : null}
+      </View>
+      {mine ? (
+        <>
+          {asking && remove.removing ? (
+            <RemoveConfirm
+              onNo={remove.cancel}
+              onYes={remove.confirm}
+              working={remove.removing.working}
+            />
+          ) : (
+            <RemoveLink
+              disabled={remove.removing?.working === true}
+              onPress={() => remove.ask(post.id)}
+            />
+          )}
+          {remove.error && remove.errorPostId === post.id ? (
             <DemoNotice role="alert" testID="group-today-remove-error">
               {remove.error}
             </DemoNotice>
           ) : null}
-        </View>
+        </>
       ) : null}
-      <View style={styles.othersBlock} testID="group-today-others">
-        <Text accessibilityRole="header" style={styles.sectionTitle}>
-          みんなの今日
-        </Text>
-        {others.length > 0 ? (
-          others.map((other, index) => {
-            const author = members.find((member) => member.memberId === other.authorId);
-            return (
-              <FadeInView delay={Math.min(index * 60, 300)} key={other.id}>
-                <OtherPost
-                  avatarUri={avatarUriOf(author, urls)}
-                  name={author?.displayName ?? 'メンバー'}
-                  post={other}
-                  url={urls[other.objectPath]}
-                />
-              </FadeInView>
-            );
-          })
-        ) : (
-          <Text style={styles.emptyText}>ほかのメンバーの投稿を待っています。</Text>
-        )}
-      </View>
-    </>
+    </View>
+  );
+}
+
+// All of today's posts of the group, the viewer's own and the others' together,
+// newest first.
+function TodayFeed({
+  feed,
+  members,
+  memberId,
+  reactions,
+  remove,
+  timezone,
+  urls,
+}: {
+  feed: readonly GroupPost[];
+  members: readonly GroupMember[];
+  memberId: string;
+  reactions: ReactionControl | undefined;
+  remove: RemoveControl;
+  timezone: string;
+  urls: GroupScreenContext['urls'];
+}) {
+  return (
+    <View testID="group-today-others">
+      {feed.map((item, index) => {
+        const author = members.find((member) => member.memberId === item.authorId);
+        return (
+          <FadeInView delay={Math.min(index * 60, 300)} key={item.id}>
+            <FeedItem
+              avatarUri={avatarUriOf(author, urls)}
+              first={index === 0}
+              mine={item.authorId === memberId}
+              name={author?.displayName ?? 'メンバー'}
+              post={item}
+              reactions={reactions}
+              remove={remove}
+              timeText={formatPostTime(item.createdAt, timezone)}
+              url={urls[item.objectPath]}
+            />
+          </FadeInView>
+        );
+      })}
+    </View>
   );
 }
 
@@ -437,17 +521,19 @@ export function TodayPage({
   const { api, ensureUrls, groupId, memberId, urls } = context;
   const timeLeft = useSlotTimeLeft(timezone);
   const live = useLiveData(async () => {
-    const [clock, posts, members] = await Promise.all([
+    const [clock, posts, members, reactions] = await Promise.all([
       api.getClock(groupId),
       api.listPosts(groupId),
       api.listMembers(groupId),
+      // Reactions are an extra: without them the day is still shown.
+      api.listReactions(groupId).catch(() => undefined),
     ]);
     // Own posts and the other Members' posts of today are both shown here.
     ensureUrls([
       ...posts.filter((post) => post.localDate === clock.today).map((post) => post.objectPath),
       ...memberAvatarPaths(members),
     ]);
-    return { clock, members, posts };
+    return { clock, members, posts, reactions };
   }, refreshIntervalMs);
 
   const mountedRef = useMountedRef();
@@ -461,6 +547,7 @@ export function TodayPage({
   const [showPosts, setShowPosts] = useState(false);
   // A removed post must not leave "投稿しました" behind.
   const remove = useRemovePost(api, live.reload, () => setLastPosted(undefined));
+  const reacting = useReactions(api, memberId, live.reload);
   const canPick = isPhotoSourceAvailable();
   const screen = useWindowDimensions();
 
@@ -494,10 +581,22 @@ export function TodayPage({
   }
 
   const { clock, members, posts } = live.data;
+  const reactions: ReactionControl | undefined = live.data.reactions
+    ? {
+        busyPostId: reacting.busyPostId,
+        error: reacting.failure?.message,
+        errorPostId: reacting.failure?.postId,
+        list: reacting.apply(live.data.reactions),
+        memberId,
+        members,
+        set: reacting.set,
+        urls,
+      }
+    : undefined;
   const { today, slot } = clock;
   const theme = themeForSlot(today, slot);
   const slotLabel = themeSlotLabel(slot);
-  const { mine, others } = splitTodayPosts(posts, today, memberId);
+  const feed = todayFeed(posts, today);
   const answeredNow = hasAnsweredSlot(posts, today, memberId, slot);
   const stripItems = buildSlotStrip(posts, today, memberId, slot);
   const progress = summarizeSlotProgress(posts, members, today, slot);
@@ -531,7 +630,7 @@ export function TodayPage({
 
   const useSample = () => {
     setPickFailed(false);
-    const uri = createSamplePhoto(posts.length + mine.length + today.length);
+    const uri = createSamplePhoto(posts.length + feed.length + today.length);
     if (uri) preparePhoto(uri);
     else setPickFailed(true);
   };
@@ -700,22 +799,32 @@ export function TodayPage({
         {strip}
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <FadeInView delay={40}>
-            <Text style={styles.compactDate}>
-              {formatMonthDay(today)}・{slotLabel}のテーマ
-            </Text>
-            <Text accessibilityRole="header" style={styles.compactTitle}>
-              {theme.title}
-            </Text>
             {notice ? (
-              <DemoNotice testID="group-today-posted">
-                {notice === 'theme' ? 'テーマに投稿しました。' : 'Otherとして投稿しました。'}
-              </DemoNotice>
+              <View style={styles.postedNotice}>
+                <DemoNotice testID="group-today-posted">
+                  {notice === 'theme' ? 'テーマに投稿しました。' : 'Otherとして投稿しました。'}
+                </DemoNotice>
+              </View>
             ) : null}
+            <Text
+              accessibilityRole="header"
+              style={styles.feedHeader}
+              testID="group-today-feed-header"
+            >
+              {formatMonthDay(today)}・{slotLabel}のテーマ{'　'}
+              <Text style={styles.feedHeaderTitle}>{theme.title}</Text>
+            </Text>
+            <ProgressLine align="start" compact label={progress.label} ratio={progress.ratio} />
           </FadeInView>
-          <TodayFeed members={members} mine={mine} others={others} remove={remove} urls={urls} />
-          <View style={styles.afterFeed}>
-            <ProgressLine align="start" label={progress.label} ratio={progress.ratio} />
-          </View>
+          <TodayFeed
+            feed={feed}
+            memberId={memberId}
+            members={members}
+            reactions={reactions}
+            remove={remove}
+            timezone={timezone}
+            urls={urls}
+          />
           <View style={styles.entries}>
             {chooseControls(false)}
             {posts.length > 0 ? (
@@ -761,7 +870,7 @@ export function TodayPage({
           <View style={styles.posterActions}>{chooseControls(true)}</View>
           <ProgressLine align="center" label={progress.label} ratio={progress.ratio} />
           {inviteLine}
-          {mine.length > 0 ? (
+          {feed.length > 0 ? (
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ expanded: showPosts }}
@@ -775,9 +884,17 @@ export function TodayPage({
             </Pressable>
           ) : null}
         </FadeInView>
-        {showPosts ? (
+        {showPosts && feed.length > 0 ? (
           <View style={styles.revealed}>
-            <TodayFeed members={members} mine={mine} others={others} remove={remove} urls={urls} />
+            <TodayFeed
+              feed={feed}
+              memberId={memberId}
+              members={members}
+              reactions={reactions}
+              remove={remove}
+              timezone={timezone}
+              urls={urls}
+            />
           </View>
         ) : null}
         {liveStatus}
@@ -788,9 +905,9 @@ export function TodayPage({
 
 const styles = StyleSheet.create({
   actions: { alignSelf: 'stretch', gap: space.xs },
-  afterFeed: { marginTop: space.lg },
-  authorName: { ...ui.type.bodyStrong, color: ui.color.ink, flex: 1, flexShrink: 1 },
+  authorName: { ...ui.type.bodyStrong, color: ui.color.ink, flexShrink: 1 },
   authorRow: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
+  authorSpacer: { flexGrow: 1 },
   bell: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -820,8 +937,6 @@ const styles = StyleSheet.create({
   captionInputFocused: { borderColor: ui.color.ink },
   captionText: { ...ui.type.body, color: ui.color.ink, marginTop: 2 },
   centerText: { textAlign: 'center' },
-  compactDate: { ...ui.type.captionStrong, color: ui.color.inkMuted },
-  compactTitle: { ...ui.type.largeTitle, color: ui.color.ink, marginTop: 2 },
   confirm: {
     borderTopColor: ui.color.hairline,
     borderTopWidth: 1,
@@ -831,9 +946,16 @@ const styles = StyleSheet.create({
   confirmAction: { flexGrow: 1, flexShrink: 1, minWidth: 140 },
   confirmActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
   confirmText: { ...ui.type.body, color: ui.color.ink },
-  emptyText: { ...ui.type.body, color: ui.color.inkMuted, marginTop: space.sm },
   entries: { gap: space.xs, marginTop: space.md },
-  feedItem: { marginTop: space.lg },
+  feedHeader: { ...ui.type.captionStrong, color: ui.color.inkMuted },
+  feedHeaderTitle: { ...ui.type.captionStrong, color: ui.color.ink },
+  feedItem: {
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: 1,
+    marginTop: space.lg,
+    paddingTop: space.lg,
+  },
+  feedItemFirst: { borderTopWidth: 0, paddingTop: 0 },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -854,13 +976,8 @@ const styles = StyleSheet.create({
   inviteLink: { ...ui.type.captionStrong, color: ui.color.ink, textDecorationLine: 'underline' },
   inviteText: { ...ui.type.caption, color: ui.color.inkMuted, textAlign: 'center' },
   kindLabel: { ...ui.type.captionStrong, color: ui.color.inkMuted, marginTop: space.sm },
+  mineMark: { ...ui.type.caption, color: ui.color.inkMuted },
   nextKind: { ...ui.type.caption, color: ui.color.inkMuted, marginTop: space.sm + 2, textAlign: 'center' },
-  othersBlock: {
-    borderTopColor: ui.color.hairline,
-    borderTopWidth: 1,
-    marginTop: space.lg,
-    paddingTop: space.md,
-  },
   photo: {
     aspectRatio: 3 / 4,
     backgroundColor: ui.color.skeleton,
@@ -873,6 +990,9 @@ const styles = StyleSheet.create({
   posterContent: { flexGrow: 1, justifyContent: 'center' },
   posterDate: { ...ui.type.captionStrong, color: ui.color.inkMuted },
   posterTitle: { color: ui.color.ink, marginTop: space.sm, textAlign: 'center' },
+  postActions: { gap: space.xs, marginTop: space.sm },
+  postedNotice: { marginBottom: space.md },
+  postTime: { ...ui.type.caption, color: ui.color.inkMuted },
   preparing: {
     alignItems: 'center',
     flexDirection: 'row',
@@ -891,6 +1011,7 @@ const styles = StyleSheet.create({
   previewWrap: { alignItems: 'center', alignSelf: 'stretch', paddingTop: space.xs },
   progress: { alignSelf: 'stretch', marginTop: space.md },
   progressBar: { marginTop: 6, width: 120 },
+  progressCompact: { marginTop: space.xs },
   progressCenter: { alignItems: 'center' },
   progressText: { ...ui.type.caption, color: ui.color.inkMuted },
   removeLink: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44 },
@@ -905,8 +1026,6 @@ const styles = StyleSheet.create({
     paddingTop: space.sm,
     width: '100%',
   },
-  sectionLabel: { ...ui.type.captionStrong, color: ui.color.inkMuted, marginTop: space.md },
-  sectionTitle: { ...ui.type.title, color: ui.color.ink },
   showPosts: { alignItems: 'center', justifyContent: 'center', minHeight: 44, paddingHorizontal: space.md },
   showPostsText: { ...ui.type.captionStrong, color: ui.color.ink, textDecorationLine: 'underline' },
   slot: {

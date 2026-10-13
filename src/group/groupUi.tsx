@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Platform,
   Pressable,
@@ -458,8 +465,12 @@ const layoutTolerance = 1;
 export type PagerItem = {
   // Short name under the dots and the spoken name of the dot.
   label: string;
-  node: ReactNode;
+  // A page that does something while it is on screen (the camera) is given a
+  // function; it is told whether it is the current page.
+  node: ReactNode | ((state: { active: boolean }) => ReactNode);
   dotTestID: string;
+  // A small icon in place of the dot (the Camera page).
+  icon?: IconName;
 };
 
 // The app's main pages side by side: swipe sideways (or press a dot) to move.
@@ -467,10 +478,13 @@ export type PagerItem = {
 // `page` is the single source of truth; scrolling reports the page it lands
 // on, and a changed `page` scrolls the pager there.
 export function PagerShell({
+  homeIndex = 0,
   items,
   onChange,
   page,
 }: {
+  // The page that follows the last one (Profile is followed by Today).
+  homeIndex?: number;
   items: readonly PagerItem[];
   onChange: (index: number) => void;
   page: number;
@@ -481,11 +495,21 @@ export function PagerShell({
   const scrollRef = useRef<ScrollView>(null);
   const offsetRef = useRef(0);
   const alignedWidthRef = useRef<number | undefined>(undefined);
+  // The offset a glide (page change by a dot, key or code) is heading for.
+  // Scroll events on the way are ignored, so the pages passed on the way do not
+  // flash as the current page (the Camera page would start and stop).
+  const glideRef = useRef<{ timer: ReturnType<typeof setTimeout>; x: number } | undefined>(
+    undefined,
+  );
   const width = size?.width ?? screen.width;
   const height = size?.height ?? screen.height;
   const lastIndex = items.length - 1;
+  // Where the pager starts (native): the page being opened, never page 0 first.
+  const [initialOffset] = useState(() => page * screen.width);
 
-  useEffect(() => {
+  // A layout effect, so the first alignment happens before the first paint:
+  // the pager never shows page 0 and then jumps to the page being returned to.
+  useLayoutEffect(() => {
     const view = scrollRef.current;
     if (!view) return;
     // The first alignment (coming back from a full-screen route) jumps; a later
@@ -495,23 +519,52 @@ export function PagerShell({
     alignedWidthRef.current = width;
     // A scroll that is already on its way to this page must not be restarted.
     if (Math.round(offsetRef.current / width) === page) return;
+    if (glideRef.current) clearTimeout(glideRef.current.timer);
+    glideRef.current = animated
+      ? {
+          // A glide that never reports its end must not block the pager.
+          timer: setTimeout(() => {
+            glideRef.current = undefined;
+          }, 900),
+          x: page * width,
+        }
+      : undefined;
     view.scrollTo({ animated, x: page * width, y: 0 });
   }, [page, reducedMotion, width]);
+  useEffect(
+    () => () => {
+      if (glideRef.current) clearTimeout(glideRef.current.timer);
+    },
+    [],
+  );
+
+  const endGlide = () => {
+    if (!glideRef.current) return;
+    clearTimeout(glideRef.current.timer);
+    glideRef.current = undefined;
+  };
 
   const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = event.nativeEvent.contentOffset.x;
     offsetRef.current = x;
     if (width <= 0) return;
+    const glide = glideRef.current;
+    if (glide) {
+      if (Math.abs(x - glide.x) > 1) return;
+      endGlide();
+    }
     const index = Math.min(lastIndex, Math.max(0, Math.round(x / width)));
     if (index !== page) onChange(index);
   };
 
-  // Arrow keys move one page; from the last page "next" is the first (Profile
-  // is followed by Today). Typing in a field keeps its own arrow keys.
+  // Arrow keys move one page; from the last page "next" is the home page
+  // (Profile is followed by Today), and the first page has nothing before it.
+  // Typing in a field keeps its own arrow keys.
   const stepRef = useRef<(delta: number) => void>(() => undefined);
   useEffect(() => {
     stepRef.current = (delta) => {
-      onChange((page + delta + items.length) % items.length);
+      if (delta > 0) onChange(page >= lastIndex ? homeIndex : page + 1);
+      else if (page > 0) onChange(page - 1);
     };
   });
   useEffect(() => {
@@ -551,17 +604,19 @@ export function PagerShell({
           decelerationRate="fast"
           horizontal
           onMomentumScrollEnd={settle}
+          onScrollBeginDrag={endGlide}
           onScroll={settle}
           overScrollMode="never"
           pagingEnabled
+          contentOffset={{ x: initialOffset, y: 0 }}
           ref={scrollRef}
           scrollEventThrottle={16}
           showsHorizontalScrollIndicator={false}
           style={groupStyles.pagerScroll}
         >
-          {items.map((item) => (
+          {items.map((item, index) => (
             <View key={item.dotTestID} style={{ height, width }}>
-              {item.node}
+              {typeof item.node === 'function' ? item.node({ active: index === page }) : item.node}
             </View>
           ))}
         </ScrollView>
@@ -582,7 +637,16 @@ export function PagerShell({
                 style={groupStyles.dotHit}
                 testID={item.dotTestID}
               >
-                <View style={[groupStyles.dot, current ? groupStyles.dotCurrent : null]} />
+                {item.icon ? (
+                  <Icon
+                    color={current ? ui.color.ink : ui.color.inkSoft}
+                    name={item.icon}
+                    size={22}
+                    strokeWidth={current ? 2.4 : 2}
+                  />
+                ) : (
+                  <View style={[groupStyles.dot, current ? groupStyles.dotCurrent : null]} />
+                )}
               </PressableScale>
             );
           })}

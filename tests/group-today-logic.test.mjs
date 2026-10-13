@@ -7,13 +7,14 @@ import {
   captionForUpload,
   captionMaxLength,
   describeNextPost,
+  formatPostTime,
   hasAnsweredSlot,
   posterTitleSize,
   postKindLabel,
   slotOfPost,
   sortNewestFirst,
-  splitTodayPosts,
   summarizeSlotProgress,
+  todayFeed,
 } from '../src/group/groupTodayLogic.ts';
 import { themeForSlot } from '../src/group/groupThemes.ts';
 
@@ -73,15 +74,33 @@ test('buildSlotStrip marks the current slot and the answered ones', () => {
   );
 });
 
-test('splitTodayPosts separates mine from the others, newest first', () => {
+test('todayFeed mixes mine and the others, newest first, today only', () => {
   const mineOld = post({ createdAt: '2026-10-13T01:00:00Z' });
   const mineNew = post({ createdAt: '2026-10-13T05:00:00Z', kind: 'other', themeSlot: undefined });
   const yuiPost = post({ authorId: yui, createdAt: '2026-10-13T03:00:00Z' });
   const mioPost = post({ authorId: mio, createdAt: '2026-10-13T04:00:00Z' });
   const yesterday = post({ createdAt: '2026-10-12T23:00:00Z', localDate: '2026-10-12' });
-  const split = splitTodayPosts([mineOld, yuiPost, yesterday, mioPost, mineNew], today, me);
-  assert.deepEqual(split.mine.map((item) => item.id), [mineNew.id, mineOld.id]);
-  assert.deepEqual(split.others.map((item) => item.id), [mioPost.id, yuiPost.id]);
+  const feed = todayFeed([mineOld, yuiPost, yesterday, mioPost, mineNew], today);
+  assert.deepEqual(feed.map((item) => item.id), [mineNew.id, mioPost.id, yuiPost.id, mineOld.id]);
+});
+
+test('todayFeed breaks ties by id, does not mutate, and handles nothing', () => {
+  const a = post({ authorId: yui, createdAt: '2026-10-13T03:00:00Z', id: 'a' });
+  const b = post({ authorId: me, createdAt: '2026-10-13T03:00:00Z', id: 'b' });
+  const input = [a, b];
+  assert.deepEqual(todayFeed(input, today).map((item) => item.id), ['b', 'a']);
+  assert.deepEqual(todayFeed([b, a], today).map((item) => item.id), ['b', 'a']);
+  assert.deepEqual(input.map((item) => item.id), ['a', 'b']);
+  assert.deepEqual(todayFeed([], today), []);
+  assert.deepEqual(todayFeed([a], '2026-10-14'), []);
+});
+
+test('formatPostTime reads the time of day in the Group timezone', () => {
+  assert.equal(formatPostTime('2026-10-13T05:05:00Z', 'Asia/Tokyo'), '14:05');
+  assert.equal(formatPostTime('2026-10-13T15:30:00Z', 'Asia/Tokyo'), '00:30');
+  assert.equal(formatPostTime('2026-10-13T05:05:00Z', 'UTC'), '05:05');
+  assert.equal(formatPostTime('not a time', 'Asia/Tokyo'), '');
+  assert.equal(formatPostTime('2026-10-13T05:05:00Z', 'Nowhere/Bad'), '');
 });
 
 test('sortNewestFirst is stable for equal or unreadable times and does not mutate', () => {

@@ -34,18 +34,29 @@ export function sortNewestFirst<T extends Pick<GroupPost, 'createdAt' | 'id'>>(
   });
 }
 
-// Today's posts split into the viewer's own and the other Members', each
-// newest first.
-export function splitTodayPosts(
-  posts: readonly GroupPost[],
+// The feed of today: every post of the day, the viewer's own and the other
+// Members' together, newest first. Order is by time only.
+export function todayFeed<T extends Pick<GroupPost, 'createdAt' | 'id' | 'localDate'>>(
+  posts: readonly T[],
   today: string,
-  memberId: string,
-): { mine: GroupPost[]; others: GroupPost[] } {
-  const ofToday = posts.filter((post) => post.localDate === today);
-  return {
-    mine: sortNewestFirst(ofToday.filter((post) => post.authorId === memberId)),
-    others: sortNewestFirst(ofToday.filter((post) => post.authorId !== memberId)),
-  };
+): T[] {
+  return sortNewestFirst(posts.filter((post) => post.localDate === today));
+}
+
+// "14:05" in the Group's timezone; empty when the time or the zone is unreadable.
+export function formatPostTime(createdAt: string, timezone: string): string {
+  const value = Date.parse(createdAt);
+  if (!Number.isFinite(value)) return '';
+  try {
+    return new Intl.DateTimeFormat('ja-JP', {
+      hour: '2-digit',
+      hourCycle: 'h23',
+      minute: '2-digit',
+      timeZone: timezone,
+    }).format(new Date(value));
+  } catch {
+    return '';
+  }
 }
 
 // Which slots of today the Member has answered with a Theme post.
