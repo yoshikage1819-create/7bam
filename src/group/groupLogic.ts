@@ -44,7 +44,11 @@ export type ErrorContext =
   | 'rename'
   | 'auth-email'
   | 'auth-code'
-  | 'notifications';
+  | 'notifications'
+  | 'reaction'
+  | 'group-icon'
+  | 'add-pages'
+  | 'profile-name';
 
 const failureLine: Record<ErrorContext, string> = {
   approve: '承認できませんでした。',
@@ -52,6 +56,10 @@ const failureLine: Record<ErrorContext, string> = {
   'auth-code': 'コードを確認できませんでした。',
   'auth-email': 'コードを送れませんでした。',
   notifications: 'お知らせを読みこめませんでした。',
+  reaction: 'リアクションできませんでした。',
+  'group-icon': 'グループのアイコンを変えられませんでした。',
+  'add-pages': '写真を追加できませんでした。',
+  'profile-name': '名前を変えられませんでした。',
   'remove-post': '投稿を取り下げられませんでした。',
   rename: 'タイトルを変えられませんでした。',
   'create-group': 'グループを作れませんでした。',
@@ -92,6 +100,8 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
           return 'これ以上グループに参加できません。参加できるグループは5つまで、1つのグループは20人までです。';
         case 'invite':
           return '使われていない招待リンクが多すぎます。使われるか期限が切れてから、もう一度作ってください。';
+        case 'add-pages':
+          return `${base}1冊のZINEは8ページまでです。`;
         case 'auth-email':
         case 'auth-code':
           return `${base}少し時間をおいてから、もう一度ためしてください。`;
@@ -107,7 +117,12 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
           return `${base}写真は1〜8枚で、同じ写真は重ねて選べません。選びなおしてください。`;
         case 'post':
         case 'avatar':
+        case 'group-icon':
           return `${base}別の写真でためしてください。`;
+        case 'add-pages':
+          return `${base}すでに入っている写真か、完成したZINEです。`;
+        case 'profile-name':
+          return `${base}名前は1〜20文字です。`;
         case 'save':
           return `${base}ページを読みこみなおしてください。`;
         case 'remove-post':

@@ -740,5 +740,117 @@ await check('notifications reach the other Member only and cannot be read direct
   assert.ok(forA.some((item) => item.read === false), 'A lost their unread state');
 });
 
+// ---------------------------------------------------------------------------
+// Group icon, adding photos to a ZINE, reactions, one profile per person
+// ---------------------------------------------------------------------------
+
+async function freshPost(member) {
+  const postId = randomUUID();
+  const uploaded = await upload(member.client, `${ctx.groupId}/${postId}`);
+  assert.equal(uploaded.error, null, 'upload failed');
+  await rpcOk(member.client, 'create_post', { p_post_id: postId, p_group_id: ctx.groupId });
+  return postId;
+}
+
+await check('any Member sets the Group icon; outsiders and post photos are refused', async () => {
+  const iconId = randomUUID();
+  const uploaded = await upload(b.client, `${ctx.groupId}/${iconId}`);
+  assert.equal(uploaded.error, null, 'upload failed');
+  const path = await rpcOk(b.client, 'set_group_icon', { p_group_id: ctx.groupId, p_icon_id: iconId });
+  assert.equal(path, `${ctx.groupId}/${iconId}`);
+  const seen = await selectRows(a.client, 'group_details', (query) => query.eq('group_id', ctx.groupId));
+  assert.equal(seen[0].icon_path, path);
+  await rpcFails(c.client, 'set_group_icon', { p_group_id: ctx.groupId, p_icon_id: iconId }, 'NOT_FOUND');
+  const postId = await freshPost(b);
+  await rpcFails(a.client, 'set_group_icon', { p_group_id: ctx.groupId, p_icon_id: postId }, 'INVALID_INPUT');
+  ctx.sparePostId = postId;
+});
+
+await check('photos are added to an editing ZINE in order; approvals are withdrawn', async () => {
+  const first = await freshPost(b);
+  const second = await freshPost(b);
+  const zineId = randomUUID();
+  await rpcOk(a.client, 'create_zine', {
+    p_zine_id: zineId,
+    p_group_id: ctx.groupId,
+    p_title: `add ${runId}`,
+    p_post_ids: [ctx.sparePostId],
+  });
+  await rpcOk(a.client, 'approve_zine', { p_zine_id: zineId, p_zine_revision: 1 });
+  const revision = await rpcOk(b.client, 'add_zine_pages', { p_zine_id: zineId, p_post_ids: [first, second] });
+  assert.equal(revision, 2);
+  const pages = await selectRows(a.client, 'zine_pages', (query) =>
+    query.eq('zine_id', zineId).order('position'),
+  );
+  assert.deepEqual(pages.map((page) => page.post_id), [ctx.sparePostId, first, second]);
+  const approvals = await selectRows(a.client, 'zine_approvals', (query) => query.eq('zine_id', zineId));
+  assert.equal(approvals.length, 0);
+  await rpcFails(a.client, 'add_zine_pages', { p_zine_id: zineId, p_post_ids: [first] }, 'INVALID_INPUT');
+  await rpcFails(c.client, 'add_zine_pages', { p_zine_id: zineId, p_post_ids: [first] }, 'NOT_FOUND');
+  ctx.reactPostId = first;
+});
+
+await check('one reaction per Member per post; the author is told; outsiders see nothing', async () => {
+  const heart = String.fromCodePoint(0x2764, 0xfe0f);
+  const fire = String.fromCodePoint(0x1f525);
+  await rpcOk(a.client, 'set_post_reaction', { p_post_id: ctx.reactPostId, p_emoji: heart });
+  await rpcOk(a.client, 'set_post_reaction', { p_post_id: ctx.reactPostId, p_emoji: fire });
+  const rows = await selectRows(b.client, 'post_reactions', (query) => query.eq('post_id', ctx.reactPostId));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].emoji, fire);
+  assert.equal(rows[0].member_id, a.memberId);
+  await rpcFails(a.client, 'set_post_reaction', { p_post_id: ctx.reactPostId, p_emoji: 'x' }, 'INVALID_INPUT');
+  await rpcFails(c.client, 'set_post_reaction', { p_post_id: ctx.reactPostId, p_emoji: heart }, 'NOT_FOUND');
+  const forC = await c.client.from('post_reactions').select('*');
+  assert.ok(forC.error || (forC.data ?? []).length === 0, 'an outsider saw reactions');
+  const direct = await a.client
+    .from('post_reactions')
+    .insert({ post_id: ctx.reactPostId, member_id: a.memberId, group_id: ctx.groupId, emoji: heart });
+  assert.ok(direct.error, 'a direct reaction write was not denied');
+  const forB = await rpcOk(b.client, 'list_notifications');
+  assert.equal(forB.filter((item) => item.kind === 'reaction' && item.post_id === ctx.reactPostId).length, 1);
+  await rpcOk(a.client, 'set_post_reaction', { p_post_id: ctx.reactPostId, p_emoji: null });
+  const after = await selectRows(b.client, 'post_reactions', (query) => query.eq('post_id', ctx.reactPostId));
+  assert.equal(after.length, 0);
+});
+
+await check('the profile name and icon are the same in every Group of a person', async () => {
+  const before = await rpcOk(a.client, 'get_profile');
+  assert.ok(before.display_name, 'A has no profile');
+  const second = await rpcOk(a.client, 'create_group', {
+    p_name: `second ${runId}`,
+    p_display_name: 'べつの名前',
+    p_timezone: 'Asia/Tokyo',
+  });
+  const mine = async () =>
+    (await selectRows(a.client, 'group_members', (query) => query.eq('member_id', a.memberId)));
+  assert.deepEqual([...new Set((await mine()).map((row) => row.display_name))], [before.display_name]);
+
+  const renamed = await rpcOk(a.client, 'set_profile_name', { p_display_name: `  名前  ${runId} ` });
+  assert.equal(renamed, `名前 ${runId}`);
+  assert.deepEqual([...new Set((await mine()).map((row) => row.display_name))], [renamed]);
+  const seenByB = await selectRows(b.client, 'group_members', (query) =>
+    query.eq('group_id', ctx.groupId).eq('member_id', a.memberId),
+  );
+  assert.equal(seenByB[0].display_name, renamed);
+  await rpcFails(a.client, 'set_profile_name', { p_display_name: '   ' }, 'INVALID_INPUT');
+
+  const avatarId = randomUUID();
+  const path = `${a.memberId}/${avatarId}`;
+  assert.equal((await upload(a.client, path)).error, null, 'upload into the own folder failed');
+  assert.notEqual((await upload(b.client, `${a.memberId}/${randomUUID()}`)).error, null, 'B uploaded into the folder of A');
+  assert.equal(await rpcOk(a.client, 'set_profile_avatar', { p_avatar_id: avatarId }), path);
+  const rows = await mine();
+  assert.ok(rows.length >= 2 && rows.every((row) => row.avatar_path === path));
+  assert.ok(rows.some((row) => row.group_id === second));
+  const forB = await b.client.storage.from('group-photos').download(path);
+  assert.equal(forB.error, null, 'B could not read the icon of A');
+  const forC = await c.client.storage.from('group-photos').download(path);
+  assert.notEqual(forC.error, null, 'an outsider read the icon');
+  const direct = await a.client.from('profiles').select('*');
+  assert.ok(direct.error || (direct.data ?? []).length === 0, 'profiles were readable directly');
+  assert.equal(await rpcOk(c.client, 'get_profile'), null);
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

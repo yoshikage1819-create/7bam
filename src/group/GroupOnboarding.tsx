@@ -101,6 +101,35 @@ function useSubmit(context: ErrorContext) {
   return { busy, message, submit };
 }
 
+// The name the person already uses in their other Groups, if any. A person
+// who has one is not asked again: the Server keeps one name per person.
+function useKnownName(api: GroupApi) {
+  const [known, setKnown] = useState<{ name: string | undefined } | undefined>();
+  useEffect(() => {
+    let active = true;
+    api.getProfile().then(
+      (profile) => {
+        if (active) setKnown({ name: profile?.displayName });
+      },
+      () => {
+        if (active) setKnown({ name: undefined });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [api]);
+  return known;
+}
+
+function KnownName({ name, verb }: { name: string; verb: string }) {
+  return (
+    <Text style={onboardStyles.knownName} testID="group-known-name">
+      「{name}」として{verb}。名前はプロフィールで変えられます。
+    </Text>
+  );
+}
+
 export function JoinScreen({
   api,
   onJoined,
@@ -112,9 +141,11 @@ export function JoinScreen({
   onSkip: () => void;
   token: string;
 }) {
-  const [name, setName] = useState('');
+  const [typedName, setName] = useState('');
+  const known = useKnownName(api);
+  const name = known?.name ?? typedName;
   const { busy, message, submit } = useSubmit('join');
-  const canJoin = name.trim().length > 0 && !busy;
+  const canJoin = known !== undefined && name.trim().length > 0 && !busy;
 
   const join = () => {
     if (!canJoin) return;
@@ -139,22 +170,28 @@ export function JoinScreen({
         <Text accessibilityRole="header" style={groupStyles.onboardHeadline}>
           招待が届いています
         </Text>
-        <Text style={groupStyles.onboardBody}>ニックネームを決めて、参加してください。</Text>
+        <Text style={groupStyles.onboardBody}>
+          {known?.name ? 'グループに参加しましょう。' : 'ニックネームを決めて、参加してください。'}
+        </Text>
       </FadeInView>
       {/* The notice stays above the form: it is read before joining. */}
       <FadeInView delay={120}>
         <DemoNotice>{privacyNoticeText}</DemoNotice>
       </FadeInView>
       <FadeInView delay={180}>
-        <LabeledInput
-          label="よびかた"
-          maxLength={demoProfileNameMaxLength}
-          onChangeText={setName}
-          onSubmitEditing={join}
-          placeholder="ニックネーム"
-          testID="group-join-name"
-          value={name}
-        />
+        {known?.name ? (
+          <KnownName name={known.name} verb="参加します" />
+        ) : known ? (
+          <LabeledInput
+            label="よびかた"
+            maxLength={demoProfileNameMaxLength}
+            onChangeText={setName}
+            onSubmitEditing={join}
+            placeholder="ニックネーム"
+            testID="group-join-name"
+            value={typedName}
+          />
+        ) : null}
         {message ? (
           <DemoNotice role="alert" testID="group-join-error">
             {message}
@@ -201,10 +238,13 @@ export function StartScreen({
   onCreated: (groupId: string) => Promise<void>;
 }) {
   const returning = onBack !== undefined;
-  const [name, setName] = useState('');
+  const [typedName, setName] = useState('');
+  const known = useKnownName(api);
+  const name = known?.name ?? typedName;
   const [groupName, setGroupName] = useState('');
   const { busy, message, submit } = useSubmit('create-group');
-  const canCreate = name.trim().length > 0 && groupName.trim().length > 0 && !busy;
+  const canCreate =
+    known !== undefined && name.trim().length > 0 && groupName.trim().length > 0 && !busy;
 
   const create = () => {
     if (!canCreate) return;
@@ -256,14 +296,18 @@ export function StartScreen({
         <DemoNotice>{privacyNoticeText}</DemoNotice>
       </FadeInView>
       <FadeInView delay={180}>
-        <LabeledInput
-          label="よびかた"
-          maxLength={demoProfileNameMaxLength}
-          onChangeText={setName}
-          placeholder="ニックネーム"
-          testID="group-start-name"
-          value={name}
-        />
+        {known?.name ? (
+          <KnownName name={known.name} verb="つくります" />
+        ) : known ? (
+          <LabeledInput
+            label="よびかた"
+            maxLength={demoProfileNameMaxLength}
+            onChangeText={setName}
+            placeholder="ニックネーム"
+            testID="group-start-name"
+            value={typedName}
+          />
+        ) : null}
         <LabeledInput
           label="グループの名前"
           maxLength={groupNameMaxLength}
@@ -298,6 +342,7 @@ export function StartScreen({
 }
 
 const onboardStyles = StyleSheet.create({
+  knownName: { color: ui.color.inkMuted, marginTop: 16, ...ui.type.body },
   back: {
     alignItems: 'center',
     height: 44,

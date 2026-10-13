@@ -14,6 +14,7 @@ import { DemoPageCanvas } from '../demo/DemoPageCanvas';
 import { SavePageImageButton } from '../demo/SavePageImageButton';
 import { demoZineMaxPages } from '../demo/demoState';
 import { DemoButton, DemoNotice, demoStyles, fittedReaderWidth } from '../demo/demoUi';
+import { cropSquareJpeg, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
 import { Icon } from '../ui/icons';
 import {
   Avatar,
@@ -231,7 +232,13 @@ const removeStyles = StyleSheet.create({
 // ZINE row (the Current ZINE on the Group page and the ZINE list)
 // ---------------------------------------------------------------------------
 
-type ZineListItem = { coverPath: string | undefined; pageCount: number; zine: GroupZine };
+type ZineListItem = {
+  coverPath: string | undefined;
+  pageCount: number;
+  // The photos already in the ZINE, when the screen needs to know them.
+  postIds?: readonly string[];
+  zine: GroupZine;
+};
 
 function ZineRow({
   item,
@@ -304,12 +311,14 @@ export function GroupPage({
 }) {
   const { api, ensureUrls, groupId, memberId, urls } = context;
   const live = useLiveData(async () => {
-    const [today, posts, members, zines] = await Promise.all([
+    const [today, posts, members, zines, groups] = await Promise.all([
       api.getToday(groupId),
       api.listPosts(groupId),
       api.listMembers(groupId),
       api.listZines(groupId),
+      api.listGroups(),
     ]);
+    const iconPath = groups.find((group) => group.id === groupId)?.iconPath;
     // The ZINE being made is the newest one that is still editable.
     const newest = zines
       .filter((zine) => zine.status === 'editing')
@@ -321,6 +330,7 @@ export function GroupPage({
       current = {
         coverPath: first ? posts.find((post) => post.id === first.postId)?.objectPath : undefined,
         pageCount: pages.length,
+        postIds: pages.map((page) => page.postId),
         zine: newest,
       };
     }
@@ -328,8 +338,9 @@ export function GroupPage({
       ...posts.map((post) => post.objectPath),
       ...memberAvatarPaths(members),
       ...(current?.coverPath ? [current.coverPath] : []),
+      ...(iconPath ? [iconPath] : []),
     ]);
-    return { current, members, posts, today };
+    return { current, iconPath, members, posts, today };
   }, refreshIntervalMs);
 
   const mountedRef = useMountedRef();
@@ -340,6 +351,9 @@ export function GroupPage({
   const remove = useRemovePost(api, live.reload, () => setSelectedIds([]));
   // One id per selection, so pressing again after a lost reply cannot make a twin.
   const zineIdRef = useRef<{ id: string; key: string } | undefined>(undefined);
+  const [adding, setAdding] = useState(false);
+  const [iconBusy, setIconBusy] = useState(false);
+  const [iconMessage, setIconMessage] = useState<string | undefined>();
 
   if (live.status === 'loading') {
     return <LoadingView label="グループを読みこんでいます" shape="grid" testID="group-photos-loading" />;
@@ -354,7 +368,36 @@ export function GroupPage({
     );
   }
 
-  const { current, members, posts, today } = live.data;
+  const { current, iconPath, members, posts, today } = live.data;
+
+  // Pick a photo, crop it to a square, and make it the Group's icon.
+  const changeIcon = () => {
+    if (iconBusy) return;
+    setIconBusy(true);
+    setIconMessage(undefined);
+    pickPhoto()
+      .then(async (picked) => {
+        // Closing the chooser without a photo is not an error.
+        if (!picked) return undefined;
+        const squared = await cropSquareJpeg(picked);
+        if (!squared) throw new Error('could not crop the photo');
+        return api.setGroupIcon(groupId, squared);
+      })
+      .then(
+        (path) => {
+          if (!mountedRef.current) return;
+          setIconBusy(false);
+          if (!path) return;
+          ensureUrls([path]);
+          void live.reload();
+        },
+        (error: unknown) => {
+          if (!mountedRef.current) return;
+          setIconBusy(false);
+          setIconMessage(errorMessage(errorCodeOf(error), 'group-icon'));
+        },
+      );
+  };
 
   // Drop selections whose post is no longer listed.
   const selected = selectedIds.filter((id) => posts.some((post) => post.id === id));
@@ -381,8 +424,41 @@ export function GroupPage({
     );
   };
 
+  // Whether the selection can go into the ZINE that is being made.
+  const currentPostIds = current?.postIds ?? [];
+  const roomInCurrent = demoZineMaxPages - (current?.pageCount ?? 0);
+  const alreadyInCurrent = selected.some((id) => currentPostIds.includes(id));
+  const addBlocked = alreadyInCurrent
+    ? 'えらんだ写真は、もうこのZINEに入っています。'
+    : selected.length > roomInCurrent
+      ? roomInCurrent > 0
+        ? `このZINEに追加できるのは、あと${roomInCurrent}枚です。`
+        : `このZINEは、もう${demoZineMaxPages}ページあります。`
+      : undefined;
+
+  const addToCurrent = () => {
+    if (!current || adding || creating || selected.length === 0 || addBlocked) return;
+    setAdding(true);
+    setMessage(undefined);
+    const zineId = current.zine.id;
+    api.addZinePages(zineId, selected).then(
+      () => {
+        if (!mountedRef.current) return;
+        setAdding(false);
+        setSelectedIds([]);
+        onOpenEditor(zineId);
+      },
+      (error: unknown) => {
+        if (!mountedRef.current) return;
+        setAdding(false);
+        setMessage(errorMessage(errorCodeOf(error), 'add-pages'));
+        void live.reload();
+      },
+    );
+  };
+
   const createZine = () => {
-    if (creating || selected.length === 0) return;
+    if (creating || adding || selected.length === 0) return;
     setCreating(true);
     setMessage(undefined);
     const key = `${groupId}:${selected.join(',')}`;
@@ -419,6 +495,37 @@ export function GroupPage({
           onPressName={onOpenSwitcher}
           urls={urls}
         />
+
+        <View style={groupIcon.row} testID="group-icon">
+          <Avatar
+            name={groupName}
+            seed={groupId}
+            size={56}
+            uri={iconPath ? urls[iconPath] : undefined}
+          />
+          <View style={groupIcon.text}>
+            <Text style={groupStyles.quietLine}>グループのアイコン</Text>
+            {isPhotoSourceAvailable() ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: iconBusy }}
+                disabled={iconBusy}
+                hitSlop={8}
+                onPress={changeIcon}
+                testID="group-icon-change"
+              >
+                <Text style={groupIcon.link}>
+                  {iconBusy ? '変えています' : iconPath ? '写真を変える' : '写真をえらぶ'}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+        {iconMessage ? (
+          <DemoNotice role="alert" testID="group-icon-error">
+            {iconMessage}
+          </DemoNotice>
+        ) : null}
 
         <View style={demoStyles.section}>
           <Text accessibilityRole="header" style={groupStyles.sectionLabel}>
@@ -533,7 +640,7 @@ export function GroupPage({
                 {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
               </Text>
               <DemoButton
-                disabled={creating}
+                disabled={creating || adding}
                 label="えらびなおす"
                 onPress={() => {
                   remove.cancel();
@@ -548,13 +655,32 @@ export function GroupPage({
                 {message}
               </DemoNotice>
             ) : null}
+            {current ? (
+              <View style={photoSheet.add}>
+                <DemoButton
+                  disabled={adding || creating || addBlocked !== undefined}
+                  icon="plus"
+                  label={adding ? '追加しています' : `「${current.zine.title}」に追加する`}
+                  onPress={addToCurrent}
+                  testID="group-photos-add-to-zine"
+                  variant="primary"
+                />
+                {addBlocked ? (
+                  <Text style={groupStyles.quietLine} testID="group-photos-add-blocked">
+                    {addBlocked}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
             <DemoButton
-              disabled={creating}
+              disabled={creating || adding}
               icon="book"
-              label={creating ? 'ZINEを作っています' : 'この順でZINEを作る'}
+              label={
+                creating ? 'ZINEを作っています' : current ? 'あたらしいZINEを作る' : 'この順でZINEを作る'
+              }
               onPress={createZine}
               testID="group-photos-create-zine"
-              variant="primary"
+              variant={current ? 'secondary' : 'primary'}
             />
             {ownSelected ? (
               remove.removing?.postId === ownSelected.id ? (
@@ -841,17 +967,34 @@ function InviteSection({
 
 export function GroupSwitcher({
   activeGroupId,
+  api,
+  ensureUrls,
   groups,
   onBack,
   onCreate,
   onSelect,
+  urls,
 }: {
   activeGroupId: string;
+  api: GroupApi;
+  ensureUrls: (paths: readonly string[]) => void;
   groups: readonly GroupSummary[];
   onBack: () => void;
   onCreate: () => void;
   onSelect: (groupId: string) => void;
+  urls: PhotoUrls;
 }) {
+  // The icons are read again here: one may have changed since the app opened.
+  const icons = useLiveData(async () => {
+    const found = await api.listGroups();
+    const paths = found.flatMap((group) => (group.iconPath ? [group.iconPath] : []));
+    ensureUrls(paths);
+    return new Map(found.map((group) => [group.id, group.iconPath]));
+  }, 0);
+  const iconUri = (group: GroupSummary) => {
+    const path = icons.data ? icons.data.get(group.id) : group.iconPath;
+    return path ? urls[path] : undefined;
+  };
   return (
     <View style={demoStyles.screen} testID="group-switcher">
       <StatusBar style="dark" />
@@ -886,6 +1029,12 @@ export function GroupSwitcher({
                 style={groupStyles.switchRow}
                 testID={`group-switch-${group.id}`}
               >
+                <Avatar
+                  name={group.name}
+                  seed={group.id}
+                  size={40}
+                  uri={iconUri(group)}
+                />
                 <Text numberOfLines={2} style={groupStyles.switchName}>
                   {group.name}
                 </Text>
@@ -1069,7 +1218,14 @@ const readerTapZone = StyleSheet.create({
   right: { bottom: 0, position: 'absolute', right: 0, top: 0, width: '50%' },
 });
 
+const groupIcon = StyleSheet.create({
+  link: { color: ui.color.accent, marginTop: 2, ...ui.type.bodyStrong },
+  row: { alignItems: 'center', flexDirection: 'row', gap: 14, marginTop: 16 },
+  text: { flex: 1 },
+});
+
 const photoSheet = StyleSheet.create({
+  add: { gap: 6, marginBottom: 8 },
   count: { flex: 1 },
   head: { alignItems: 'center', flexDirection: 'row', gap: 8 },
 });

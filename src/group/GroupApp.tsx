@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { demoStyles } from '../demo/demoUi';
 import { SignInScreen } from './GroupAuth';
+import { CameraPage } from './GroupCamera';
 import { GroupEditor } from './GroupEditor';
 import { NotificationsScreen, useNotifications } from './GroupNotifications';
 import { GroupReview } from './GroupReview';
@@ -32,11 +33,12 @@ import {
   type PhotoUrls,
 } from './groupUi';
 
-// The main pages, in swipe order: Today, Group, ZINE, Profile. Feed (public) is
-// off in this beta, so it is not a page.
-const todayPage = 0;
-const groupPage = 1;
-const zinesPage = 2;
+// The main pages, in swipe order: Camera, Today, Group, ZINE, Profile. The app
+// opens on Today; the Camera is one swipe to its left. Feed (public) is off in
+// this beta, so it is not a page.
+const todayPage = 1;
+const groupPage = 2;
+const zinesPage = 3;
 
 type Route =
   | { name: 'pager' }
@@ -283,6 +285,8 @@ function GroupHome({
   const [route, setRoute] = useState<Route>({ name: 'pager' });
   const [page, setPage] = useState(todayPage);
   const [urls, setUrls] = useState<PhotoUrls>({});
+  // Part of Today's key: a photo posted from the Camera reloads Today.
+  const [todayVersion, setTodayVersion] = useState(0);
   const mountedRef = useRef(true);
   const groupId = group.id;
   const notifications = useNotifications(api);
@@ -404,7 +408,10 @@ function GroupHome({
     return (
       <GroupSwitcher
         activeGroupId={groupId}
+        api={api}
+        ensureUrls={ensureUrls}
         groups={groups}
+        urls={urls}
         onBack={toPages}
         onCreate={() => setRoute({ name: 'create' })}
         onSelect={(selectedGroupId) => {
@@ -432,11 +439,28 @@ function GroupHome({
 
   const items: readonly PagerItem[] = [
     {
+      dotTestID: 'group-dot-camera',
+      icon: 'camera',
+      label: 'カメラ',
+      node: ({ active }) => (
+        <CameraPage
+          active={active}
+          context={context}
+          onPosted={() => {
+            setTodayVersion((value) => value + 1);
+            setPage(todayPage);
+          }}
+          timezone={group.timezone}
+        />
+      ),
+    },
+    {
       dotTestID: 'group-dot-today',
       label: '今日',
       node: (
         <TodayPage
           context={context}
+          key={todayVersion}
           groupName={group.name}
           onOpenGroup={openGroupPage}
           onOpenNotifications={openNotifications}
@@ -472,7 +496,7 @@ function GroupHome({
     {
       dotTestID: 'group-dot-profile',
       label: 'プロフィール',
-      node: <ProfilePage context={context} groupName={group.name} onSignedOut={onSignedOut} />,
+      node: <ProfilePage context={context} onSignedOut={onSignedOut} />,
     },
   ];
 
@@ -480,7 +504,13 @@ function GroupHome({
     <View style={demoStyles.screen} testID="group-app">
       <StatusBar style="dark" />
       {/* Keyed by the Group, so switching starts every page on that Group's data. */}
-      <PagerShell items={items} key={groupId} onChange={setPage} page={page} />
+      <PagerShell
+        homeIndex={todayPage}
+        items={items}
+        key={groupId}
+        onChange={setPage}
+        page={page}
+      />
     </View>
   );
 }

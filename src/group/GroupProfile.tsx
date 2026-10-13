@@ -14,7 +14,7 @@ import { Avatar, FadeInView, Skeleton, ui } from '../ui/kit';
 import { EmailCodeForm } from './GroupAuth';
 import type { GroupScreenContext } from './GroupScreens';
 import { avatarUriOf, errorMessage, memberAvatarPaths } from './groupLogic';
-import { ErrorView, errorCodeOf, useLiveData } from './groupUi';
+import { ErrorView, LabeledInput, errorCodeOf, useLiveData } from './groupUi';
 import {
   disablePush,
   enablePush,
@@ -156,11 +156,9 @@ function PushSection({ api, signedIn }: { api: GroupScreenContext['api']; signed
 
 export function ProfilePage({
   context,
-  groupName,
   onSignedOut,
 }: {
   context: GroupScreenContext;
-  groupName: string;
   // Called after signing out, so the app returns to the sign-in screen.
   onSignedOut: () => void;
 }) {
@@ -179,6 +177,34 @@ export function ProfilePage({
   const sampleCountRef = useRef(0);
   const canPickAvatar = isPhotoSourceAvailable();
   const me = members.data?.find((member) => member.memberId === memberId);
+
+  // undefined while the name is only shown; a string while it is being edited.
+  const [nameDraft, setNameDraft] = useState<string | undefined>();
+  const [nameBusy, setNameBusy] = useState(false);
+  const [nameMessage, setNameMessage] = useState<string | undefined>();
+
+  const saveName = () => {
+    if (nameBusy || nameDraft === undefined) return;
+    if (nameDraft.trim() === '') {
+      setNameMessage(errorMessage('INVALID_INPUT', 'profile-name'));
+      return;
+    }
+    setNameBusy(true);
+    setNameMessage(undefined);
+    api.setProfileName(nameDraft).then(
+      () => {
+        if (!mountedRef.current) return;
+        setNameBusy(false);
+        setNameDraft(undefined);
+        void members.reload();
+      },
+      (error: unknown) => {
+        if (!mountedRef.current) return;
+        setNameBusy(false);
+        setNameMessage(errorMessage(errorCodeOf(error), 'profile-name'));
+      },
+    );
+  };
 
   const [addingEmail, setAddingEmail] = useState(false);
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
@@ -205,7 +231,7 @@ export function ProfilePage({
         if (!picked) return undefined;
         const squared = await cropSquareJpeg(picked);
         if (!squared) throw new Error('could not crop the photo');
-        return api.setAvatar(groupId, squared);
+        return api.setProfileAvatar(squared);
       })
       .then(
         (path) => {
@@ -276,9 +302,58 @@ export function ProfilePage({
                 <Text numberOfLines={2} style={styles.meName} testID="group-me-name">
                   {me.displayName}
                 </Text>
-                <Text style={styles.note}>「{groupName}」でのアイコンと名前です。</Text>
+                <Text style={styles.note}>どのグループでも、この名前とアイコンです。</Text>
               </View>
             </View>
+            {nameDraft === undefined ? (
+              <View style={styles.stack}>
+                <DemoButton
+                  icon="pen"
+                  label="名前を変える"
+                  onPress={() => {
+                    setNameMessage(undefined);
+                    setNameDraft(me.displayName);
+                  }}
+                  testID="group-name-change"
+                />
+              </View>
+            ) : (
+              <View testID="group-name-form">
+                <LabeledInput
+                  label="名前（20文字まで）"
+                  maxLength={20}
+                  onChangeText={setNameDraft}
+                  onSubmitEditing={saveName}
+                  placeholder="ニックネーム"
+                  testID="group-name-input"
+                  value={nameDraft}
+                />
+                <View style={styles.stack}>
+                  <DemoButton
+                    disabled={nameBusy}
+                    label={nameBusy ? '保存しています' : '保存する'}
+                    onPress={saveName}
+                    testID="group-name-save"
+                    variant="primary"
+                  />
+                  <DemoButton
+                    disabled={nameBusy}
+                    label="やめる"
+                    onPress={() => {
+                      setNameDraft(undefined);
+                      setNameMessage(undefined);
+                    }}
+                    testID="group-name-cancel"
+                    variant="quiet"
+                  />
+                </View>
+              </View>
+            )}
+            {nameMessage ? (
+              <DemoNotice role="alert" testID="group-name-error">
+                {nameMessage}
+              </DemoNotice>
+            ) : null}
             {canPickAvatar ? (
               <View style={styles.stack}>
                 <DemoButton
@@ -302,7 +377,9 @@ export function ProfilePage({
                 {avatarMessage}
               </DemoNotice>
             ) : null}
-            <Text style={styles.note}>アイコンは、同じグループのメンバーだけに見えます。</Text>
+            <Text style={styles.note}>
+              名前とアイコンは、同じグループにいるメンバーだけに見えます。
+            </Text>
           </FadeInView>
         ) : members.status === 'error' ? (
           <ErrorView
