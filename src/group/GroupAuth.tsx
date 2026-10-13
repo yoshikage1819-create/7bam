@@ -266,12 +266,15 @@ export function SignInScreen({
   api,
   invited,
   onSignedIn,
+  returningGuest = false,
 }: {
   allowGuest: boolean;
   api: GroupApi;
   // Present when the visitor arrived through an invite link.
   invited: boolean;
   onSignedIn: () => void;
+  // Someone who used the app here before email sign-in existed.
+  returningGuest?: boolean;
 }) {
   const mountedRef = useMountedRef();
   const [step, setStep] = useState<'address' | 'code'>('address');
@@ -317,6 +320,11 @@ export function SignInScreen({
           メールアドレスでログイン
         </Text>
         {invited ? <Text style={styles.body}>ログインすると、グループに参加できます。</Text> : null}
+        {returningGuest ? (
+          <Text style={styles.body} testID="group-signin-returning">
+            メールアドレスを登録してください。これまでのグループや投稿は、そのまま引き継がれます。
+          </Text>
+        ) : null}
         {step === 'address' ? (
           <Text style={styles.body}>届いた6けたのコードを入れるだけです。パスワードはいりません。</Text>
         ) : null}

@@ -56,6 +56,7 @@ import {
 } from './src/mocks/preview';
 import { DemoApp } from './src/demo/DemoApp';
 import { GroupApp } from './src/group/GroupApp';
+import { InAppBrowserGate } from './src/group/InAppBrowserGate';
 import { isGroupApiConfigured } from './src/group/groupApi';
 import { EditorLockScreen } from './src/screens/EditorLockScreen';
 import { GroupScreen } from './src/screens/GroupScreen';
@@ -86,7 +87,15 @@ function DemoRoot() {
   if (appMode === 'solo') return <DemoApp />;
   if (appMode === 'group-preview') return <GroupApp />;
   if (appMode === 'demo') {
-    return isGroupApiConfigured() ? <GroupApp /> : <DemoApp />;
+    // A link opened inside a chat app is first offered a way out to the
+    // phone's own browser.
+    return isGroupApiConfigured() ? (
+      <InAppBrowserGate>
+        <GroupApp />
+      </InAppBrowserGate>
+    ) : (
+      <DemoApp />
+    );
   }
   return <LocalMockApp />;
 }

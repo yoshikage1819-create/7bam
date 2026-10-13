@@ -50,7 +50,7 @@ type Route =
 type BootState =
   | { status: 'loading' }
   | { code: GroupApiErrorCode; status: 'error' }
-  | { api: GroupApi; status: 'signed-out' }
+  | { api: GroupApi; returningGuest: boolean; status: 'signed-out' }
   | { api: GroupApi; groups: GroupSummary[]; memberId: string; status: 'ready' };
 
 const storedGroupKey = 'group-demo:selected-group';
@@ -113,6 +113,15 @@ async function bootGroups(api: GroupApi) {
   return { api, groups, memberId };
 }
 
+// Someone who started without an email exists only in one browser. Where
+// guests are not allowed they are asked for an address first; adding it keeps
+// their Groups.
+async function needsEmail(api: GroupApi) {
+  if (allowGuest) return false;
+  const state = await api.getAuthState();
+  return state.status === 'signed-in' && state.guest;
+}
+
 // Guests (no email) are only allowed where the build says so; the preview
 // always allows them. Expo inlines both literal accesses.
 const allowGuest =
@@ -128,17 +137,26 @@ export function GroupApp() {
   useEffect(() => {
     let cancelled = false;
     const api = pickApi();
-    bootGroups(api).then(
-      (result) => {
-        if (!cancelled) setBoot({ ...result, status: 'ready' });
-      },
-      (error: unknown) => {
+    needsEmail(api)
+      .then((guest) => {
+        if (guest) {
+          if (!cancelled) setBoot({ api, returningGuest: true, status: 'signed-out' });
+          return undefined;
+        }
+        return bootGroups(api).then((result) => {
+          if (!cancelled) setBoot({ ...result, status: 'ready' });
+        });
+      })
+      .catch((error: unknown) => {
         if (cancelled) return;
         const code = errorCodeOf(error);
         // Nobody is signed in: the sign-in screen, then boot again.
-        setBoot(code === 'SIGNED_OUT' ? { api, status: 'signed-out' } : { code, status: 'error' });
-      },
-    );
+        setBoot(
+          code === 'SIGNED_OUT'
+            ? { api, returningGuest: false, status: 'signed-out' }
+            : { code, status: 'error' },
+        );
+      });
     return () => {
       cancelled = true;
     };
@@ -210,6 +228,7 @@ export function GroupApp() {
         api={boot.api}
         invited={inviteToken !== undefined}
         onSignedIn={retryBoot}
+        returningGuest={boot.returningGuest}
       />
     );
   }

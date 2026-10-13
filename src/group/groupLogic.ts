@@ -18,8 +18,10 @@ export const privacyNoticeText =
 
 const inviteTokenPattern = /^[0-9a-f]{64}$/;
 
+// The second parameter makes LINE open the link in the phone's own browser
+// instead of its in-app one; every other app ignores it.
 export function buildInviteUrl(origin: string, pathname: string, token: string) {
-  return `${origin}${pathname}?invite=${token}`;
+  return `${origin}${pathname}?invite=${token}&openExternalBrowser=1`;
 }
 
 export function parseInviteToken(search: string): string | undefined {

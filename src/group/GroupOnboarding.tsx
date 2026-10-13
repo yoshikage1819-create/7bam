@@ -66,7 +66,7 @@ function HowItWorks() {
 function BrowserNote() {
   return (
     <Text style={onboardStyles.browserNote} testID="group-onboarding-browser-note">
-      参加した記録は、このブラウザに保存されます。LINEなどのアプリ内でひらいた場合は、SafariやChromeでひらき直してから参加してください。
+      同じメールアドレスでログインすれば、ほかのスマホやブラウザでも同じグループをひらけます。
     </Text>
   );
 }

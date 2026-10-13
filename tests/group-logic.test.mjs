@@ -44,8 +44,9 @@ function post(authorId, kind, localDate, id = `${authorId}-${kind}-${localDate}`
 test('buildInviteUrl joins origin, path, and token', () => {
   assert.equal(
     buildInviteUrl('https://example.test', '/app/', token),
-    `https://example.test/app/?invite=${token}`,
+    `https://example.test/app/?invite=${token}&openExternalBrowser=1`,
   );
+  assert.equal(parseInviteToken(new URL(buildInviteUrl('https://example.test', '/app/', token)).search), token);
 });
 
 test('parseInviteToken accepts only 64 lowercase hex characters', () => {
