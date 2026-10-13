@@ -212,6 +212,12 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Leaving a Group, server only (written 2026-10-14 by the machine clock, after the entries below; implemented by Claude Code at the Product Owner's direction "join FIRST_GROUP once, finish the ZINE edit, then leave"):
+
+- `supabase/migrations/20261017000000_add_leave_group.sql` adds `public.leave_group(p_group_id)`. It refuses (`HAS_CONTENT`) any Member who posted, started a ZINE, or reacted in the Group, so the open question of what happens to a leaver's posts and photos (`RSK-016`) is not answered here. The Membership is kept as nonactive, the `group_members` row is removed, own Page locks and approvals of editing ZINEs are dropped, and `claim_invite` does not bring the person back. There is no button in the app. No DEC was written; `AGENTS.md` still says Member removal / Group deletion are OFF.
+- Verified: PGlite dry run (`scripts/migration-dry-run.mjs`, ALL OK, nine new checks); unit tests 379 pass. The Product Owner applied the migration to the real project. On the real project a guest "Claude" joined FIRST_GROUP by invite, saved hand-made `design` layers on all 8 Pages of 「10月13日のZINE」 through `acquire_page_lock` / `save_page` / `release_page_lock` (doodles kept; the one existing approval was withdrawn by the saves, as designed), then called `leave_group`: HTTP 204, and afterwards that guest read 0 Groups, 0 Members, 0 Pages.
+- Not verified: `leave_group` is not in `scripts/group-sharing-integration.mjs`; the refusal paths were exercised only in the dry run. The hand-made designs were rendered through `src/demo/pageImage.ts` and page 1 was seen in the Editor in headless Chrome; no real phone.
+
 Old copies of the app (written 2026-10-13 by the machine clock, after the entries below; implemented by Claude Code):
 
 - A friend still saw the create-Group screen. The screenshot carried a sentence that was removed in `398841a`, so that phone was running a build older than that; there is no cache in `sw.js`, the page itself had simply stayed open.
