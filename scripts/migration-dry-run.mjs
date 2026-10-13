@@ -509,5 +509,30 @@ check('app reads lock results', [lockA, lockB, lockDone].every((r) => mapping.ma
 check('app reads save results', [saveA, saveB, saveStale].every((r) => mapping.mapSavePageResult(r.rows?.[0]?.r) !== undefined), JSON.stringify(saveB));
 check('app reads approve results', [ap1, ap2, staleApprove].every((r) => mapping.mapApproveZineResult(r.rows?.[0]?.r) !== undefined), JSON.stringify(ap1));
 
+// Leaving: only a Member who left nothing behind, and it is not undone by an invite.
+users.d = (await db.query('INSERT INTO auth.users DEFAULT VALUES RETURNING id')).rows[0].id;
+await as('d', 'SELECT public.bootstrap_user()');
+const membersBefore = one(await as('a', 'SELECT count(*)::int FROM public.group_members WHERE group_id = $1', [groupId]));
+const helperToken = one(await as('a', 'SELECT public.create_invite($1)', [groupId]));
+const helperJoin = await as('d', 'SELECT public.claim_invite($1, $2)', [helperToken, 'で']);
+check('a helper joins', !helperJoin.error && one(helperJoin) === groupId, helperJoin.error);
+const authorLeaves = await as('b', 'SELECT public.leave_group($1)', [groupId]);
+check('a Member with posts cannot leave', /HAS_CONTENT/.test(authorLeaves.error ?? ''), JSON.stringify(authorLeaves));
+const outsiderLeaves = await as('c', 'SELECT public.leave_group($1)', [groupId]);
+check('an outsider leaving reports NOT_FOUND', /NOT_FOUND/.test(outsiderLeaves.error ?? ''), JSON.stringify(outsiderLeaves));
+const helperLeaves = await as('d', 'SELECT public.leave_group($1)', [groupId]);
+check('the helper leaves', !helperLeaves.error, helperLeaves.error);
+const membersAfter = one(await as('a', 'SELECT count(*)::int FROM public.group_members WHERE group_id = $1', [groupId]));
+check('the Member list is as before', membersAfter === membersBefore, `${membersBefore} -> ${membersAfter}`);
+const helperSees = one(await as('d', 'SELECT count(*)::int FROM public.group_details'));
+check('the one who left sees no Group', helperSees === 0, String(helperSees));
+const kept = (await db.query('SELECT is_active FROM private.current_memberships WHERE user_id = (SELECT id FROM private.domain_users WHERE auth_user_id = $1) AND group_id = $2', [users.d, groupId])).rows;
+check('the Membership is kept as nonactive', kept.length === 1 && kept[0].is_active === false, JSON.stringify(kept));
+const leaveTwice = await as('d', 'SELECT public.leave_group($1)', [groupId]);
+check('leaving twice reports NOT_FOUND', /NOT_FOUND/.test(leaveTwice.error ?? ''), JSON.stringify(leaveTwice));
+const secondToken = one(await as('a', 'SELECT public.create_invite($1)', [groupId]));
+const rejoin = await as('d', 'SELECT public.claim_invite($1, $2)', [secondToken, 'で']);
+check('an invite does not bring back one who left', /NOT_FOUND/.test(rejoin.error ?? ''), JSON.stringify(rejoin));
+
 console.log(failures === 0 ? '\nALL OK' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);
