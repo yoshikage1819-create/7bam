@@ -212,6 +212,12 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Black ink and the hand-made ZINE look (written 2026-10-14 by the machine clock, after the entries below; implemented by Claude Code after the Product Owner's Telegram feedback that the heavy red type was not the wanted look and a reference of black-and-white photos, white space and handwriting):
+
+- `PageDesign` has an optional `ink: 'black'` (`src/stickers/pageDesign.ts`). A Page with it is drawn with a black pen, 3 units wide, without the dark outline (`pagePen` in `src/demo/pageImage.ts`, used by the on-screen canvas and the saved image). The "モノクロ" style sets it on its white-paper Pages. No migration: `save_page` does not restrict the keys inside `design`. A copy of the app older than commit `47f2a0e` rejects a design that has `ink`.
+- Verified: unit tests 380 pass, typecheck, lint; public build checked for secrets and confirmed live. On the real project a second guest joined FIRST_GROUP, saved new designs and generated handwriting strokes (a single-line font traced into ordinary pen strokes by a scratch script, not part of the app) on the 8 Pages of 「10月13日のZINE」, and left again (HTTP 204, then 0 rows readable). Pages 1 to 3 were seen in the Editor in headless Chrome and matched the saved-image rendering of all 8.
+- Not verified: no real phone. The handwriting generator and the hand-made layouts live only in the session scratchpad; the app has no way to make them.
+
 Leaving a Group, server only (written 2026-10-14 by the machine clock, after the entries below; implemented by Claude Code at the Product Owner's direction "join FIRST_GROUP once, finish the ZINE edit, then leave"):
 
 - `supabase/migrations/20261017000000_add_leave_group.sql` adds `public.leave_group(p_group_id)`. It refuses (`HAS_CONTENT`) any Member who posted, started a ZINE, or reacted in the Group, so the open question of what happens to a leaver's posts and photos (`RSK-016`) is not answered here. The Membership is kept as nonactive, the `group_members` row is removed, own Page locks and approvals of editing ZINEs are dropped, and `claim_invite` does not bring the person back. There is no button in the app. No DEC was written; `AGENTS.md` still says Member removal / Group deletion are OFF.
