@@ -212,6 +212,14 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Feedback round sent by the Product Owner from a phone (written 2026-10-13 by the machine clock, after the entry below; HEAD `e69e52c`; implemented by Claude Code with two Sonnet subagents):
+
+- Published without a Server change: people who hold an old guest session are asked for an email address first instead of landing on the create-Group screen; invite links carry `openExternalBrowser=1` so LINE opens them in Safari / Chrome, and other in-app browsers get a screen with 「ブラウザでひらく」 (`src/group/inAppBrowser.ts`, `InAppBrowserGate.tsx`); Today is one feed of everyone's posts, newest first, with the Theme reduced to one quiet line after posting; a Camera page sits left of Today (`GroupCamera.tsx`, `cameraLogic.ts`; the pager is Camera, Today, Group, ZINE, Profile and still opens on Today).
+- Written and verified locally, NOT yet on the Server: migration `20261015000000_add_group_icon_zine_pages_reactions_profiles.sql` (Group icon, `add_zine_pages`, `post_reactions` with a fixed set of six emoji and one reaction per Member per post, a `reaction` notification to the author, and `profiles`: one name and one icon per person, copied into every membership). Screens: reactions under each feed item showing who reacted with what and no totals; the Group icon on the Group page and in the switcher; 「…に追加する」 in the photo selection sheet; name and icon editing on Profile; onboarding no longer asks for a name the person already has. The published build does not contain the screens that need the migration.
+- Verification: `node --test --test-isolation=none` 365 pass / 0 fail; typecheck and lint pass; `build:ios` passed in the Camera subagent's run. `scripts/migration-dry-run.mjs` (ten migrations) ALL OK. Preview screenshots at 360x640 for reactions, Group icon, add-to-ZINE, Profile name. A two-Member walkthrough against the real project passed on the published code path (post with caption, invite, join, feed, notifications, ZINE, approve, Reader, second Group). The Camera was exercised only with Chrome's synthetic camera.
+- Not verified: any real phone. In particular LINE's handling of `openExternalBrowser`, the `x-safari-https` / `intent:` links, and `getUserMedia` on iPhone Safari and in the Home Screen app. The new integration checks in `scripts/group-sharing-integration.mjs` have not run because the migration is not applied.
+- Next: the Product Owner applies the migration (`npx supabase db push --linked`); then run the integration script and a real-server walkthrough, and publish the build that includes the new screens.
+
 2026-10-14, email sign-in confirmed and push notifications (HEAD `73be4bd`; implemented by Claude Code, partly with a Sonnet subagent, at the Product Owner's direction):
 
 - Email sign-in: the Product Owner configured custom SMTP through Gmail and code-based email templates in the Supabase dashboard, received a code, and signed in on the published demo. The published build no longer offers the guest entry (`EXPO_PUBLIC_7BAM_ALLOW_GUEST` unset); browsers that already hold a guest session keep working and can add an address from Profile.
@@ -555,7 +563,7 @@ The Metro export does not compile Swift or prove native iOS behavior. The existi
 
 ## Last Updated
 
-2026-10-10 JST
+2026-10-13 JST (machine clock)
 
 ## Latest Handoff
 
