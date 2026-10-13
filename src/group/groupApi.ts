@@ -6,7 +6,9 @@ import {
   isUuid,
   mapApproveZineResult,
   mapGroupApproval,
+  mapGroupClock,
   mapGroupMember,
+  mapGroupNotification,
   mapGroupPost,
   mapGroupSummary,
   mapGroupZine,
@@ -18,6 +20,9 @@ import {
   type ApproveZineResult,
   type GroupApiErrorCode,
   type GroupApproval,
+  type GroupAuthState,
+  type GroupClock,
+  type GroupNotification,
   type GroupMember,
   type GroupPost,
   type GroupSummary,
@@ -79,9 +84,25 @@ export type GroupApi = {
     postIds: readonly string[],
     zineId?: string,
   ): Promise<string>;
+  // Fails with SIGNED_OUT when nobody is signed in on this browser.
   ensureSession(): Promise<{ memberId: string }>;
+  getAuthState(): Promise<GroupAuthState>;
+  // The Group's local date and which of the day's three Themes is current.
+  getClock(groupId: string): Promise<GroupClock>;
   getPhotoUrls(objectPaths: readonly string[]): Promise<Record<string, string>>;
   getToday(groupId: string): Promise<string>;
+  // The caller's latest notifications across their Groups, newest first.
+  listNotifications(): Promise<GroupNotification[]>;
+  markNotificationsRead(): Promise<void>;
+  // Sends a six-digit code to the address. A guest keeps their Groups: the
+  // address is added to the account they already use. Anyone else signs in
+  // (or signs up) with it.
+  requestEmailCode(email: string): Promise<void>;
+  // Completes requestEmailCode for the same address.
+  verifyEmailCode(email: string, code: string): Promise<void>;
+  // Starts using the app without an email, in this browser only.
+  signInAsGuest(): Promise<void>;
+  signOut(): Promise<void>;
   listApprovals(zineId: string): Promise<GroupApproval[]>;
   listGroups(): Promise<GroupSummary[]>;
   listMembers(groupId: string): Promise<GroupMember[]>;
@@ -106,6 +127,7 @@ export type GroupApi = {
     groupId: string,
     jpegDataUri: string,
     postId?: string,
+    caption?: string,
   ): Promise<GroupPost>;
 };
 
@@ -169,6 +191,14 @@ export function getGroupApi(): GroupApi {
   return api;
 }
 
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isEmailTaken(error: unknown) {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = (error as { code?: unknown }).code;
+  return code === 'email_exists' || code === 'user_already_exists' || code === 'identity_already_exists';
+}
+
 function createApi(client: SupabaseClient): GroupApi {
   const urlCache = new Map<string, { expiresAtMs: number; url: string }>();
 
@@ -196,22 +226,73 @@ function createApi(client: SupabaseClient): GroupApi {
   const stringResult = (data: unknown) =>
     typeof data === 'string' && data.length > 0 ? data : undefined;
 
-  async function ensureSession() {
+  // Runs one Supabase Auth call and turns every failure into a GroupApiError.
+  async function auth<T extends { error: unknown }>(run: () => Promise<T>): Promise<T> {
+    let result: T;
     try {
-      const { data, error } = await client.auth.getSession();
-      if (error) throw new GroupApiError(toGroupApiErrorCode(error));
-      if (!data.session) {
-        const signedIn = await client.auth.signInAnonymously();
-        if (signedIn.error) {
-          throw new GroupApiError(toGroupApiErrorCode(signedIn.error));
-        }
-      }
+      result = await run();
     } catch (error) {
-      throw error instanceof GroupApiError
-        ? error
-        : new GroupApiError(toGroupApiErrorCode(error));
+      throw new GroupApiError(toGroupApiErrorCode(error));
     }
+    if (result.error) throw new GroupApiError(toGroupApiErrorCode(result.error));
+    return result;
+  }
+
+  async function getAuthState(): Promise<GroupAuthState> {
+    const { data } = await auth(() => client.auth.getSession());
+    const user = data.session?.user;
+    if (!user) return { status: 'signed-out' };
+    const guest = user.is_anonymous === true;
+    return user.email
+      ? { email: user.email, guest, status: 'signed-in' }
+      : { guest, status: 'signed-in' };
+  }
+
+  async function ensureSession() {
+    const state = await getAuthState();
+    if (state.status === 'signed-out') throw new GroupApiError('SIGNED_OUT');
     return { memberId: await rpc('bootstrap_user', {}, uuidResult) };
+  }
+
+  // How the code for an address has to be confirmed: a guest adding an
+  // address to their account ("link"), or a sign-in.
+  let pendingEmail: { email: string; mode: 'link' | 'sign-in' } | undefined;
+
+  async function requestEmailCode(rawEmail: string) {
+    const email = rawEmail.trim().toLowerCase();
+    if (!emailPattern.test(email)) throw new GroupApiError('INVALID_INPUT');
+    const state = await getAuthState();
+    if (state.status === 'signed-in' && state.guest) {
+      let linkError: unknown;
+      try {
+        linkError = (await client.auth.updateUser({ email })).error;
+      } catch (error) {
+        throw new GroupApiError(toGroupApiErrorCode(error));
+      }
+      if (!linkError) {
+        pendingEmail = { email, mode: 'link' };
+        return;
+      }
+      // The address already has an account: sign in to that one instead.
+      if (!isEmailTaken(linkError)) throw new GroupApiError(toGroupApiErrorCode(linkError));
+    }
+    await auth(() =>
+      client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }),
+    );
+    pendingEmail = { email, mode: 'sign-in' };
+  }
+
+  async function verifyEmailCode(rawEmail: string, rawCode: string) {
+    const email = rawEmail.trim().toLowerCase();
+    const token = rawCode.replace(/\s+/g, '');
+    if (!emailPattern.test(email) || !/^\d{6}$/.test(token)) {
+      throw new GroupApiError('INVALID_INPUT');
+    }
+    const mode = pendingEmail?.email === email ? pendingEmail.mode : 'sign-in';
+    await auth(() =>
+      client.auth.verifyOtp({ email, token, type: mode === 'link' ? 'email_change' : 'email' }),
+    );
+    pendingEmail = undefined;
   }
 
   const select = <T>(
@@ -296,11 +377,43 @@ function createApi(client: SupabaseClient): GroupApi {
     listApprovals: (zineId) =>
       select('zine_approvals', { column: 'zine_id', value: zineId }, 'approved_at', mapGroupApproval),
 
-    async uploadPost(groupId, jpegDataUri, postId = newUuid()) {
+    async uploadPost(groupId, jpegDataUri, postId = newUuid(), caption) {
       // A retry of the same post id finds its object already stored; that is
       // fine, because create_post is idempotent for the same id.
       await uploadJpeg(groupId, postId, jpegDataUri);
-      return rpc('create_post', { p_post_id: postId, p_group_id: groupId }, mapGroupPost);
+      return rpc(
+        'create_post',
+        { p_caption: caption ?? null, p_group_id: groupId, p_post_id: postId },
+        mapGroupPost,
+      );
+    },
+
+    getClock: (groupId) => rpc('group_clock', { p_group_id: groupId }, mapGroupClock),
+
+    listNotifications: () =>
+      rpc('list_notifications', {}, (data) =>
+        Array.isArray(data) ? mapRows(data, mapGroupNotification) : undefined,
+      ),
+
+    async markNotificationsRead() {
+      await call(
+        () => client.rpc('mark_notifications_read', {}),
+        () => true,
+      );
+    },
+
+    getAuthState,
+    requestEmailCode,
+    verifyEmailCode,
+
+    async signInAsGuest() {
+      await auth(() => client.auth.signInAnonymously());
+    },
+
+    async signOut() {
+      pendingEmail = undefined;
+      // Only this browser is signed out; other devices stay signed in.
+      await auth(() => client.auth.signOut({ scope: 'local' }));
     },
 
     async removePost(postId) {

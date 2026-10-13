@@ -223,6 +223,8 @@ const anon = await (async () => {
 })();
 check('anon role cannot call write functions', anon !== 'allowed', anon);
 
+const mappingEarly = await import(pathToFileURL(resolve(root, 'src/group/groupApiMapping.ts')).href);
+
 // Member icon: own row only, object must exist in the Group folder, never a post photo.
 const avatarId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
 const avatarPath = `${groupId}/${avatarId}`;
@@ -289,6 +291,44 @@ const renameCompleted = await as('a', 'SELECT public.rename_zine($1, $2)', [zine
 check('a completed ZINE cannot be renamed', /INVALID_INPUT/.test(renameCompleted.error ?? ''), JSON.stringify(renameCompleted));
 const outsiderRename = await as('c', 'SELECT public.rename_zine($1, $2)', [renameZineId, 'x']);
 check('outsider cannot rename', /NOT_FOUND/.test(outsiderRename.error ?? ''), JSON.stringify(outsiderRename));
+
+// Theme slots, captions, and the Group clock.
+const clockResult = await as('a', 'SELECT public.group_clock($1) AS r', [groupId]);
+const slotNow = clockResult.rows?.[0]?.r?.slot;
+check('group_clock names the date and the slot', [1, 2, 3].includes(slotNow) && /^\d{4}-\d{2}-\d{2}$/.test(clockResult.rows?.[0]?.r?.local_date ?? ''), JSON.stringify(clockResult));
+const outsiderClock = await as('c', 'SELECT public.group_clock($1)', [groupId]);
+check('outsider cannot read the clock', /NOT_FOUND/.test(outsiderClock.error ?? ''), JSON.stringify(outsiderClock));
+const slotRows = await as('a', `SELECT kind, theme_slot FROM public.posts WHERE group_id = $1 AND removed_at IS NULL`, [groupId]);
+check(
+  'Theme posts carry the slot and Other posts do not',
+  (slotRows.rows ?? []).every((row) => (row.kind === 'theme') === (row.theme_slot !== null)) &&
+    (slotRows.rows ?? []).filter((row) => row.kind === 'theme').every((row) => row.theme_slot === slotNow),
+  JSON.stringify(slotRows),
+);
+const captionId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+await as('b', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [`${groupId}/${captionId}`]);
+const tooLong = await as('b', 'SELECT public.create_post($1, $2, $3)', [captionId, groupId, 'あ'.repeat(81)]);
+check('a caption over 80 characters is refused', /INVALID_INPUT/.test(tooLong.error ?? ''), JSON.stringify(tooLong));
+const withCaption = await as('b', 'SELECT to_jsonb(public.create_post($1, $2, $3)) AS j', [captionId, groupId, '  ひとこと  そえる ']);
+check('a caption is trimmed and stored', withCaption.rows?.[0]?.j?.caption === 'ひとこと そえる', JSON.stringify(withCaption));
+check('the app reads the caption', mappingEarly.mapGroupPost(withCaption.rows?.[0]?.j)?.caption === 'ひとこと そえる', JSON.stringify(withCaption));
+check('the app reads the clock', mappingEarly.mapGroupClock(clockResult.rows?.[0]?.r) !== undefined, JSON.stringify(clockResult));
+
+// Notifications: written by triggers, read only by their recipient.
+const listA = await as('a', 'SELECT public.list_notifications() AS r');
+const listB = await as('b', 'SELECT public.list_notifications() AS r');
+const listC = await as('c', 'SELECT public.list_notifications() AS r');
+const kindsA = (listA.rows?.[0]?.r ?? []).map((item) => item.kind);
+check('A is told about B joining, B posting, and the completed ZINE', ['member_joined', 'post', 'zine_completed'].every((kind) => kindsA.includes(kind)), JSON.stringify(kindsA));
+check('nobody is notified about their own action', !(listB.rows?.[0]?.r ?? []).some((item) => item.kind === 'member_joined'), JSON.stringify(listB.rows?.[0]?.r));
+check('an outsider has no notifications', (listC.rows?.[0]?.r ?? []).length === 0, JSON.stringify(listC));
+check('a removed post is not announced', !(listA.rows?.[0]?.r ?? []).some((item) => item.post_id === spareId), 'removed post listed');
+check('the app reads every notification', (listA.rows?.[0]?.r ?? []).every((item) => mappingEarly.mapGroupNotification(item) !== undefined), JSON.stringify((listA.rows?.[0]?.r ?? []).find((item) => mappingEarly.mapGroupNotification(item) === undefined)));
+const directRead = await as('a', 'SELECT count(*) FROM public.notifications');
+check('the notifications table cannot be read directly', Boolean(directRead.error), 'select succeeded');
+await as('a', 'SELECT public.mark_notifications_read()');
+const afterRead = await as('a', 'SELECT public.list_notifications() AS r');
+check('marking read affects only the caller', (afterRead.rows?.[0]?.r ?? []).every((item) => item.read === true) && (await as('b', 'SELECT public.list_notifications() AS r')).rows[0].r.some((item) => item.read === false), JSON.stringify(afterRead));
 
 // The app reads these rows and results through its own validators. Feeding
 // it what Postgres really returns catches a column or shape mismatch between

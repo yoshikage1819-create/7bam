@@ -39,11 +39,17 @@ export type ErrorContext =
   | 'invite'
   | 'avatar'
   | 'remove-post'
-  | 'rename';
+  | 'rename'
+  | 'auth-email'
+  | 'auth-code'
+  | 'notifications';
 
 const failureLine: Record<ErrorContext, string> = {
   approve: '承認できませんでした。',
   avatar: 'アイコンを変えられませんでした。',
+  'auth-code': 'コードを確認できませんでした。',
+  'auth-email': 'コードを送れませんでした。',
+  notifications: 'お知らせを読みこめませんでした。',
   'remove-post': '投稿を取り下げられませんでした。',
   rename: 'タイトルを変えられませんでした。',
   'create-group': 'グループを作れませんでした。',
@@ -65,7 +71,11 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
     case 'NETWORK':
       return `${base}通信を確認して、もう一度ためしてください。`;
     case 'NOT_CONFIGURED':
-      return `${base}この環境ではグループ機能が設定されていません。`;
+      return context === 'auth-email' || context === 'auth-code'
+        ? `${base}メールでのログインがまだ準備できていません。`
+        : `${base}この環境ではグループ機能が設定されていません。`;
+    case 'SIGNED_OUT':
+      return `${base}ログインしなおしてください。`;
     case 'NOT_FOUND':
       return context === 'join'
         ? 'この招待リンクは使えません。期限切れか、すでに使われています。招待してくれた人に新しいリンクを頼んでください。'
@@ -80,6 +90,9 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
           return 'これ以上グループに参加できません。参加できるグループは5つまで、1つのグループは20人までです。';
         case 'invite':
           return '使われていない招待リンクが多すぎます。使われるか期限が切れてから、もう一度作ってください。';
+        case 'auth-email':
+        case 'auth-code':
+          return `${base}少し時間をおいてから、もう一度ためしてください。`;
         default:
           return `${base}${retryLine}`;
       }
@@ -97,6 +110,10 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
           return `${base}ページを読みこみなおしてください。`;
         case 'remove-post':
           return `${base}ZINEに使われている写真は取り下げられません。`;
+        case 'auth-email':
+          return `${base}メールアドレスを確認してください。`;
+        case 'auth-code':
+          return `${base}コードが違うか、期限が切れています。もう一度コードを送ってください。`;
         case 'rename':
           return `${base}タイトルは1〜30文字で、完成したZINEは変えられません。`;
         default:

@@ -20,7 +20,30 @@ export type GroupPost = {
   localDate: string;
   objectPath: string;
   createdAt: string;
+  // Which of the day's three Themes a Theme post answers (1 morning, 2
+  // daytime, 3 evening). Absent on Other posts.
+  themeSlot?: 1 | 2 | 3;
+  // One short line the author added, when they did.
+  caption?: string;
 };
+export type GroupClock = { slot: 1 | 2 | 3; today: string };
+export type GroupNotification = {
+  id: string;
+  groupId: string;
+  groupName: string;
+  kind: 'post' | 'zine_created' | 'zine_completed' | 'member_joined';
+  actorName?: string;
+  postId?: string;
+  zineId?: string;
+  zineTitle?: string;
+  createdAt: string;
+  read: boolean;
+};
+// Who is using the app. A guest has no email yet and exists only in this
+// browser; a Member with an email can sign in again anywhere.
+export type GroupAuthState =
+  | { status: 'signed-out' }
+  | { status: 'signed-in'; email?: string; guest: boolean };
 export type GroupZine = {
   id: string;
   groupId: string;
@@ -67,6 +90,7 @@ export type GroupApiErrorCode =
   | 'LIMIT_REACHED'
   | 'NETWORK'
   | 'NOT_CONFIGURED'
+  | 'SIGNED_OUT'
   | 'UNKNOWN';
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -110,6 +134,8 @@ export function mapGroupPost(row: unknown): GroupPost | undefined {
     group_local_date: localDate,
     object_path: objectPath,
     created_at: createdAt,
+    theme_slot: themeSlot,
+    caption,
   } = row;
   if (
     !isUuid(id) ||
@@ -123,7 +149,68 @@ export function mapGroupPost(row: unknown): GroupPost | undefined {
   ) {
     return undefined;
   }
-  return { id, groupId, authorId, kind, localDate, objectPath, createdAt };
+  const post: GroupPost = { id, groupId, authorId, kind, localDate, objectPath, createdAt };
+  // A Theme post made before slots existed, or read from an older project,
+  // belongs to the morning Theme.
+  if (kind === 'theme') post.themeSlot = isSlot(themeSlot) ? themeSlot : 1;
+  if (typeof caption === 'string' && caption.trim().length > 0 && caption.length <= 80) {
+    post.caption = caption;
+  }
+  return post;
+}
+
+function isSlot(value: unknown): value is 1 | 2 | 3 {
+  return value === 1 || value === 2 || value === 3;
+}
+
+export function mapGroupClock(value: unknown): GroupClock | undefined {
+  if (!isRecord(value)) return undefined;
+  const { local_date: today, slot } = value;
+  return typeof today === 'string' && datePattern.test(today) && isSlot(slot)
+    ? { slot, today }
+    : undefined;
+}
+
+const notificationKinds = ['post', 'zine_created', 'zine_completed', 'member_joined'] as const;
+
+export function mapGroupNotification(row: unknown): GroupNotification | undefined {
+  if (!isRecord(row)) return undefined;
+  const {
+    id,
+    group_id: groupId,
+    group_name: groupName,
+    kind,
+    actor_name: actorName,
+    post_id: postId,
+    zine_id: zineId,
+    zine_title: zineTitle,
+    created_at: createdAt,
+    read,
+  } = row;
+  const knownKind = notificationKinds.find((candidate) => candidate === kind);
+  if (
+    !isUuid(id) ||
+    !isUuid(groupId) ||
+    !isNonEmptyString(groupName) ||
+    !knownKind ||
+    !isNonEmptyString(createdAt) ||
+    typeof read !== 'boolean'
+  ) {
+    return undefined;
+  }
+  const notification: GroupNotification = {
+    createdAt,
+    groupId,
+    groupName,
+    id,
+    kind: knownKind,
+    read,
+  };
+  if (isNonEmptyString(actorName)) notification.actorName = actorName;
+  if (isUuid(postId)) notification.postId = postId;
+  if (isUuid(zineId)) notification.zineId = zineId;
+  if (isNonEmptyString(zineTitle)) notification.zineTitle = zineTitle;
+  return notification;
 }
 
 export function mapGroupZine(row: unknown): GroupZine | undefined {
@@ -291,8 +378,23 @@ export function mapRows<T>(
 
 // The SQL functions raise exactly these messages; any other server text is
 // intentionally never surfaced to callers.
+// Supabase Auth answers for a code that is wrong or too old, or an address
+// that is not an email address.
+const invalidInputCodes = new Set([
+  'otp_expired',
+  'validation_failed',
+  'email_address_invalid',
+  'invalid_credentials',
+]);
+// Too many emails or attempts in a short time.
+const limitCodes = new Set(['over_email_send_rate_limit', 'over_request_rate_limit']);
+
 const notConfiguredCodes = new Set([
   'anonymous_provider_disabled', // Supabase Auth
+  'email_provider_disabled', // Supabase Auth: email sign-in is off
+  'otp_disabled',
+  'signup_disabled',
+  'email_address_not_authorized', // built-in mailer only sends to the project team
   'PGRST202', // PostgREST: function not found
   'PGRST205', // PostgREST: table not found
   '42P01', // Postgres: undefined table
@@ -316,6 +418,8 @@ export function toGroupApiErrorCode(error: unknown): GroupApiErrorCode {
   if (typeof error.code === 'string' && notConfiguredCodes.has(error.code)) {
     return 'NOT_CONFIGURED';
   }
+  if (typeof error.code === 'string' && invalidInputCodes.has(error.code)) return 'INVALID_INPUT';
+  if (typeof error.code === 'string' && limitCodes.has(error.code)) return 'LIMIT_REACHED';
   if (status === 0) return 'NETWORK';
   if (
     typeof message === 'string' &&

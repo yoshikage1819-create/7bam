@@ -698,5 +698,47 @@ await check('rename_zine works on an editing ZINE only and withdraws approvals',
   await rpcFails(a.client, 'rename_zine', { p_zine_id: ctx.zineId, p_title: 'x' }, 'INVALID_INPUT');
 });
 
+// ---------------------------------------------------------------------------
+// Theme slots, captions, notifications
+// ---------------------------------------------------------------------------
+
+await check('group_clock names the slot; a captioned post keeps its caption; outsiders get nothing', async () => {
+  const clock = await rpcOk(a.client, 'group_clock', { p_group_id: ctx.groupId });
+  assert.match(clock.local_date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok([1, 2, 3].includes(clock.slot));
+  await rpcFails(c.client, 'group_clock', { p_group_id: ctx.groupId }, 'NOT_FOUND');
+  const postId = randomUUID();
+  const uploaded = await upload(a.client, `${ctx.groupId}/${postId}`);
+  assert.equal(uploaded.error, null, 'upload failed');
+  await rpcFails(
+    a.client,
+    'create_post',
+    { p_post_id: postId, p_group_id: ctx.groupId, p_caption: 'あ'.repeat(81) },
+    'INVALID_INPUT',
+  );
+  const post = await rpcOk(a.client, 'create_post', {
+    p_post_id: postId,
+    p_group_id: ctx.groupId,
+    p_caption: '  ひとこと  そえる ',
+  });
+  assert.equal(post.caption, 'ひとこと そえる');
+  assert.equal(post.kind === 'theme', post.theme_slot !== null);
+});
+
+await check('notifications reach the other Member only and cannot be read directly', async () => {
+  const forB = await rpcOk(b.client, 'list_notifications');
+  assert.ok(Array.isArray(forB) && forB.some((item) => item.kind === 'post' && item.actor_name));
+  assert.ok(forB.some((item) => item.kind === 'zine_completed'));
+  const forC = await rpcOk(c.client, 'list_notifications');
+  assert.deepEqual(forC, []);
+  const direct = await a.client.from('notifications').select('id');
+  assert.ok(direct.error || (direct.data ?? []).length === 0, 'direct read was not denied');
+  await rpcOk(b.client, 'mark_notifications_read');
+  const after = await rpcOk(b.client, 'list_notifications');
+  assert.ok(after.every((item) => item.read === true));
+  const forA = await rpcOk(a.client, 'list_notifications');
+  assert.ok(forA.some((item) => item.read === false), 'A lost their unread state');
+});
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

@@ -492,3 +492,55 @@ test('renaming an editing ZINE raises its revision and withdraws approvals', asy
   await assertCode(api.renameZine(completed.id, 'だめ'), 'INVALID_INPUT');
   await assertCode(api.renameZine('7b000000-0000-4000-8000-00000000dead', 'x'), 'NOT_FOUND');
 });
+
+test('one Theme post per slot, captions are kept short, and the clock names the slot', async () => {
+  const { api, clock } = setup();
+  const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
+  const first = await api.getClock(fakeGroupId);
+  assert.ok([1, 2, 3].includes(first.slot));
+  const theme = await api.uploadPost(fakeGroupId, jpeg, undefined, '  ひとこと  そえる ');
+  assert.equal(theme.kind, 'theme');
+  assert.equal(theme.themeSlot, first.slot);
+  assert.equal(theme.caption, 'ひとこと そえる');
+  const second = await api.uploadPost(fakeGroupId, jpeg, undefined, '   ');
+  assert.equal(second.kind, 'other');
+  assert.equal('themeSlot' in second, false);
+  assert.equal('caption' in second, false);
+  await assertCode(api.uploadPost(fakeGroupId, jpeg, undefined, 'あ'.repeat(81)), 'INVALID_INPUT');
+
+  // Six hours later the Group is in another slot (or another day): a new Theme post is possible.
+  clock.ms += 6 * 3_600_000;
+  const later = await api.getClock(fakeGroupId);
+  assert.ok(later.slot !== first.slot || later.today !== first.today);
+  assert.equal((await api.uploadPost(fakeGroupId, jpeg)).kind, 'theme');
+});
+
+test('notifications are listed newest first and can be marked read', async () => {
+  const { api } = setup();
+  const list = await api.listNotifications();
+  assert.ok(list.length >= 2);
+  assert.ok(list.every((item) => item.read === false && item.groupId === fakeGroupId));
+  assert.ok(Date.parse(list[0].createdAt) >= Date.parse(list[1].createdAt));
+  await api.markNotificationsRead();
+  assert.ok((await api.listNotifications()).every((item) => item.read));
+});
+
+test('the preview signs in with an email code and out again', async () => {
+  const api = createFakeGroupApi({ delayMs: 0, startEmpty: true, startSignedOut: true });
+  assert.deepEqual(await api.getAuthState(), { status: 'signed-out' });
+  await assertCode(api.ensureSession(), 'SIGNED_OUT');
+  await assertCode(api.requestEmailCode('not an address'), 'INVALID_INPUT');
+  await api.requestEmailCode(' Friend@Example.com ');
+  await assertCode(api.verifyEmailCode('friend@example.com', '000000'), 'INVALID_INPUT');
+  await api.verifyEmailCode('friend@example.com', '123 456');
+  assert.deepEqual(await api.getAuthState(), {
+    email: 'friend@example.com',
+    guest: false,
+    status: 'signed-in',
+  });
+  assert.ok((await api.ensureSession()).memberId);
+  await api.signOut();
+  assert.deepEqual(await api.getAuthState(), { status: 'signed-out' });
+  await api.signInAsGuest();
+  assert.deepEqual(await api.getAuthState(), { guest: true, status: 'signed-in' });
+});

@@ -12,7 +12,9 @@ import {
   dataUriToJpegBytes,
   isUuid,
   type GroupApiErrorCode,
+  type GroupAuthState,
   type GroupMember,
+  type GroupNotification,
   type GroupPost,
   type GroupZine,
   type GroupZinePage,
@@ -32,7 +34,12 @@ export type FakeGroupApiOptions = {
   now?: () => number;
   // No Group yet: the first-run screens are shown.
   startEmpty?: boolean;
+  // Nobody is signed in yet: the sign-in screens are shown.
+  startSignedOut?: boolean;
 };
+
+// The only code the preview accepts for any email address.
+export const fakeEmailCode = '123456';
 
 export const fakeCurrentUserId = fixedUuid(1);
 export const fakeGroupId = fixedUuid(0x10);
@@ -86,6 +93,7 @@ type FakeState = {
   photoSeeds: Map<string, number>;
   photos: Map<string, string>;
   posts: GroupPost[];
+  notifications: GroupNotification[];
   // Ids of posts that were taken back, so a repeated removal stays quiet.
   removedPostIds: Set<string>;
   zines: GroupZine[];
@@ -97,11 +105,15 @@ let sharedFake: GroupApi | undefined;
 // Opening the preview with ?preview=new starts with no Group at all, which
 // shows the first-run screens (create a Group, then invite).
 export function getFakeGroupApi(): GroupApi {
-  const startEmpty =
-    typeof window !== 'undefined' &&
-    typeof window.location?.search === 'string' &&
-    new URLSearchParams(window.location.search).get('preview') === 'new';
-  sharedFake ??= createFakeGroupApi({ startEmpty });
+  const preview =
+    typeof window !== 'undefined' && typeof window.location?.search === 'string'
+      ? new URLSearchParams(window.location.search).get('preview')
+      : null;
+  // ?preview=signin also starts without a Group, like a first visit.
+  sharedFake ??= createFakeGroupApi({
+    startEmpty: preview === 'new' || preview === 'signin',
+    startSignedOut: preview === 'signin',
+  });
   return sharedFake;
 }
 
@@ -112,7 +124,12 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
     delayMs = 150,
     now = () => Date.now(),
     startEmpty = false,
+    startSignedOut = false,
   } = options;
+  let authState: GroupAuthState = startSignedOut
+    ? { status: 'signed-out' }
+    : { guest: true, status: 'signed-in' };
+  let pendingEmail: string | undefined;
   const state: FakeState = startEmpty
     ? {
         approvals: [],
@@ -120,12 +137,17 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         invites: [],
         pages: [],
         photoSeeds: new Map(),
+        notifications: [],
         photos: new Map(),
         posts: [],
         removedPostIds: new Set(),
         zines: [],
       }
     : createSeed(now());
+  const requireSignedIn = () => {
+    if (authState.status === 'signed-out') fail('SIGNED_OUT');
+  };
+  const slotFor = (group: FakeGroup) => slotAt(group.timezone, now());
 
   async function run<T>(work: () => T): Promise<T> {
     if (delayMs > 0) await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
@@ -212,7 +234,63 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
   }
 
   return {
-    ensureSession: () => run(() => ({ memberId: fakeCurrentUserId })),
+    ensureSession: () =>
+      run(() => {
+        requireSignedIn();
+        return { memberId: fakeCurrentUserId };
+      }),
+
+    getAuthState: () => run(() => ({ ...authState })),
+
+    // Same shapes as the real sign-in; any address works and the code is
+    // always fakeEmailCode.
+    requestEmailCode: (email) =>
+      run(() => {
+        const clean = email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return fail('INVALID_INPUT');
+        pendingEmail = clean;
+      }),
+
+    verifyEmailCode: (email, code) =>
+      run(() => {
+        const clean = email.trim().toLowerCase();
+        if (clean !== pendingEmail || code.replace(/\s+/g, '') !== fakeEmailCode) {
+          return fail('INVALID_INPUT');
+        }
+        pendingEmail = undefined;
+        authState = { email: clean, guest: false, status: 'signed-in' };
+      }),
+
+    signInAsGuest: () =>
+      run(() => {
+        authState = { guest: true, status: 'signed-in' };
+      }),
+
+    signOut: () =>
+      run(() => {
+        pendingEmail = undefined;
+        authState = { status: 'signed-out' };
+      }),
+
+    getClock: (groupId) =>
+      run(() => {
+        const group = requireGroup(groupId);
+        return { slot: slotFor(group), today: todayFor(group) };
+      }),
+
+    listNotifications: () =>
+      run(() =>
+        state.notifications
+          .slice()
+          .sort((left, right) => Date.parse(right.createdAt) - Date.parse(left.createdAt))
+          .slice(0, 50)
+          .map((notification) => ({ ...notification })),
+      ),
+
+    markNotificationsRead: () =>
+      run(() => {
+        for (const notification of state.notifications) notification.read = true;
+      }),
 
     listGroups: () =>
       run(() =>
@@ -378,9 +456,15 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         return objectPath;
       }),
 
-    uploadPost: (groupId, jpegDataUri, postId = randomUuid()) =>
+    uploadPost: (groupId, jpegDataUri, postId = randomUuid(), caption) =>
       run(() => {
         if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(groupId) || !isUuid(postId)) {
+          return fail('INVALID_INPUT');
+        }
+        // Blank means no caption; too long is refused rather than cut.
+        const cleanCaption =
+          caption !== undefined && caption.trim() !== '' ? normalizeLabel(caption, 80) : undefined;
+        if (caption !== undefined && caption.trim() !== '' && !cleanCaption) {
           return fail('INVALID_INPUT');
         }
         const group = requireGroup(groupId);
@@ -402,14 +486,21 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
             post.localDate === today,
         );
         if (mineToday.length >= maxPostsPerDay) return fail('LIMIT_REACHED');
+        // One Theme post per slot; anything more in the same slot is Other.
+        const slot = slotFor(group);
+        const isTheme = !mineToday.some(
+          (candidate) => candidate.kind === 'theme' && candidate.themeSlot === slot,
+        );
         const post: GroupPost = {
           authorId: fakeCurrentUserId,
           createdAt: toIso(now()),
           groupId,
           id: postId,
-          kind: mineToday.some((candidate) => candidate.kind === 'theme') ? 'other' : 'theme',
+          kind: isTheme ? 'theme' : 'other',
           localDate: today,
           objectPath,
+          ...(isTheme ? { themeSlot: slot } : {}),
+          ...(cleanCaption ? { caption: cleanCaption } : {}),
         };
         state.posts.push(post);
         return { ...post };
@@ -582,6 +673,7 @@ function createSeed(nowMs: number): FakeState {
     pages: [],
     photoSeeds: new Map(),
     removedPostIds: new Set(),
+    notifications: [],
     photos: new Map(),
     posts: [],
     zines: [],
@@ -611,9 +703,14 @@ function createSeed(nowMs: number): FakeState {
     return post;
   };
 
-  // Today: two other Members have posted, the current user has not.
-  addPost(yui, 'theme', 0, 40 * 60_000);
-  addPost(sota, 'theme', 0, 15 * 60_000);
+  // Today: two other Members have answered the current Theme, the current
+  // user has not.
+  const currentSlot = slotAt(timezone, nowMs);
+  const todayYui = addPost(yui, 'theme', 0, 40 * 60_000);
+  todayYui.themeSlot = currentSlot;
+  todayYui.caption = 'かえりみちで見つけた';
+  const todaySota = addPost(sota, 'theme', 0, 15 * 60_000);
+  todaySota.themeSlot = currentSlot;
   const yesterdayYui = addPost(yui, 'theme', 1, 5 * 3_600_000);
   const yesterdaySota = addPost(sota, 'theme', 1, 4 * 3_600_000);
   const yesterdayMio = addPost(mio, 'theme', 1, 3 * 3_600_000);
@@ -624,6 +721,34 @@ function createSeed(nowMs: number): FakeState {
   addPost(sota, 'theme', 2, 4 * 3_600_000);
   addPost(mio, 'theme', 2, 3 * 3_600_000);
   addPost(fakeCurrentUserId, 'other', 2, 2 * 3_600_000);
+
+  // Older Theme posts are spread over the three slots of their day.
+  let spread = 0;
+  for (const post of state.posts) {
+    if (post.kind === 'theme' && post.themeSlot === undefined) {
+      post.themeSlot = ((spread % 3) + 1) as 1 | 2 | 3;
+      spread += 1;
+    }
+  }
+  yesterdayMio.caption = 'きのうのおひる';
+
+  const notify = (
+    kind: GroupNotification['kind'],
+    ageMs: number,
+    extra: Partial<GroupNotification>,
+  ) => {
+    state.notifications.push({
+      createdAt: toIso(nowMs - ageMs),
+      groupId: fakeGroupId,
+      groupName: '放課後クラブ',
+      id: fixedUuid(0x500 + state.notifications.length + 1),
+      kind,
+      read: false,
+      ...extra,
+    });
+  };
+  notify('post', 15 * 60_000, { actorName: 'そうた', postId: todaySota.id });
+  notify('post', 40 * 60_000, { actorName: 'ゆい', postId: todayYui.id });
 
   const emptyDecoration = must(createPageDecorationSnapshot());
   const addPage = (
@@ -797,6 +922,21 @@ function isKnownTimezone(timezone: string) {
 
 // The Group local date, like group_today(): the Group's fixed timezone applied
 // to the clock.
+// Same boundaries as private.theme_slot_at: before 11:00, before 17:00, later.
+function slotAt(timezone: string, ms: number): 1 | 2 | 3 {
+  let hour = 0;
+  try {
+    hour = Number(
+      new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: timezone })
+        .formatToParts(new Date(ms))
+        .find((part) => part.type === 'hour')?.value,
+    );
+  } catch {
+    hour = 0;
+  }
+  return hour < 11 ? 1 : hour < 17 ? 2 : 3;
+}
+
 function localDateIn(timezone: string, ms: number) {
   const formatted = new Intl.DateTimeFormat('en-CA', {
     day: '2-digit',

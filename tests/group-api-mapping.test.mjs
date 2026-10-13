@@ -115,7 +115,14 @@ test('mapGroupPost validates kind, ids, and date', () => {
     localDate: '2026-10-10',
     objectPath: `${id2}/${id1}`,
     createdAt: '2026-10-10T01:02:03+00:00',
+    themeSlot: 1,
   });
+  assert.equal(mapGroupPost(postRow({ theme_slot: 3 })).themeSlot, 3);
+  assert.equal(mapGroupPost(postRow({ theme_slot: 9 })).themeSlot, 1);
+  assert.equal('themeSlot' in mapGroupPost(postRow({ kind: 'other', theme_slot: null })), false);
+  assert.equal(mapGroupPost(postRow({ caption: 'ひとこと' })).caption, 'ひとこと');
+  assert.equal('caption' in mapGroupPost(postRow({ caption: '   ' })), false);
+  assert.equal('caption' in mapGroupPost(postRow({ caption: 'あ'.repeat(81) })), false);
   assert.equal(mapGroupPost(postRow({ kind: 'public' })), undefined);
   assert.equal(mapGroupPost(postRow({ id: 'bad' })), undefined);
   assert.equal(mapGroupPost(postRow({ group_local_date: '10/10/2026' })), undefined);
@@ -372,4 +379,44 @@ test('a Member row carries an icon path only when it has the bucket path shape',
   for (const bad of ['', 'x/y', `${path}/more`, 'https://example.invalid/a.jpg', 42]) {
     assert.deepEqual(mapGroupMember({ ...row, avatar_path: bad }), { displayName: 'ゆい', memberId });
   }
+});
+
+test('the Group clock and notifications are read strictly', async () => {
+  const { mapGroupClock, mapGroupNotification } = await import('../src/group/groupApiMapping.ts');
+  assert.deepEqual(mapGroupClock({ local_date: '2026-10-13', slot: 2 }), { slot: 2, today: '2026-10-13' });
+  assert.equal(mapGroupClock({ local_date: '2026-10-13', slot: 4 }), undefined);
+  assert.equal(mapGroupClock({ local_date: 'today', slot: 1 }), undefined);
+
+  const id = '7b000000-0000-4000-8000-000000000001';
+  const row = {
+    actor_name: 'ゆい',
+    created_at: '2026-10-13T01:02:03+00:00',
+    group_id: id,
+    group_name: '放課後クラブ',
+    id,
+    kind: 'post',
+    post_id: id,
+    read: false,
+    zine_id: null,
+    zine_title: null,
+  };
+  assert.deepEqual(mapGroupNotification(row), {
+    actorName: 'ゆい',
+    createdAt: '2026-10-13T01:02:03+00:00',
+    groupId: id,
+    groupName: '放課後クラブ',
+    id,
+    kind: 'post',
+    postId: id,
+    read: false,
+  });
+  assert.equal(mapGroupNotification({ ...row, kind: 'like' }), undefined);
+  assert.equal(mapGroupNotification({ ...row, read: 'no' }), undefined);
+  assert.equal(mapGroupNotification({ ...row, group_name: '' }), undefined);
+});
+
+test('sign-in failures are told apart from a project that is not set up', () => {
+  assert.equal(toGroupApiErrorCode({ code: 'otp_expired', message: 'x' }), 'INVALID_INPUT');
+  assert.equal(toGroupApiErrorCode({ code: 'over_email_send_rate_limit', message: 'x' }), 'LIMIT_REACHED');
+  assert.equal(toGroupApiErrorCode({ code: 'email_address_not_authorized', message: 'x' }), 'NOT_CONFIGURED');
 });
