@@ -188,6 +188,33 @@ await db.exec(`UPDATE public.zine_pages SET lock_expires_at = now() - interval '
 const rv = (await as('a', 'SELECT revision FROM public.zine_pages WHERE id = $1', [pageId])).rows[0].revision;
 const lateSave = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, rv, empty]);
 check('own expired lease can still save', lateSave.rows?.[0]?.r?.saved === true, JSON.stringify(lateSave));
+
+// The look of a Page: an optional third part of the decoration.
+const styles = await import(pathToFileURL(resolve(root, 'src/group/zineStyles.ts')).href);
+const schema = await import(pathToFileURL(resolve(root, 'src/stickers/stickerSchema.ts')).href);
+const design = styles.buildPageDesign('mono', { author: 'A', caption: 'ひとこと', count: 2, date: '2026-10-13', index: 1, title: 'テスト' });
+const withDesign = { ...JSON.parse(empty), design };
+let designRevision = lateSave.rows?.[0]?.r?.revision;
+const saveDesign = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, designRevision, JSON.stringify(withDesign)]);
+check('a Page with a design saves', saveDesign.rows?.[0]?.r?.saved === true, JSON.stringify(saveDesign));
+designRevision = saveDesign.rows?.[0]?.r?.revision ?? designRevision;
+const storedDesign = await as('a', 'SELECT decoration FROM public.zine_pages WHERE id = $1', [pageId]);
+check(
+  'the stored design passes the client validator',
+  schema.validatePageDecorationSnapshot(storedDesign.rows?.[0]?.decoration) &&
+    storedDesign.rows?.[0]?.decoration?.design?.style === 'mono',
+  JSON.stringify(storedDesign.rows?.[0]?.decoration),
+);
+const badDesign = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, designRevision, JSON.stringify({ ...withDesign, design: { ...design, paper: 'blue' } })]);
+check('a design with an unknown paper is refused', /INVALID_INPUT/.test(badDesign.error ?? ''), JSON.stringify(badDesign));
+const notObject = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, designRevision, JSON.stringify({ ...withDesign, design: [] })]);
+check('a design that is not an object is refused', /INVALID_INPUT/.test(notObject.error ?? ''), JSON.stringify(notObject));
+const extraKey = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, designRevision, JSON.stringify({ ...JSON.parse(empty), other: {} })]);
+check('another third part is still refused', /INVALID_INPUT/.test(extraKey.error ?? ''), JSON.stringify(extraKey));
+const manyTexts = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, designRevision, JSON.stringify({ ...withDesign, design: { ...design, texts: Array.from({ length: 13 }, () => design.texts[0]) } })]);
+check('too many lines of type are refused', /LIMIT_REACHED/.test(manyTexts.error ?? ''), JSON.stringify(manyTexts));
+const clearDesign = await as('a', 'SELECT public.save_page($1, $2, $3::jsonb) AS r', [pageId, designRevision, empty]);
+check('the design can be taken away again', clearDesign.rows?.[0]?.r?.saved === true, JSON.stringify(clearDesign));
 await db.exec(`UPDATE public.zine_pages SET lock_expires_at = now() - interval '5 minutes' WHERE id = '${pageId}'`);
 const takeover = await as('b', 'SELECT public.acquire_page_lock($1) AS r', [pageId]);
 check('B takes over an expired lock', takeover.rows?.[0]?.r?.acquired === true, JSON.stringify(takeover));

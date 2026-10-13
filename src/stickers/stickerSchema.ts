@@ -3,6 +3,7 @@ import {
   validatePageDoodleLayer,
   type PageDoodleLayer,
 } from '../doodle/strokeSchema.ts';
+import { createPageDesign, validatePageDesign, type PageDesign } from './pageDesign.ts';
 
 export const bundledStickerSourceKind = 'bundled-provisional-v1' as const;
 
@@ -40,6 +41,9 @@ export type BundledStickerPlacement = {
 
 export type PageDecorationSnapshot = {
   bundledStickerPlacements: readonly BundledStickerPlacement[];
+  // The look of the Page (paper, tone, type). Left out when the Page has none,
+  // so a Page without one is stored exactly as before.
+  design?: PageDesign;
   doodleLayer: PageDoodleLayer;
 };
 
@@ -138,11 +142,14 @@ export function createBundledStickerPlacement(value: BundledStickerPlacement) {
 
 export function createPageDecorationSnapshot({
   bundledStickerPlacements = [],
+  design,
   doodleLayer = createEmptyPageDoodleLayer(),
 }: Partial<PageDecorationSnapshot> = {}): PageDecorationSnapshot | undefined {
   if (!validatePageDoodleLayer(doodleLayer) || !validateBundledStickerPlacements(bundledStickerPlacements)) {
     return undefined;
   }
+  const canonicalDesign = design === undefined ? undefined : createPageDesign(design);
+  if (design !== undefined && !canonicalDesign) return undefined;
   const canonicalPlacements = hasCanonicalZOrder(bundledStickerPlacements)
     ? bundledStickerPlacements
     : normalizeBundledStickerZOrder(bundledStickerPlacements);
@@ -151,6 +158,7 @@ export function createPageDecorationSnapshot({
     bundledStickerPlacements: Object.freeze(canonicalPlacements.map((placement) =>
       Object.isFrozen(placement) ? placement : Object.freeze({ ...placement }),
     )),
+    ...(canonicalDesign ? { design: canonicalDesign } : {}),
     doodleLayer,
   });
 }
@@ -208,7 +216,15 @@ export function validateBundledStickerPlacements(value: unknown): value is reado
 }
 
 export function validatePageDecorationSnapshot(value: unknown): value is PageDecorationSnapshot {
-  return isExactObject(value, ['bundledStickerPlacements', 'doodleLayer']) &&
+  const withDesign =
+    typeof value === 'object' && value !== null && (value as { design?: unknown }).design !== undefined;
+  return isExactObject(
+    value,
+    withDesign
+      ? ['bundledStickerPlacements', 'design', 'doodleLayer']
+      : ['bundledStickerPlacements', 'doodleLayer'],
+  ) &&
+    (!withDesign || validatePageDesign(value.design)) &&
     validatePageDoodleLayer(value.doodleLayer) &&
     validateBundledStickerPlacements(value.bundledStickerPlacements);
 }

@@ -491,6 +491,43 @@ await check('A save_page at the right revision increments it', async () => {
   ctx.rev1 += 1;
 });
 
+await check('A save_page accepts a Page design and refuses a malformed one', async () => {
+  const design = {
+    frame: { height: 0.66, width: 0.8, x: 0.1, y: 0.07 },
+    paper: 'white',
+    style: 'mono',
+    texts: [
+      { align: 'left', band: 'none', color: 'black', rotation: 0, size: 0.045, text: 'TEST', x: 0.1, y: 0.79 },
+    ],
+    tone: 'mono',
+  };
+  const styled = await rpcOk(a.client, 'save_page', {
+    p_page_id: ctx.page1.id,
+    p_expected_revision: ctx.rev1,
+    p_decoration: { ...validDecoration, design },
+  });
+  assert.equal(styled.saved, true);
+  ctx.rev1 = styled.revision;
+  await rpcFails(
+    a.client,
+    'save_page',
+    {
+      p_page_id: ctx.page1.id,
+      p_expected_revision: ctx.rev1,
+      p_decoration: { ...validDecoration, design: { ...design, paper: 'blue' } },
+    },
+    'INVALID_INPUT',
+  );
+  // Back to a Page without a design, as the checks below expect.
+  const plain = await rpcOk(a.client, 'save_page', {
+    p_page_id: ctx.page1.id,
+    p_expected_revision: ctx.rev1,
+    p_decoration: validDecoration,
+  });
+  assert.equal(plain.saved, true);
+  ctx.rev1 = plain.revision;
+});
+
 await check('A save_page with a non-object jsonb fails INVALID_INPUT', async () => {
   await rpcFails(
     a.client,

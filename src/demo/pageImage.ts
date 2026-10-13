@@ -1,4 +1,13 @@
 import { pointsToSmoothSvgPath } from '../doodle/svgPath.ts';
+import {
+  designColors,
+  designFontFamily,
+  designFontWeight,
+  measureDesignText,
+  monoValue,
+  type DesignTextBox,
+  type PageDesignText,
+} from '../stickers/pageDesign.ts';
 import { stickerGraphics, type StickerGraphicPart } from '../stickers/stickerGraphics.ts';
 import {
   findBundledStickerDefinition,
@@ -27,9 +36,16 @@ export type PageImageSticker = {
   y: number;
 };
 
+export type PageImageText = { box: DesignTextBox; text: PageDesignText; x: number; y: number };
+
 export type PageImagePlan = {
   height: number;
   lineScale: number;
+  // Present when the Page has a design: the paper colour.
+  paper?: string;
+  // Where the photo is painted, in output pixels.
+  photo: { height: number; mono: boolean; width: number; x: number; y: number };
+  texts: readonly PageImageText[];
   stickers: readonly PageImageSticker[];
   strokePaths: readonly string[];
   width: number;
@@ -66,7 +82,32 @@ export function buildPageImagePlan(
       y: placement.y * height,
     });
   }
-  return { height, lineScale: width / pageStyle.referenceWidth, stickers, strokePaths, width };
+  const design = snapshot.design;
+  const photo = design
+    ? {
+        height: Math.round(design.frame.height * height),
+        mono: design.tone === 'mono',
+        width: Math.round(design.frame.width * width),
+        x: Math.round(design.frame.x * width),
+        y: Math.round(design.frame.y * height),
+      }
+    : { height, mono: false, width, x: 0, y: 0 };
+  const texts = (design?.texts ?? []).map((text) => ({
+    box: measureDesignText(text, width),
+    text,
+    x: text.x * width,
+    y: text.y * height,
+  }));
+  return {
+    height,
+    lineScale: width / pageStyle.referenceWidth,
+    ...(design ? { paper: designColors[design.paper] } : {}),
+    photo,
+    stickers,
+    strokePaths,
+    texts,
+    width,
+  };
 }
 
 // Source rectangle that fills the Page the way resizeMode "cover" does.
@@ -112,7 +153,8 @@ function loadImage(uri: string): Promise<HTMLImageElement> {
   });
 }
 
-// Web only: paints the photo, the lines, and the Stickers into one JPEG.
+// Web only: paints the photo (on its paper, with its type, when the Page has
+// a design), the lines, and the Stickers into one JPEG.
 export async function renderPageImage(
   photoUri: string,
   snapshot: PageDecorationSnapshot,
@@ -130,21 +172,56 @@ export async function renderPageImage(
   const source = coverSourceRect(
     image.naturalWidth,
     image.naturalHeight,
-    plan.width,
-    plan.height,
+    plan.photo.width,
+    plan.photo.height,
   );
   if (!source) return undefined;
+  if (plan.paper) {
+    context.fillStyle = plan.paper;
+    context.fillRect(0, 0, plan.width, plan.height);
+  }
   context.drawImage(
     image,
     source.x,
     source.y,
     source.width,
     source.height,
-    0,
-    0,
-    plan.width,
-    plan.height,
+    plan.photo.x,
+    plan.photo.y,
+    plan.photo.width,
+    plan.photo.height,
   );
+  if (plan.photo.mono) {
+    // Pixel by pixel: canvas filters are missing in some phone browsers.
+    const pixels = context.getImageData(plan.photo.x, plan.photo.y, plan.photo.width, plan.photo.height);
+    const data = pixels.data;
+    for (let offset = 0; offset < data.length; offset += 4) {
+      const value = monoValue(data[offset], data[offset + 1], data[offset + 2]);
+      data[offset] = value;
+      data[offset + 1] = value;
+      data[offset + 2] = value;
+    }
+    context.putImageData(pixels, plan.photo.x, plan.photo.y);
+  }
+
+  for (const item of plan.texts) {
+    context.save();
+    context.translate(item.x, item.y);
+    context.rotate((item.text.rotation * Math.PI) / 180);
+    if (item.box.band && item.text.band !== 'none') {
+      context.fillStyle = designColors[item.text.band];
+      context.fillRect(item.box.band.x, item.box.band.y, item.box.band.width, item.box.band.height);
+    }
+    context.font = `${designFontWeight} ${item.box.fontSize}px ${designFontFamily}`;
+    context.textBaseline = 'alphabetic';
+    context.fillStyle = designColors[item.text.color];
+    // Drawn to the measured width, like the on-screen line.
+    const natural = context.measureText(item.text.text).width;
+    context.translate(item.box.left, item.box.baselineOffset);
+    if (natural > 0) context.scale(item.box.width / natural, 1);
+    context.fillText(item.text.text, 0, 0);
+    context.restore();
+  }
 
   context.lineCap = 'round';
   context.lineJoin = 'round';

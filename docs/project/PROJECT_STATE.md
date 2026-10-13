@@ -212,6 +212,17 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+ZINE styles (written 2026-10-13 by the machine clock, after the entries below; implemented by Claude Code at the Product Owner's request over Telegram: "make the newest ZINE of FIRST_GROUP look like 032c, add what is needed", with two reference images of black-and-white zines):
+
+- This goes beyond the β Editor range written in `AGENTS.md` (fixed pen and bundled Stickers only): a Page can now carry type and a layout. It was done for the demo at the Product Owner's direction; no DEC records it and `AGENTS.md` is unchanged.
+- Data: a Page decoration may have a third, optional part `design` (`src/stickers/pageDesign.ts`): the photo's frame on white or black paper, a colour or black-and-white tone, up to twelve lines of heavy type in black, white or red, and the Member's own headline. A Page without a design is stored exactly as before. Lines are drawn to a computed width, so every phone and the saved image set them the same way.
+- Styles (`src/group/zineStyles.ts`): 「ボールド」 (red, black and white type over the whole photo, large Page numbers, bands) and 「モノクロ」 (black-and-white photos on white or black paper with room around them). The Editor has a スタイル section: one press lays out every Page of the ZINE from its title, the photo's day and caption, and who posted it; 「スタイルなし」 takes it away; a headline can be set per Page. Lines and Stickers are kept. A Page another Member holds is skipped and reported. The app's names do not use "032c".
+- Server: migration `20261016000000_allow_page_design.sql` replaces `save_page` so its shape check accepts the optional `design`. NOT applied yet. Until it is, pressing a style reports that it could not be changed, and nothing else is affected.
+- Claude Code did not join FIRST_GROUP and has not seen its photos: joining would add a Member whose approval every later ZINE needs, and Members cannot leave yet. The Product Owner applies the style with the button.
+- Verification: `node --test --test-isolation=none` 379 pass / 0 fail; typecheck and lint pass. `scripts/migration-dry-run.mjs` (eleven migrations) ALL OK, including a design that saves, passes the client validator, and malformed ones that are refused. Preview at 390x780: both styles applied to the seeded ZINE (its second Page is held by another Member and was skipped, as reported on screen), a headline, and taking the style away, with no console errors. The export code (`renderPageImage`) was run in headless Chrome for all eight Pages of both styles and matched the on-screen layout.
+- Not verified: the real project (the migration is not applied; a new check in `scripts/group-sharing-integration.mjs` waits for it), any real phone, and the typefaces an iPhone picks for the heavy type.
+- Known limits: type cannot be placed freely by hand yet; the pen is still white only; a browser that still runs an older build cannot read a Page that has a design until it reloads.
+
 Second phone feedback round (written 2026-10-13 by the machine clock, after the entries below; implemented by Claude Code; no Server change):
 
 - Group page: the Member list is folded into one line (icons, count) and opens on a tap (`group-members-toggle`). The icons in the page header were removed because the line shows them.

@@ -20,6 +20,7 @@ import {
   type BundledStickerPlacement,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema.ts';
+import type { PageDesign } from '../stickers/pageDesign.ts';
 
 export const localDoodleHistoryLimit = 20;
 
@@ -84,6 +85,8 @@ export type LocalDoodleHistoryAction =
   | { placementId: string; type: 'rotate-bundled-sticker'; direction: 'left' | 'right' }
   | { placementId: string; type: 'move-bundled-sticker-z-order'; direction: 'backward' | 'forward' }
   | { placementId: string; type: 'remove-bundled-sticker' }
+  // The look of the Page; undefined takes it away. One Undo step.
+  | { design: PageDesign | undefined; type: 'set-design' }
   | { requestId: string; type: 'start-local-save' }
   | {
       expectedRevision: number;
@@ -192,6 +195,8 @@ export function reduceLocalDoodleHistory(
       return moveBundledStickerZOrder(state, action.placementId, action.direction);
     case 'remove-bundled-sticker':
       return removeBundledSticker(state, action.placementId);
+    case 'set-design':
+      return setDesign(state, action.design);
     case 'start-local-save':
       return startLocalSave(state, action.requestId);
     case 'acknowledge-local-save':
@@ -226,7 +231,7 @@ function completeStroke(
 
   const doodleLayer = createPageDoodleLayer([...state.present.doodleLayer.strokes, stroke]);
   const nextSnapshot = doodleLayer
-    ? createPageDecorationSnapshot({ bundledStickerPlacements: state.present.bundledStickerPlacements, doodleLayer })
+    ? createPageDecorationSnapshot({ bundledStickerPlacements: state.present.bundledStickerPlacements, design: state.present.design, doodleLayer })
     : undefined;
   return nextSnapshot ? commitSnapshot(state, nextSnapshot, 'drawing') : state;
 }
@@ -266,6 +271,7 @@ function clear(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
 
   const present = createPageDecorationSnapshot({
     bundledStickerPlacements: state.present.bundledStickerPlacements,
+    design: state.present.design,
     doodleLayer: createEmptyPageDoodleLayer(),
   });
   return present ? commitSnapshot(state, present) : state;
@@ -386,7 +392,17 @@ function canMutateSticker(state: LocalDoodleHistoryState) {
 }
 
 function commitStickerPlacements(state: LocalDoodleHistoryState, bundledStickerPlacements: readonly BundledStickerPlacement[]) {
-  const present = createPageDecorationSnapshot({ bundledStickerPlacements, doodleLayer: state.present.doodleLayer });
+  const present = createPageDecorationSnapshot({ bundledStickerPlacements, design: state.present.design, doodleLayer: state.present.doodleLayer });
+  return present ? commitSnapshot(state, present) : state;
+}
+
+function setDesign(state: LocalDoodleHistoryState, design: PageDesign | undefined) {
+  if (!canMutateSticker(state)) return state;
+  const present = createPageDecorationSnapshot({
+    bundledStickerPlacements: state.present.bundledStickerPlacements,
+    design,
+    doodleLayer: state.present.doodleLayer,
+  });
   return present ? commitSnapshot(state, present) : state;
 }
 
@@ -591,6 +607,8 @@ function readOnlyReason(access: DoodleAccess): DoodleErrorReason {
 
 function sameSnapshot(left: DoodleSnapshot, right: DoodleSnapshot) {
   return (
+    // Designs are made in one key order (createPageDesign), so text compares them.
+    JSON.stringify(left.design) === JSON.stringify(right.design) &&
     left.doodleLayer.strokes.length === right.doodleLayer.strokes.length &&
     left.doodleLayer.strokes.every(
       (stroke, index) => stroke.strokeId === right.doodleLayer.strokes[index]?.strokeId,

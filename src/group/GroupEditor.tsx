@@ -27,8 +27,15 @@ import {
   type LocalDoodleHistoryState,
 } from '../mocks/doodleHistory';
 import {
+  designStyles,
+  pageDesignLimits,
+  type DesignStyle,
+  type PageDesign,
+} from '../stickers/pageDesign';
+import {
   bundledStickerCatalog,
   createLocalBundledStickerPlacementId,
+  createPageDecorationSnapshot,
   provisionalStickerPlacement,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
@@ -54,6 +61,7 @@ import {
   groupStyles,
   useLiveData,
 } from './groupUi';
+import { buildPageDesign, zineStyleNames } from './zineStyles';
 
 const pollIntervalMs = 10_000;
 const heartbeatIntervalMs = 20_000;
@@ -81,6 +89,52 @@ function trackPageExit(pageId: string, exit: Promise<void>) {
 
 function ignoreFailure() {
   // A lock that cannot be released simply expires after its short lease.
+}
+
+type DesignJob = {
+  // The design the Page should have, given what the Server holds now.
+  make: (current: PageDecorationSnapshot) => PageDesign | undefined;
+  pageId: string;
+};
+type DesignOutcome = 'busy' | 'failed' | 'saved';
+
+// Changes the design of one Page that is not open in the Editor: takes the
+// Page, saves, and gives it back. Lines and Stickers are left as they are.
+async function saveDesign(api: GroupApi, job: DesignJob): Promise<DesignOutcome> {
+  try {
+    await (pendingPageExits.get(job.pageId) ?? Promise.resolve());
+    const lock = await api.acquirePageLock(job.pageId);
+    if (!lock.acquired || lock.zineStatus !== 'editing') return 'busy';
+    try {
+      const design = job.make(lock.decoration);
+      // Nothing to change: no save, so no approval is taken back for it.
+      if (JSON.stringify(design) === JSON.stringify(lock.decoration.design)) return 'saved';
+      const next = createPageDecorationSnapshot({
+        bundledStickerPlacements: lock.decoration.bundledStickerPlacements,
+        design,
+        doodleLayer: lock.decoration.doodleLayer,
+      });
+      if (!next) return 'failed';
+      const result = await api.savePage(job.pageId, lock.revision, next);
+      return result.saved ? 'saved' : 'busy';
+    } finally {
+      await api.releasePageLock(job.pageId).catch(ignoreFailure);
+    }
+  } catch {
+    return 'failed';
+  }
+}
+
+function designResultMessage(outcomes: readonly DesignOutcome[]) {
+  const failed = outcomes.filter((outcome) => outcome === 'failed').length;
+  const busy = outcomes.filter((outcome) => outcome === 'busy').length;
+  if (failed > 0) {
+    return 'スタイルを変えられませんでした。少し時間をおいて、もう一度ためしてください。';
+  }
+  if (busy > 0) {
+    return `${busy}ページは、ほかのメンバーが編集中のため変えられませんでした。あとでもう一度ためしてください。`;
+  }
+  return 'スタイルを変えました。';
 }
 
 // ---------------------------------------------------------------------------
@@ -795,6 +849,11 @@ export function GroupEditor({
   const [renaming, setRenaming] = useState(false);
   const renamingRef = useRef(false);
   const [renameError, setRenameError] = useState<string | undefined>();
+  // While a style is being applied no Page is open, so every Page can be taken.
+  const [styling, setStyling] = useState<{ done: number; total: number } | undefined>();
+  const stylingRef = useRef(false);
+  const [styleMessage, setStyleMessage] = useState<string | undefined>();
+  const [headlineDraft, setHeadlineDraft] = useState<{ pageId: string; text: string } | undefined>();
 
   useEffect(() => {
     mountedRef.current = true;
@@ -838,6 +897,14 @@ export function GroupEditor({
   if (completed) {
     return <LoadingView label="完成したZINEを開いています" testID="group-editor-completed" />;
   }
+  if (styling) {
+    return (
+      <LoadingView
+        label={`スタイルを変えています（${styling.done} / ${styling.total}）`}
+        testID="group-editor-styling"
+      />
+    );
+  }
   if (pages.length === 0) {
     return (
       <View style={demoStyles.screen}>
@@ -862,6 +929,72 @@ export function GroupEditor({
 
   const changePage = (nextIndex: number) => {
     setPageIndex(nextIndex);
+  };
+
+  // What a style lays a Page out from.
+  const styleInput = (target: GroupZinePage, headline: string | undefined) => {
+    const targetPost = posts.find((candidate) => candidate.id === target.postId);
+    return {
+      author: members.find((member) => member.memberId === targetPost?.authorId)?.displayName,
+      caption: targetPost?.caption,
+      count: pages.length,
+      date: targetPost?.localDate,
+      headline,
+      index: pages.indexOf(target),
+      title: zine.title,
+    };
+  };
+
+  const runDesignJobs = async (jobs: readonly DesignJob[]) => {
+    if (stylingRef.current || jobs.length === 0) return;
+    stylingRef.current = true;
+    setStyleMessage(undefined);
+    setStyling({ done: 0, total: jobs.length });
+    // The open Page closes first: it sends what was not saved yet and gives
+    // the Page back, and saveDesign waits for that.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    const outcomes: DesignOutcome[] = [];
+    for (const job of jobs) {
+      outcomes.push(await saveDesign(api, job));
+      if (mountedRef.current) setStyling({ done: outcomes.length, total: jobs.length });
+    }
+    try {
+      await reloadLive();
+    } catch {
+      // The next refresh shows the Pages.
+    }
+    stylingRef.current = false;
+    if (!mountedRef.current) return;
+    setHeadlineDraft(undefined);
+    setStyleMessage(designResultMessage(outcomes));
+    setStyling(undefined);
+    reloadPage();
+  };
+
+  // Every Page gets the style; a Page keeps the headline it already has.
+  const applyStyle = (style: DesignStyle | undefined) => {
+    void runDesignJobs(
+      pages.map((target) => ({
+        make: (current) =>
+          style ? buildPageDesign(style, styleInput(target, current.design?.headline)) : undefined,
+        pageId: target.id,
+      })),
+    );
+  };
+
+  const currentDesign = page.decoration.design;
+  const headlineText =
+    headlineDraft?.pageId === page.id ? headlineDraft.text : (currentDesign?.headline ?? '');
+  const applyHeadline = () => {
+    void runDesignJobs([
+      {
+        make: (current) =>
+          current.design
+            ? buildPageDesign(current.design.style, styleInput(page, headlineText))
+            : undefined,
+        pageId: page.id,
+      },
+    ]);
   };
 
   // Commits on blur and on submit; an empty value falls back to the current title.
@@ -949,6 +1082,64 @@ export function GroupEditor({
         />
       </View>
 
+      <View style={styles.approvalSection} testID="group-editor-style">
+        <Text accessibilityRole="header" style={styles.approvalTitle}>
+          スタイル
+        </Text>
+        <Text style={demoStyles.body}>
+          ZINE全体の見た目を一度に変えます。線やStickerはそのまま残り、何度でも変えられます。
+        </Text>
+        <View style={demoStyles.row}>
+          {designStyles.map((style) => (
+            <DemoButton
+              key={style}
+              label={zineStyleNames[style]}
+              onPress={() => applyStyle(style)}
+              selected={currentDesign?.style === style}
+              testID={`group-editor-style-${style}`}
+            />
+          ))}
+          <DemoButton
+            label="スタイルなし"
+            onPress={() => applyStyle(undefined)}
+            testID="group-editor-style-none"
+            variant="quiet"
+          />
+        </View>
+        {currentDesign ? (
+          <>
+            <TextInput
+              accessibilityLabel="このページの見出し"
+              maxLength={pageDesignLimits.headlineLength}
+              onChangeText={(text) => setHeadlineDraft({ pageId: page.id, text })}
+              onSubmitEditing={applyHeadline}
+              placeholder="このページの見出し（なくても大丈夫）"
+              placeholderTextColor={ui.color.inkSoft}
+              returnKeyType="done"
+              style={styles.headlineInput}
+              testID="group-editor-headline"
+              value={headlineText}
+            />
+            <View style={demoStyles.row}>
+              <DemoButton
+                disabled={headlineText.trim() === (currentDesign.headline ?? '')}
+                label="見出しを変える"
+                onPress={applyHeadline}
+                testID="group-editor-headline-apply"
+              />
+            </View>
+            <Text style={demoStyles.body}>
+              タイトルやひとことを変えたあとは、もう一度スタイルを押すと反映されます。
+            </Text>
+          </>
+        ) : null}
+        {styleMessage ? (
+          <DemoNotice testID="group-editor-style-message">
+            {styleMessage}
+          </DemoNotice>
+        ) : null}
+      </View>
+
       <View style={styles.approvalSection} testID="group-editor-approval">
         <Text accessibilityRole="header" style={styles.approvalTitle}>
           完成の承認
@@ -1016,6 +1207,18 @@ const styles = StyleSheet.create({
   approvalTitle: { color: demoColor.textPrimary, ...ui.type.title },
   canvasFit: { alignSelf: 'center' },
   header: { alignItems: 'center', flexDirection: 'row', gap: space.sm },
+  headlineInput: {
+    backgroundColor: ui.color.surface,
+    borderColor: ui.color.hairline,
+    borderRadius: 12,
+    borderWidth: 1,
+    color: ui.color.ink,
+    fontSize: 16, // 16px minimum: iOS Safari zooms the page into smaller inputs.
+    marginTop: space.sm,
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+  },
   root: { backgroundColor: ui.color.canvas, flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
   status: { color: demoColor.textSecondary, marginTop: space.sm },

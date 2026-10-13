@@ -4,14 +4,23 @@ import {
   StyleSheet,
   View,
   type GestureResponderEvent,
+  type ImageStyle,
   type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
-import Svg, { G, Path, Rect } from 'react-native-svg';
+import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { compactStrokePoints } from '../doodle/compactStroke';
 import { normalizePagePoint, type DoodlePoint } from '../doodle/strokeSchema';
 import { pointsToSmoothSvgPath } from '../doodle/svgPath';
+import {
+  designColors,
+  designFontFamily,
+  designFontWeight,
+  measureDesignText,
+  monoCssFilter,
+  type PageDesignText,
+} from '../stickers/pageDesign';
 import { stickerGraphics } from '../stickers/stickerGraphics';
 import {
   findBundledStickerDefinition,
@@ -255,6 +264,19 @@ export function DemoPageCanvas({
     [snapshot.doodleLayer.strokes],
   );
   const activePath = pointsToSmoothSvgPath(activePoints, drawWidth, drawHeight);
+  const design = snapshot.design;
+  // With a design the photo sits in its frame on the paper; without one it
+  // fills the Page as before.
+  const photoStyle: ImageStyle = design
+    ? ({
+        height: `${design.frame.height * 100}%`,
+        left: `${design.frame.x * 100}%`,
+        position: 'absolute',
+        top: `${design.frame.y * 100}%`,
+        width: `${design.frame.width * 100}%`,
+        ...(design.tone === 'mono' ? { filter: monoCssFilter } : null),
+      } as ImageStyle)
+    : { bottom: 0, left: 0, position: 'absolute', right: 0, top: 0 };
 
   return (
     <View
@@ -276,13 +298,14 @@ export function DemoPageCanvas({
       ]}
       testID={testID}
     >
-      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        <Image
-          accessible={false}
-          resizeMode="cover"
-          source={{ uri: photoUri }}
-          style={StyleSheet.absoluteFill}
-        />
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          design ? { backgroundColor: designColors[design.paper] } : null,
+        ]}
+      >
+        <Image accessible={false} resizeMode="cover" source={{ uri: photoUri }} style={photoStyle} />
         {/* Positioned explicitly: an unpositioned layer paints under the photo on web. */}
         <View style={StyleSheet.absoluteFill}>
           {/* Drawn in fixed Page units, so lines and Stickers keep the same
@@ -294,6 +317,9 @@ export function DemoPageCanvas({
             viewBox={`0 0 ${drawWidth} ${drawHeight}`}
             width="100%"
           >
+            {design?.texts.map((text, index) => (
+              <DesignTextLine key={`${index}:${text.text}`} text={text} />
+            ))}
             {savedPaths.map((saved) => (
               <StrokePath d={saved.d} key={saved.strokeId} />
             ))}
@@ -315,6 +341,39 @@ export function DemoPageCanvas({
         </View>
       </View>
     </View>
+  );
+}
+
+// One line of the design's type, drawn to its measured width so that every
+// phone sets it the same way.
+function DesignTextLine({ text }: { text: PageDesignText }) {
+  const box = measureDesignText(text, drawWidth);
+  return (
+    <G
+      transform={`translate(${text.x * drawWidth} ${text.y * drawHeight}) rotate(${text.rotation})`}
+    >
+      {box.band && text.band !== 'none' ? (
+        <Rect
+          fill={designColors[text.band]}
+          height={box.band.height}
+          width={box.band.width}
+          x={box.band.x}
+          y={box.band.y}
+        />
+      ) : null}
+      <SvgText
+        fill={designColors[text.color]}
+        fontFamily={designFontFamily}
+        fontSize={box.fontSize}
+        fontWeight={designFontWeight}
+        lengthAdjust="spacingAndGlyphs"
+        textLength={box.width}
+        x={box.left}
+        y={box.baselineOffset}
+      >
+        {text.text}
+      </SvgText>
+    </G>
   );
 }
 
