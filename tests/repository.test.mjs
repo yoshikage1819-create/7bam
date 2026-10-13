@@ -108,6 +108,7 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
     'migrations/20261011000000_add_member_avatar.sql',
     'migrations/20261011010000_add_post_removal_and_zine_rename.sql',
     'migrations/20261013000000_add_theme_slots_captions_notifications.sql',
+    'migrations/20261014000000_add_push_notifications.sql',
     'tests/group_identity_read_rls.test.sql',
     'tests/group_membership_helper.test.sql',
     'tests/group_post_foundation_rls.test.sql',
@@ -120,13 +121,17 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
       .sort(),
     sqlAllowlist,
   );
-  for (const path of [
-    'supabase/schemas',
-    'supabase/seed.sql',
-    'supabase/functions',
-  ]) {
+  for (const path of ['supabase/schemas', 'supabase/seed.sql']) {
     await assert.rejects(access(path), { code: 'ENOENT' });
   }
+  // The only Edge Function is the push sender (Product Owner request, 2026-10-14).
+  assert.deepEqual(
+    supabaseEntries
+      .map((entry) => entry.replaceAll('\\', '/'))
+      .filter((entry) => entry.startsWith('functions/') && entry.includes('.'))
+      .sort(),
+    ['functions/send-push/index.ts'],
+  );
 
   const [migrationSource, structuralTestSource] = await Promise.all([
     readFile(

@@ -3,5 +3,13 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "strict": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "supabase/functions",
+    "dist",
+    "dist-web",
+    ".tmp",
+    "archive"
+  ]
 }

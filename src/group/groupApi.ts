@@ -110,6 +110,12 @@ export type GroupApi = {
   listZinePages(zineId: string): Promise<GroupZinePage[]>;
   listZines(groupId: string): Promise<GroupZine[]>;
   releasePageLock(pageId: string): Promise<void>;
+  // Stores this browser's push subscription for the caller, so the Server can
+  // send them notifications while the app is closed. Saving the same endpoint
+  // again is safe.
+  savePushSubscription(subscription: PushSubscriptionKeys): Promise<void>;
+  // Forgets one push subscription of the caller.
+  removePushSubscription(endpoint: string): Promise<void>;
   // Takes back the caller's own post: hidden from every Member at once. A post
   // that a ZINE uses is refused with INVALID_INPUT.
   removePost(postId: string): Promise<void>;
@@ -189,6 +195,22 @@ export function getGroupApi(): GroupApi {
     }),
   );
   return api;
+}
+
+// What a browser hands out for one push subscription. The two keys let the
+// Server encrypt a message that only this browser can read.
+export type PushSubscriptionKeys = { auth: string; endpoint: string; p256dh: string };
+
+export function isPushSubscriptionKeys(value: PushSubscriptionKeys) {
+  return (
+    typeof value.endpoint === 'string' &&
+    value.endpoint.startsWith('https://') &&
+    value.endpoint.length <= 1000 &&
+    typeof value.p256dh === 'string' &&
+    /^[A-Za-z0-9_-]{20,200}$/.test(value.p256dh) &&
+    typeof value.auth === 'string' &&
+    /^[A-Za-z0-9_-]{8,100}$/.test(value.auth)
+  );
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -414,6 +436,28 @@ function createApi(client: SupabaseClient): GroupApi {
       pendingEmail = undefined;
       // Only this browser is signed out; other devices stay signed in.
       await auth(() => client.auth.signOut({ scope: 'local' }));
+    },
+
+    async savePushSubscription({ auth: authSecret, endpoint, p256dh }) {
+      if (!isPushSubscriptionKeys({ auth: authSecret, endpoint, p256dh })) {
+        throw new GroupApiError('INVALID_INPUT');
+      }
+      await call(
+        () =>
+          client.rpc('save_push_subscription', {
+            p_auth: authSecret,
+            p_endpoint: endpoint,
+            p_p256dh: p256dh,
+          }),
+        () => true,
+      );
+    },
+
+    async removePushSubscription(endpoint) {
+      await call(
+        () => client.rpc('delete_push_subscription', { p_endpoint: endpoint }),
+        () => true,
+      );
     },
 
     async removePost(postId) {

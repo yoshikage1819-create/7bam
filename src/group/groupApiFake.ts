@@ -7,7 +7,7 @@ import {
   type BundledStickerPlacement,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema.ts';
-import { GroupApiError, type GroupApi } from './groupApi.ts';
+import { GroupApiError, isPushSubscriptionKeys, type GroupApi } from './groupApi.ts';
 import {
   dataUriToJpegBytes,
   isUuid,
@@ -130,6 +130,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
     ? { status: 'signed-out' }
     : { guest: true, status: 'signed-in' };
   let pendingEmail: string | undefined;
+  const pushEndpoints = new Set<string>();
   const state: FakeState = startEmpty
     ? {
         approvals: [],
@@ -404,6 +405,18 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           .sort((left, right) => left.approvedAtMs - right.approvedAtMs)
           .map(({ memberId, zineRevision }) => ({ memberId, zineRevision })),
       ),
+
+    // The preview only remembers that this browser subscribed.
+    savePushSubscription: (subscription) =>
+      run(() => {
+        if (!isPushSubscriptionKeys(subscription)) return fail('INVALID_INPUT');
+        pushEndpoints.add(subscription.endpoint);
+      }),
+
+    removePushSubscription: (endpoint) =>
+      run(() => {
+        pushEndpoints.delete(endpoint);
+      }),
 
     // Same rules as remove_post: the author only, never a post a ZINE uses;
     // the photo itself is kept.

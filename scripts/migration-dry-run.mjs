@@ -330,6 +330,38 @@ await as('a', 'SELECT public.mark_notifications_read()');
 const afterRead = await as('a', 'SELECT public.list_notifications() AS r');
 check('marking read affects only the caller', (afterRead.rows?.[0]?.r ?? []).every((item) => item.read === true) && (await as('b', 'SELECT public.list_notifications() AS r')).rows[0].r.some((item) => item.read === false), JSON.stringify(afterRead));
 
+// Push: a Member saves a subscription; only the service role can claim a delivery, once.
+const endpoint = 'https://push.example.invalid/send/abc123';
+const p256dh = 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';
+const authKey = 'k8JV6sjdbhAi1n3_LDBLvA';
+const badSub = await as('a', 'SELECT public.save_push_subscription($1, $2, $3)', ['http://insecure.example', p256dh, authKey]);
+check('a subscription must be an https endpoint', /INVALID_INPUT/.test(badSub.error ?? ''), JSON.stringify(badSub));
+const savedSub = await as('a', 'SELECT public.save_push_subscription($1, $2, $3)', [endpoint, p256dh, authKey]);
+check('a Member saves a push subscription', !savedSub.error, JSON.stringify(savedSub));
+const savedAgain = await as('a', 'SELECT public.save_push_subscription($1, $2, $3)', [endpoint, p256dh, authKey]);
+check('saving it again is quiet', !savedAgain.error, JSON.stringify(savedAgain));
+const memberClaim = await as('a', 'SELECT public.claim_push_delivery($1)', [avatarId]);
+check('a Member cannot claim a delivery', Boolean(memberClaim.error), 'call succeeded');
+const directSubs = await as('a', 'SELECT count(*) FROM private.push_subscriptions');
+check('subscriptions cannot be read directly', Boolean(directSubs.error), 'select succeeded');
+const pushId = (await db.query('SELECT gen_random_uuid() AS id')).rows[0].id;
+await as('b', `INSERT INTO storage.objects (bucket_id, name, owner) VALUES ('group-photos', $1, auth.uid())`, [`${groupId}/${pushId}`]);
+await as('b', 'SELECT public.create_post($1, $2)', [pushId, groupId]);
+const noteForA = (await db.query(`SELECT id FROM public.notifications WHERE post_id = $1`, [pushId])).rows[0]?.id;
+check('the post made a notification for the other Member', Boolean(noteForA), 'no notification row');
+await db.exec('RESET ROLE; SET ROLE service_role;');
+const claim1 = await db.query('SELECT public.claim_push_delivery($1) AS r', [noteForA]).then((r) => r.rows[0].r, (e) => ({ error: e.message }));
+const claim2 = await db.query('SELECT public.claim_push_delivery($1) AS r', [noteForA]).then((r) => r.rows[0].r, (e) => ({ error: e.message }));
+await db.exec('RESET ROLE');
+check(
+  'the service role claims a delivery with the text and that Member\'s subscription',
+  claim1?.subscriptions?.length === 1 && claim1.subscriptions[0].endpoint === endpoint && /写真を投稿しました$/.test(claim1.body ?? '') && claim1.title === '放課後クラブ',
+  JSON.stringify(claim1),
+);
+check('a delivery is handed out only once', claim2 === null, JSON.stringify(claim2));
+const removedSub = await as('a', 'SELECT public.delete_push_subscription($1)', [endpoint]);
+check('a Member removes their subscription', !removedSub.error && (await db.query('SELECT count(*)::int AS n FROM private.push_subscriptions')).rows[0].n === 0, JSON.stringify(removedSub));
+
 // The app reads these rows and results through its own validators. Feeding
 // it what Postgres really returns catches a column or shape mismatch between
 // the migrations and src/group/groupApiMapping.ts.
