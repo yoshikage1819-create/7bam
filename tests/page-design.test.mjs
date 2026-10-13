@@ -151,3 +151,20 @@ test('a style uses the headline before the caption and keeps it', () => {
   assert.ok(cover.texts.some((item) => item.text === '2026.10.13'));
   assert.equal(cover.paper, 'black');
 });
+
+test('white paper gets black ink without an outline; every other Page keeps the white pen', async () => {
+  const { buildPageImagePlan, pagePen } = await import('../src/demo/pageImage.ts');
+  const { createPageDecorationSnapshot } = await import('../src/stickers/stickerSchema.ts');
+  for (let index = 0; index < 8; index += 1) {
+    const mono = buildPageDesign('mono', { count: 8, index, title: 't' });
+    assert.equal(mono.ink, mono.paper === 'white' ? 'black' : undefined);
+    assert.equal(buildPageDesign('bold', { count: 8, index, title: 't' }).ink, undefined);
+  }
+  assert.deepEqual(pagePen('black'), { color: '#111111', outline: false, width: 3 });
+  assert.equal(pagePen(undefined).outline, true);
+  const white = buildPageDesign('mono', { count: 8, index: 1, title: 't' });
+  assert.equal(buildPageImagePlan(createPageDecorationSnapshot({ design: white }), 1080).pen.color, '#111111');
+  assert.equal(buildPageImagePlan(createPageDecorationSnapshot(), 1080).pen.color, '#FFFFFF');
+  assert.equal(validatePageDesign({ ...white, ink: 'white' }), false);
+  assert.equal(createPageDesign(JSON.parse(JSON.stringify(white))).ink, 'black');
+});

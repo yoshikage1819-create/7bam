@@ -27,6 +27,16 @@ export const pageStyle = Object.freeze({
   stickerSizeRatio: 0.22,
 });
 
+export type PagePen = { color: string; outline: boolean; width: number };
+
+// The pen a Page is drawn with: white with a dark outline so that it shows on
+// any photo, or plain black ink when the Page's design asks for it.
+export function pagePen(ink: 'black' | undefined): PagePen {
+  return ink === 'black'
+    ? { color: '#111111', outline: false, width: 3 }
+    : { color: pageStyle.penColor, outline: true, width: pageStyle.penWidth };
+}
+
 export type PageImageSticker = {
   parts: readonly StickerGraphicPart[];
   rotationDegrees: number;
@@ -41,6 +51,7 @@ export type PageImageText = { box: DesignTextBox; text: PageDesignText; x: numbe
 export type PageImagePlan = {
   height: number;
   lineScale: number;
+  pen: PagePen;
   // Present when the Page has a design: the paper colour.
   paper?: string;
   // Where the photo is painted, in output pixels.
@@ -101,6 +112,7 @@ export function buildPageImagePlan(
   return {
     height,
     lineScale: width / pageStyle.referenceWidth,
+    pen: pagePen(design?.ink),
     ...(design ? { paper: designColors[design.paper] } : {}),
     photo,
     stickers,
@@ -227,11 +239,13 @@ export async function renderPageImage(
   context.lineJoin = 'round';
   for (const d of plan.strokePaths) {
     const path = new Path2D(d);
-    context.strokeStyle = pageStyle.outlineColor;
-    context.lineWidth = pageStyle.outlineWidth * plan.lineScale;
-    context.stroke(path);
-    context.strokeStyle = pageStyle.penColor;
-    context.lineWidth = pageStyle.penWidth * plan.lineScale;
+    if (plan.pen.outline) {
+      context.strokeStyle = pageStyle.outlineColor;
+      context.lineWidth = pageStyle.outlineWidth * plan.lineScale;
+      context.stroke(path);
+    }
+    context.strokeStyle = plan.pen.color;
+    context.lineWidth = plan.pen.width * plan.lineScale;
     context.stroke(path);
   }
 

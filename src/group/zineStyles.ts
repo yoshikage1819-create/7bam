@@ -245,6 +245,7 @@ function monoPage(input: StylePageInput): Omit<PageDesign, 'headline' | 'style'>
     case 0:
       return {
         frame: frame(0.1, 0.07, 0.8, 0.66),
+        ink: 'black',
         paper: 'white',
         texts: [
           ...line(label, { color: 'black', maxWidth: 0.8, minSize: 0.03, size: 0.045, x: 0.1, y: 0.79 }),
@@ -277,6 +278,7 @@ function monoPage(input: StylePageInput): Omit<PageDesign, 'headline' | 'style'>
     default:
       return {
         frame: frame(0.3, 0, 0.4, 1),
+        ink: 'black',
         paper: 'white',
         texts: [
           ...line(label, {

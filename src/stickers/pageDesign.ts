@@ -36,6 +36,9 @@ export type PageDesign = {
   frame: PageDesignFrame;
   // The Member's own line for this Page, kept when a style is applied again.
   headline?: string;
+  // The pen of this Page: black ink without an outline, for white paper.
+  // Left out, the pen is the usual white one.
+  ink?: 'black';
   // What shows where the photo does not.
   paper: 'black' | 'white';
   style: DesignStyle;
@@ -120,7 +123,7 @@ function validateFrame(value: unknown): value is PageDesignFrame {
 }
 
 export function validatePageDesign(value: unknown): value is PageDesign {
-  if (!isExactObject(value, ['frame', 'paper', 'style', 'texts', 'tone'], ['headline'])) {
+  if (!isExactObject(value, ['frame', 'paper', 'style', 'texts', 'tone'], ['headline', 'ink'])) {
     return false;
   }
   return (
@@ -129,6 +132,7 @@ export function validatePageDesign(value: unknown): value is PageDesign {
       (typeof value.headline === 'string' &&
         value.headline.trim().length > 0 &&
         value.headline.length <= pageDesignLimits.headlineLength)) &&
+    (value.ink === undefined || value.ink === 'black') &&
     (value.paper === 'black' || value.paper === 'white') &&
     designStyles.includes(value.style as DesignStyle) &&
     Array.isArray(value.texts) &&
@@ -141,10 +145,11 @@ export function validatePageDesign(value: unknown): value is PageDesign {
 // A frozen copy with the keys in one order, or undefined when it is not valid.
 export function createPageDesign(value: unknown): PageDesign | undefined {
   if (!validatePageDesign(value)) return undefined;
-  const { frame, headline, paper, style, texts, tone } = value;
+  const { frame, headline, ink, paper, style, texts, tone } = value;
   return Object.freeze({
     frame: Object.freeze({ height: frame.height, width: frame.width, x: frame.x, y: frame.y }),
     ...(headline === undefined ? {} : { headline }),
+    ...(ink === undefined ? {} : { ink }),
     paper,
     style,
     texts: Object.freeze(

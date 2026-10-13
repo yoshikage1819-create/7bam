@@ -32,7 +32,7 @@ import {
 } from '../stickers/stickerSchema';
 import { ui } from '../ui/kit';
 import { demoColor } from './demoUi';
-import { pageStyle } from './pageImage';
+import { pagePen, pageStyle, type PagePen } from './pageImage';
 
 type DemoPageCanvasProps = {
   accessibilityLabel: string;
@@ -49,7 +49,7 @@ type DemoPageCanvasProps = {
 
 // The fixed pen and stickers are drawn light-on-dark-outline so they stay
 // readable on any photo without offering a color choice.
-const { outlineColor, outlineWidth, penColor, penWidth, stickerBorderWidth, stickerSizeRatio } =
+const { outlineColor, outlineWidth, penColor, stickerBorderWidth, stickerSizeRatio } =
   pageStyle;
 const drawWidth = pageStyle.referenceWidth;
 const drawHeight = pageStyle.referenceWidth / pageStyle.aspectRatio;
@@ -265,6 +265,7 @@ export function DemoPageCanvas({
   );
   const activePath = pointsToSmoothSvgPath(activePoints, drawWidth, drawHeight);
   const design = snapshot.design;
+  const pen = pagePen(design?.ink);
   // With a design the photo sits in its frame on the paper; without one it
   // fills the Page as before.
   const photoStyle: ImageStyle = design
@@ -321,9 +322,9 @@ export function DemoPageCanvas({
               <DesignTextLine key={`${index}:${text.text}`} text={text} />
             ))}
             {savedPaths.map((saved) => (
-              <StrokePath d={saved.d} key={saved.strokeId} />
+              <StrokePath d={saved.d} key={saved.strokeId} pen={pen} />
             ))}
-            {activePath ? <StrokePath d={activePath} /> : null}
+            {activePath ? <StrokePath d={activePath} pen={pen} /> : null}
             {orderedPlacements.map((placement) => (
               <StickerGraphic
                 height={drawHeight}
@@ -377,25 +378,27 @@ function DesignTextLine({ text }: { text: PageDesignText }) {
   );
 }
 
-function StrokePath({ d }: { d: string }) {
+function StrokePath({ d, pen }: { d: string; pen: PagePen }) {
   if (!d) return null;
   return (
     <>
+      {pen.outline ? (
+        <Path
+          d={d}
+          fill="none"
+          stroke={outlineColor}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={outlineWidth}
+        />
+      ) : null}
       <Path
         d={d}
         fill="none"
-        stroke={outlineColor}
+        stroke={pen.color}
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth={outlineWidth}
-      />
-      <Path
-        d={d}
-        fill="none"
-        stroke={penColor}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={penWidth}
+        strokeWidth={pen.width}
       />
     </>
   );
