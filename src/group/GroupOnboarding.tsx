@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { demoProfileNameMaxLength } from '../demo/demoState';
 import { DemoButton, DemoNotice, demoStyles } from '../demo/demoUi';
 import { Icon, type IconName } from '../ui/icons';
-import { FadeInView, ui } from '../ui/kit';
+import { FadeInView, PressableScale, ui } from '../ui/kit';
 import type { GroupApi } from './groupApi';
 import {
   errorMessage,
@@ -189,13 +189,18 @@ export function JoinScreen({
   );
 }
 
+// First run (no onBack): the wordmark, the pitch and the three steps. A person
+// who already has a group (onBack) gets just the form and a way back.
 export function StartScreen({
   api,
+  onBack,
   onCreated,
 }: {
   api: GroupApi;
+  onBack?: () => void;
   onCreated: (groupId: string) => Promise<void>;
 }) {
+  const returning = onBack !== undefined;
   const [name, setName] = useState('');
   const [groupName, setGroupName] = useState('');
   const { busy, message, submit } = useSubmit('create-group');
@@ -215,18 +220,33 @@ export function StartScreen({
 
   return (
     <ScrollView
-      contentContainerStyle={groupStyles.onboardContent}
+      contentContainerStyle={[groupStyles.onboardContent, returning ? onboardStyles.top : null]}
       keyboardShouldPersistTaps="handled"
       style={demoStyles.screen}
       testID="group-start"
     >
       <StatusBar style="dark" />
-      <FadeInView>
-        <Wordmark caption="デモ版" />
-      </FadeInView>
+      {onBack ? (
+        <PressableScale
+          accessibilityLabel="もどる"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={onboardStyles.back}
+          testID="group-create-back"
+        >
+          <Icon color={ui.color.ink} name="back" size={24} />
+        </PressableScale>
+      ) : (
+        <FadeInView>
+          <Wordmark caption="デモ版" />
+        </FadeInView>
+      )}
       <FadeInView delay={60}>
-        <Text accessibilityRole="header" style={groupStyles.onboardHeadline}>
-          毎日の一枚を、みんなのZINEに。
+        <Text
+          accessibilityRole="header"
+          style={returning ? onboardStyles.returningHeadline : groupStyles.onboardHeadline}
+        >
+          {returning ? 'あたらしいグループ' : '毎日の一枚を、みんなのZINEに。'}
         </Text>
         <Text style={groupStyles.onboardBody}>
           小さなグループをつくって、友だちを招待しましょう。
@@ -270,14 +290,21 @@ export function StartScreen({
             variant="primary"
           />
         </View>
-        <BrowserNote />
+        {returning ? null : <BrowserNote />}
       </FadeInView>
-      <HowItWorks />
+      {returning ? null : <HowItWorks />}
     </ScrollView>
   );
 }
 
 const onboardStyles = StyleSheet.create({
+  back: {
+    alignItems: 'center',
+    height: 44,
+    justifyContent: 'center',
+    marginLeft: -10,
+    width: 44,
+  },
   browserNote: {
     ...ui.type.callout,
     color: ui.color.inkMuted,
@@ -293,7 +320,9 @@ const onboardStyles = StyleSheet.create({
     minHeight: 48,
   },
   stepIcon: { alignItems: 'center', justifyContent: 'center', width: 24 },
+  returningHeadline: { ...ui.type.largeTitle, color: ui.color.ink, marginTop: 8 },
   steps: { marginTop: 24 },
+  top: { justifyContent: 'flex-start', paddingTop: 12 },
   stepText: {
     ...ui.type.bodyStrong,
     color: ui.color.ink,

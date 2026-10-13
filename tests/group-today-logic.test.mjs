@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import {
+  answeredSlotsOf,
+  buildSlotStrip,
+  captionForUpload,
+  captionMaxLength,
+  describeNextPost,
+  hasAnsweredSlot,
+  posterTitleSize,
+  postKindLabel,
+  slotOfPost,
+  sortNewestFirst,
+  splitTodayPosts,
+  summarizeSlotProgress,
+} from '../src/group/groupTodayLogic.ts';
+import { themeForSlot } from '../src/group/groupThemes.ts';
+
+const me = '11111111-1111-4111-8111-111111111111';
+const yui = '22222222-2222-4222-8222-222222222222';
+const mio = '33333333-3333-4333-8333-333333333333';
+const today = '2026-10-13';
+
+let counter = 0;
+function post(overrides) {
+  counter += 1;
+  return {
+    authorId: me,
+    createdAt: `2026-10-13T0${counter % 10}:00:00Z`,
+    groupId: 'g',
+    id: `post-${counter}`,
+    kind: 'theme',
+    localDate: today,
+    objectPath: `p/${counter}.jpg`,
+    themeSlot: 1,
+    ...overrides,
+  };
+}
+const member = (memberId) => ({ displayName: memberId.slice(0, 2), memberId });
+const members = [member(me), member(yui), member(mio)];
+
+test('slotOfPost: Other has none, a legacy Theme post is the morning one', () => {
+  assert.equal(slotOfPost({ kind: 'other' }), undefined);
+  assert.equal(slotOfPost({ kind: 'other', themeSlot: 2 }), undefined);
+  assert.equal(slotOfPost({ kind: 'theme', themeSlot: 3 }), 3);
+  assert.equal(slotOfPost({ kind: 'theme' }), 1);
+});
+
+test('answeredSlotsOf / hasAnsweredSlot read only my Theme posts of today', () => {
+  const posts = [
+    post({ themeSlot: 2 }),
+    post({ kind: 'other', themeSlot: undefined }),
+    post({ authorId: yui, themeSlot: 3 }),
+    post({ localDate: '2026-10-12', themeSlot: 3 }),
+  ];
+  assert.deepEqual(answeredSlotsOf(posts, today, me), [2]);
+  assert.equal(hasAnsweredSlot(posts, today, me, 2), true);
+  assert.equal(hasAnsweredSlot(posts, today, me, 3), false);
+  assert.equal(hasAnsweredSlot(posts, today, yui, 3), true);
+  assert.deepEqual(answeredSlotsOf([], today, me), []);
+});
+
+test('buildSlotStrip marks the current slot and the answered ones', () => {
+  const strip = buildSlotStrip([post({ themeSlot: 1 })], today, me, 3);
+  assert.deepEqual(
+    strip.map((item) => [item.slot, item.label, item.current, item.answered]),
+    [
+      [1, '朝', false, true],
+      [2, '昼', false, false],
+      [3, '夜', true, false],
+    ],
+  );
+});
+
+test('splitTodayPosts separates mine from the others, newest first', () => {
+  const mineOld = post({ createdAt: '2026-10-13T01:00:00Z' });
+  const mineNew = post({ createdAt: '2026-10-13T05:00:00Z', kind: 'other', themeSlot: undefined });
+  const yuiPost = post({ authorId: yui, createdAt: '2026-10-13T03:00:00Z' });
+  const mioPost = post({ authorId: mio, createdAt: '2026-10-13T04:00:00Z' });
+  const yesterday = post({ createdAt: '2026-10-12T23:00:00Z', localDate: '2026-10-12' });
+  const split = splitTodayPosts([mineOld, yuiPost, yesterday, mioPost, mineNew], today, me);
+  assert.deepEqual(split.mine.map((item) => item.id), [mineNew.id, mineOld.id]);
+  assert.deepEqual(split.others.map((item) => item.id), [mioPost.id, yuiPost.id]);
+});
+
+test('sortNewestFirst is stable for equal or unreadable times and does not mutate', () => {
+  const a = { createdAt: 'x', id: 'a' };
+  const b = { createdAt: 'x', id: 'b' };
+  const input = [a, b];
+  assert.deepEqual(sortNewestFirst(input).map((item) => item.id), ['b', 'a']);
+  assert.deepEqual(input.map((item) => item.id), ['a', 'b']);
+});
+
+test('summarizeSlotProgress counts Members who answered this slot, once each', () => {
+  const posts = [
+    post({ authorId: me, themeSlot: 3 }),
+    post({ authorId: me, themeSlot: 3 }),
+    post({ authorId: yui, themeSlot: 3 }),
+    post({ authorId: mio, themeSlot: 1 }),
+    post({ authorId: mio, kind: 'other', themeSlot: undefined }),
+    post({ authorId: 'outsider', themeSlot: 3 }),
+    post({ authorId: mio, localDate: '2026-10-12', themeSlot: 3 }),
+  ];
+  const summary = summarizeSlotProgress(posts, members, today, 3);
+  assert.equal(summary.label, '3人中2人がこのテーマに投稿');
+  assert.equal(summary.postedCount, 2);
+  assert.equal(summary.memberCount, 3);
+  assert.ok(Math.abs(summary.ratio - 2 / 3) < 1e-9);
+  assert.equal(summarizeSlotProgress(posts, members, today, 2).postedCount, 0);
+  const empty = summarizeSlotProgress([], [], today, 1);
+  assert.equal(empty.ratio, 0);
+  assert.equal(empty.memberCount, 0);
+});
+
+test('the progress line never names a Member', () => {
+  const summary = summarizeSlotProgress([post({ authorId: yui })], members, today, 1);
+  assert.match(summary.label, /^\d+人中\d+人がこのテーマに投稿$/);
+});
+
+test('postKindLabel gives slot and Theme title, or Other', () => {
+  assert.equal(
+    postKindLabel(post({ themeSlot: 3 })),
+    `夜・${themeForSlot(today, 3).title}`,
+  );
+  assert.equal(postKindLabel(post({ themeSlot: 1 })), `朝・${themeForSlot(today, 1).title}`);
+  assert.equal(postKindLabel(post({ kind: 'other', themeSlot: undefined })), 'Other');
+});
+
+test('describeNextPost says which kind the post will be', () => {
+  assert.equal(describeNextPost(3, 'あかり', false), '夜のテーマ「あかり」への投稿になります。');
+  assert.equal(
+    describeNextPost(3, 'あかり', true),
+    'このテーマには投稿済みなので、Otherとして追加されます。',
+  );
+});
+
+test('captionForUpload trims, drops blanks and respects the limit', () => {
+  assert.equal(captionForUpload(''), undefined);
+  assert.equal(captionForUpload('  \n '), undefined);
+  assert.equal(captionForUpload('  かえりみち  '), 'かえりみち');
+  assert.equal(Array.from(captionForUpload('あ'.repeat(200))).length, captionMaxLength);
+  assert.equal(captionForUpload('😀'.repeat(100)), '😀'.repeat(captionMaxLength));
+});
+
+test('posterTitleSize steps down for longer Themes', () => {
+  assert.equal(posterTitleSize('あかり'), 'hero');
+  assert.equal(posterTitleSize('ひなた日和'), 'heroMedium');
+  assert.equal(posterTitleSize('おひるのいろ'), 'heroMedium');
+  assert.equal(posterTitleSize('かえってきた場所'), 'heroSmall');
+  assert.equal(posterTitleSize('いつもの道でみつけた小さなもの'), 'largeTitle');
+});

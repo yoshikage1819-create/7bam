@@ -3,51 +3,54 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { demoStyles } from '../demo/demoUi';
-import { FadeInView } from '../ui/kit';
+import { SignInScreen } from './GroupAuth';
 import { GroupEditor } from './GroupEditor';
+import { NotificationsScreen, useNotifications } from './GroupNotifications';
 import { GroupReview } from './GroupReview';
 import { JoinScreen, StartScreen } from './GroupOnboarding';
+import { ProfilePage } from './GroupProfile';
 import {
+  GroupPage,
   GroupReader,
-  GroupTab,
-  PhotosTab,
-  TodayTab,
-  ZinesTab,
+  GroupSwitcher,
+  ZinesPage,
   type GroupScreenContext,
 } from './GroupScreens';
+import { TodayPage } from './GroupToday';
 import { getGroupApi, type GroupApi } from './groupApi';
 import { getFakeGroupApi } from './groupApiFake';
-import type { GroupApiErrorCode, GroupSummary } from './groupApiMapping';
+import type { GroupApiErrorCode, GroupNotification, GroupSummary } from './groupApiMapping';
 import { errorMessage, parseInviteToken } from './groupLogic';
 import {
   ErrorView,
-  GroupTabBar,
   LoadingView,
+  PagerShell,
   errorCodeOf,
   groupStyles,
   mergePhotoUrls,
-  type GroupTabItem,
+  type PagerItem,
   type PhotoUrls,
 } from './groupUi';
 
-type TabName = 'today' | 'photos' | 'zines' | 'group';
-
-const tabItems: readonly GroupTabItem<TabName>[] = [
-  { icon: 'sun', label: '今日', name: 'today' },
-  { icon: 'grid', label: '写真', name: 'photos' },
-  { icon: 'book', label: 'ZINE', name: 'zines' },
-  { icon: 'users', label: 'グループ', name: 'group' },
-];
+// The main pages, in swipe order: Today, Group, ZINE, Profile. Feed (public) is
+// off in this beta, so it is not a page.
+const todayPage = 0;
+const groupPage = 1;
+const zinesPage = 2;
 
 type Route =
-  | { name: TabName }
+  | { name: 'pager' }
   | { name: 'editor'; zineId: string }
   | { name: 'review'; zineId: string }
-  | { name: 'reader'; zineId: string };
+  | { name: 'reader'; zineId: string }
+  | { name: 'notifications' }
+  | { name: 'switcher' }
+  | { name: 'create' };
 
 type BootState =
   | { status: 'loading' }
   | { code: GroupApiErrorCode; status: 'error' }
+  | { api: GroupApi; status: 'signed-out' }
   | { api: GroupApi; groups: GroupSummary[]; memberId: string; status: 'ready' };
 
 const storedGroupKey = 'group-demo:selected-group';
@@ -89,16 +92,32 @@ function storeGroupId(groupId: string) {
   }
 }
 
-async function bootGroups() {
+function forgetGroupId() {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(storedGroupKey);
+  } catch {
+    // Nothing was remembered, or it cannot be changed; the next sign-in picks again.
+  }
+}
+
+function pickApi() {
   // Preview mode runs on in-memory data; Expo inlines this literal access.
-  const api =
-    process.env.EXPO_PUBLIC_7BAM_APP_MODE === 'group-preview'
-      ? getFakeGroupApi()
-      : getGroupApi();
+  return process.env.EXPO_PUBLIC_7BAM_APP_MODE === 'group-preview'
+    ? getFakeGroupApi()
+    : getGroupApi();
+}
+
+async function bootGroups(api: GroupApi) {
   const { memberId } = await api.ensureSession();
   const groups = await api.listGroups();
   return { api, groups, memberId };
 }
+
+// Guests (no email) are only allowed where the build says so; the preview
+// always allows them. Expo inlines both literal accesses.
+const allowGuest =
+  process.env.EXPO_PUBLIC_7BAM_ALLOW_GUEST === '1' ||
+  process.env.EXPO_PUBLIC_7BAM_APP_MODE === 'group-preview';
 
 export function GroupApp() {
   const [boot, setBoot] = useState<BootState>({ status: 'loading' });
@@ -108,12 +127,16 @@ export function GroupApp() {
 
   useEffect(() => {
     let cancelled = false;
-    bootGroups().then(
+    const api = pickApi();
+    bootGroups(api).then(
       (result) => {
         if (!cancelled) setBoot({ ...result, status: 'ready' });
       },
       (error: unknown) => {
-        if (!cancelled) setBoot({ code: errorCodeOf(error), status: 'error' });
+        if (cancelled) return;
+        const code = errorCodeOf(error);
+        // Nobody is signed in: the sign-in screen, then boot again.
+        setBoot(code === 'SIGNED_OUT' ? { api, status: 'signed-out' } : { code, status: 'error' });
       },
     );
     return () => {
@@ -130,6 +153,13 @@ export function GroupApp() {
     setSelectedId(groupId);
     storeGroupId(groupId);
   }, []);
+
+  // After signing out the next person starts without a remembered group.
+  const handleSignedOut = () => {
+    forgetGroupId();
+    setSelectedId(undefined);
+    retryBoot();
+  };
 
   // After joining or creating: load the list again and open that group. The
   // join / create itself already succeeded, so a failure here only needs a
@@ -172,6 +202,18 @@ export function GroupApp() {
     );
   }
 
+  if (boot.status === 'signed-out') {
+    // The invite token stays in state, so the Join screen follows the sign-in.
+    return (
+      <SignInScreen
+        allowGuest={allowGuest}
+        api={boot.api}
+        invited={inviteToken !== undefined}
+        onSignedIn={retryBoot}
+      />
+    );
+  }
+
   if (inviteToken) {
     return (
       <JoinScreen
@@ -194,9 +236,10 @@ export function GroupApp() {
       api={boot.api}
       group={group}
       groups={boot.groups}
-      key={group.id}
       memberId={boot.memberId}
+      onCreated={enterGroup}
       onSelectGroup={selectGroup}
+      onSignedOut={handleSignedOut}
     />
   );
 }
@@ -206,24 +249,44 @@ function GroupHome({
   group,
   groups,
   memberId,
+  onCreated,
   onSelectGroup,
+  onSignedOut,
 }: {
   api: GroupApi;
   group: GroupSummary;
   groups: readonly GroupSummary[];
   memberId: string;
+  onCreated: (groupId: string) => Promise<void>;
   onSelectGroup: (groupId: string) => void;
+  onSignedOut: () => void;
 }) {
-  const [route, setRoute] = useState<Route>({ name: 'today' });
+  const [route, setRoute] = useState<Route>({ name: 'pager' });
+  const [page, setPage] = useState(todayPage);
   const [urls, setUrls] = useState<PhotoUrls>({});
   const mountedRef = useRef(true);
   const groupId = group.id;
+  const notifications = useNotifications(api);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
     };
+  }, []);
+
+  // Notifications are read again when the app is opened again.
+  const reloadRef = useRef(notifications.reload);
+  useEffect(() => {
+    reloadRef.current = notifications.reload;
+  });
+  useEffect(() => {
+    if (typeof document === 'undefined') return undefined;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') reloadRef.current();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
   }, []);
 
   // Photos need signed URLs; tiles show a placeholder until theirs arrives.
@@ -244,11 +307,32 @@ function GroupHome({
 
   const context: GroupScreenContext = { api, ensureUrls, groupId, memberId, urls };
 
-  const openReader = useCallback(
-    (zineId: string) => setRoute({ name: 'reader', zineId }),
-    [],
-  );
-  const openZines = useCallback(() => setRoute({ name: 'zines' }), []);
+  const toPages = () => setRoute({ name: 'pager' });
+  const openEditor = (zineId: string) => setRoute({ name: 'editor', zineId });
+  // A finished ZINE is read from the ZINE page, which is where Back returns.
+  const openReader = (zineId: string) => {
+    setPage(zinesPage);
+    setRoute({ name: 'reader', zineId });
+  };
+  const openGroupPage = () => setPage(groupPage);
+  const openNotifications = () => {
+    notifications.reload();
+    setRoute({ name: 'notifications' });
+  };
+
+  const openNotification = (notification: GroupNotification) => {
+    const known = groups.some((candidate) => candidate.id === notification.groupId);
+    if (known) onSelectGroup(notification.groupId);
+    if (known && notification.kind === 'zine_completed' && notification.zineId) {
+      openReader(notification.zineId);
+    } else if (known && notification.kind === 'zine_created' && notification.zineId) {
+      setPage(zinesPage);
+      openEditor(notification.zineId);
+    } else {
+      setPage(todayPage);
+      toPages();
+    }
+  };
 
   if (route.name === 'editor') {
     const zineId = route.zineId;
@@ -256,7 +340,7 @@ function GroupHome({
       <GroupEditor
         context={context}
         key={zineId}
-        onBack={openZines}
+        onBack={toPages}
         onCompleted={() => openReader(zineId)}
         onOpenReview={() => setRoute({ name: 'review', zineId })}
         zineId={zineId}
@@ -281,58 +365,103 @@ function GroupHome({
       <GroupReader
         context={context}
         key={route.zineId}
-        onBack={openZines}
+        onBack={toPages}
         zineId={route.zineId}
       />
     );
   }
 
-  const tab: TabName = route.name;
+  if (route.name === 'notifications') {
+    return (
+      <NotificationsScreen
+        notifications={notifications}
+        onBack={toPages}
+        onOpen={openNotification}
+      />
+    );
+  }
+
+  if (route.name === 'switcher') {
+    return (
+      <GroupSwitcher
+        activeGroupId={groupId}
+        groups={groups}
+        onBack={toPages}
+        onCreate={() => setRoute({ name: 'create' })}
+        onSelect={(selectedGroupId) => {
+          onSelectGroup(selectedGroupId);
+          openGroupPage();
+          toPages();
+        }}
+      />
+    );
+  }
+
+  if (route.name === 'create') {
+    return (
+      <StartScreen
+        api={api}
+        onBack={() => setRoute({ name: 'switcher' })}
+        onCreated={async (createdGroupId) => {
+          await onCreated(createdGroupId);
+          openGroupPage();
+          toPages();
+        }}
+      />
+    );
+  }
+
+  const items: readonly PagerItem[] = [
+    {
+      dotTestID: 'group-dot-today',
+      label: '今日',
+      node: (
+        <TodayPage
+          context={context}
+          groupName={group.name}
+          onOpenGroup={openGroupPage}
+          onOpenNotifications={openNotifications}
+          timezone={group.timezone}
+          unread={notifications.unread}
+        />
+      ),
+    },
+    {
+      dotTestID: 'group-dot-group',
+      label: 'グループ',
+      node: (
+        <GroupPage
+          context={context}
+          groupName={group.name}
+          onOpenEditor={openEditor}
+          onOpenSwitcher={() => setRoute({ name: 'switcher' })}
+          onOpenToday={() => setPage(todayPage)}
+        />
+      ),
+    },
+    {
+      dotTestID: 'group-dot-zines',
+      label: 'ZINE',
+      node: (
+        <ZinesPage
+          context={context}
+          onOpen={(zine) => (zine.status === 'completed' ? openReader(zine.id) : openEditor(zine.id))}
+          onOpenGroup={openGroupPage}
+        />
+      ),
+    },
+    {
+      dotTestID: 'group-dot-profile',
+      label: 'プロフィール',
+      node: <ProfilePage context={context} groupName={group.name} onSignedOut={onSignedOut} />,
+    },
+  ];
 
   return (
     <View style={demoStyles.screen} testID="group-app">
       <StatusBar style="dark" />
-      <FadeInView distance={8} key={tab} style={groupStyles.body}>
-        {tab === 'today' ? (
-          <TodayTab
-            context={context}
-            groupName={group.name}
-            onOpenGroup={() => setRoute({ name: 'group' })}
-            onOpenPhotos={() => setRoute({ name: 'photos' })}
-            timezone={group.timezone}
-          />
-        ) : null}
-        {tab === 'photos' ? (
-          <PhotosTab
-            context={context}
-            onOpenEditor={(zineId) => setRoute({ name: 'editor', zineId })}
-            onOpenToday={() => setRoute({ name: 'today' })}
-          />
-        ) : null}
-        {tab === 'zines' ? (
-          <ZinesTab
-            context={context}
-            onOpen={(zine) =>
-              setRoute(
-                zine.status === 'completed'
-                  ? { name: 'reader', zineId: zine.id }
-                  : { name: 'editor', zineId: zine.id },
-              )
-            }
-            onOpenPhotos={() => setRoute({ name: 'photos' })}
-          />
-        ) : null}
-        {tab === 'group' ? (
-          <GroupTab
-            activeGroupId={groupId}
-            context={context}
-            groupName={group.name}
-            groups={groups}
-            onSelectGroup={onSelectGroup}
-          />
-        ) : null}
-      </FadeInView>
-      <GroupTabBar onSelect={(name) => setRoute({ name })} selected={tab} tabs={tabItems} />
+      {/* Keyed by the Group, so switching starts every page on that Group's data. */}
+      <PagerShell items={items} key={groupId} onChange={setPage} page={page} />
     </View>
   );
 }

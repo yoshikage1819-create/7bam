@@ -1,0 +1,161 @@
+import type { GroupMember, GroupPost } from './groupApiMapping.ts';
+import { themeForSlot, themeSlotLabel, themeSlots, type ThemeSlot } from './groupThemes.ts';
+
+// Pure helpers of the Today page. Nothing here ranks, counts per person, or
+// names who has not posted: the only number is the group-level progress line.
+
+export const captionMaxLength = 80;
+
+// The slot a post answers. Other posts answer none. A Theme post from before
+// slots existed has no themeSlot and belongs to the morning Theme.
+export function slotOfPost(post: Pick<GroupPost, 'kind' | 'themeSlot'>): ThemeSlot | undefined {
+  if (post.kind !== 'theme') return undefined;
+  return post.themeSlot ?? 1;
+}
+
+function postTime(post: Pick<GroupPost, 'createdAt'>) {
+  const value = Date.parse(post.createdAt);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+// Newest first; ties and unreadable times fall back to text order so the list
+// does not jump around between reloads.
+export function sortNewestFirst<T extends Pick<GroupPost, 'createdAt' | 'id'>>(
+  posts: readonly T[],
+): T[] {
+  return [...posts].sort((left, right) => {
+    const leftTime = postTime(left);
+    const rightTime = postTime(right);
+    if (leftTime !== undefined && rightTime !== undefined && leftTime !== rightTime) {
+      return rightTime - leftTime;
+    }
+    const byText = right.createdAt.localeCompare(left.createdAt);
+    return byText !== 0 ? byText : right.id.localeCompare(left.id);
+  });
+}
+
+// Today's posts split into the viewer's own and the other Members', each
+// newest first.
+export function splitTodayPosts(
+  posts: readonly GroupPost[],
+  today: string,
+  memberId: string,
+): { mine: GroupPost[]; others: GroupPost[] } {
+  const ofToday = posts.filter((post) => post.localDate === today);
+  return {
+    mine: sortNewestFirst(ofToday.filter((post) => post.authorId === memberId)),
+    others: sortNewestFirst(ofToday.filter((post) => post.authorId !== memberId)),
+  };
+}
+
+// Which slots of today the Member has answered with a Theme post.
+export function answeredSlotsOf(
+  posts: readonly GroupPost[],
+  today: string,
+  memberId: string,
+): ThemeSlot[] {
+  const answered = new Set<ThemeSlot>();
+  for (const post of posts) {
+    if (post.authorId !== memberId || post.localDate !== today) continue;
+    const slot = slotOfPost(post);
+    if (slot !== undefined) answered.add(slot);
+  }
+  return themeSlots.filter((slot) => answered.has(slot));
+}
+
+export function hasAnsweredSlot(
+  posts: readonly GroupPost[],
+  today: string,
+  memberId: string,
+  slot: ThemeSlot,
+): boolean {
+  return answeredSlotsOf(posts, today, memberId).includes(slot);
+}
+
+export type SlotStripItem = {
+  answered: boolean;
+  current: boolean;
+  label: string;
+  slot: ThemeSlot;
+};
+
+// The three segments of the strip under the header. They are indicators only.
+export function buildSlotStrip(
+  posts: readonly GroupPost[],
+  today: string,
+  memberId: string,
+  currentSlot: ThemeSlot,
+): SlotStripItem[] {
+  const answered = answeredSlotsOf(posts, today, memberId);
+  return themeSlots.map((slot) => ({
+    answered: answered.includes(slot),
+    current: slot === currentSlot,
+    label: themeSlotLabel(slot),
+    slot,
+  }));
+}
+
+// Group-level only: how many Members have answered this slot's Theme today.
+export function summarizeSlotProgress(
+  posts: readonly GroupPost[],
+  members: readonly GroupMember[],
+  today: string,
+  slot: ThemeSlot,
+): { label: string; memberCount: number; postedCount: number; ratio: number } {
+  const memberIds = new Set(members.map((member) => member.memberId));
+  const posted = new Set<string>();
+  for (const post of posts) {
+    if (
+      post.localDate === today &&
+      slotOfPost(post) === slot &&
+      memberIds.has(post.authorId)
+    ) {
+      posted.add(post.authorId);
+    }
+  }
+  const memberCount = memberIds.size;
+  return {
+    label:
+      memberCount === 0
+        ? 'このテーマの投稿はまだありません'
+        : `${memberCount}人中${posted.size}人がこのテーマに投稿`,
+    memberCount,
+    postedCount: posted.size,
+    ratio: memberCount > 0 ? posted.size / memberCount : 0,
+  };
+}
+
+// "朝・おひるのいろ" for a Theme post, "Other" for the rest. The Theme is the
+// one of the post's own day, not necessarily of the current slot.
+export function postKindLabel(post: GroupPost): string {
+  const slot = slotOfPost(post);
+  if (slot === undefined) return 'Other';
+  return `${themeSlotLabel(slot)}・${themeForSlot(post.localDate, slot).title}`;
+}
+
+// The sentence in the preview that says which kind the post will be.
+export function describeNextPost(slot: ThemeSlot, themeTitle: string, answered: boolean): string {
+  return answered
+    ? 'このテーマには投稿済みなので、Otherとして追加されます。'
+    : `${themeSlotLabel(slot)}のテーマ「${themeTitle}」への投稿になります。`;
+}
+
+// An empty or blank caption is no caption; otherwise the trimmed text, cut to
+// the allowed length by characters rather than by UTF-16 units.
+export function captionForUpload(text: string): string | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return undefined;
+  return Array.from(trimmed).slice(0, captionMaxLength).join('');
+}
+
+export type PosterTitleSize = 'hero' | 'heroMedium' | 'heroSmall' | 'largeTitle';
+
+// The Theme is set large like a poster title; longer Themes step down so the
+// whole word always fits on screen.
+export function posterTitleSize(title: string): PosterTitleSize {
+  const length = Array.from(title).length;
+  if (length <= 4) return 'hero';
+  if (length <= 6) return 'heroMedium';
+  if (length <= 10) return 'heroSmall';
+  return 'largeTitle';
+}

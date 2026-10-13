@@ -2,10 +2,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -21,10 +25,12 @@ import {
   PressableScale,
   Skeleton,
   ui,
+  useReducedMotion,
 } from '../ui/kit';
 import { GroupApiError } from './groupApi';
 import { avatarUriOf, formatMonthDay } from './groupLogic';
 import type { GroupApiErrorCode, GroupMember, GroupPost } from './groupApiMapping';
+import { themeSlotLabel } from './groupThemes';
 
 export function errorCodeOf(error: unknown): GroupApiErrorCode {
   return error instanceof GroupApiError ? error.code : 'UNKNOWN';
@@ -374,12 +380,15 @@ export function PhotoPlaceholder({
 }
 
 // Bold group name with the member avatars when the list is already loaded.
+// With onPressName the name is a button (the Group switcher opens from it).
 export function GroupHeader({
   caption,
   compact = false,
   groupName,
   heading = false,
   members,
+  nameTestID,
+  onPressName,
   urls,
 }: {
   caption?: string;
@@ -388,9 +397,12 @@ export function GroupHeader({
   groupName: string;
   heading?: boolean;
   members?: readonly GroupMember[];
+  nameTestID?: string;
+  onPressName?: () => void;
   // Signed photo URLs, so the Members' icons can be shown.
   urls?: PhotoUrls;
 }) {
+  const titleStyle = compact ? groupStyles.headerTitleCompact : groupStyles.headerTitle;
   return (
     <View style={groupStyles.header}>
       <View style={groupStyles.headerText}>
@@ -399,13 +411,33 @@ export function GroupHeader({
             {caption}
           </Text>
         ) : null}
-        <Text
-          accessibilityRole={heading ? 'header' : undefined}
-          numberOfLines={1}
-          style={compact ? groupStyles.headerTitleCompact : groupStyles.headerTitle}
-        >
-          {groupName}
-        </Text>
+        {onPressName ? (
+          <PressableScale
+            accessibilityHint="ほかのグループにきりかえたり、あたらしいグループをつくったりします。"
+            accessibilityLabel={`グループをきりかえる。いまは${groupName}`}
+            accessibilityRole="button"
+            onPress={onPressName}
+            pressedScale={0.98}
+            style={groupStyles.headerSwitch}
+            testID={nameTestID}
+          >
+            <Text numberOfLines={1} style={[titleStyle, groupStyles.headerSwitchTitle]}>
+              {groupName}
+            </Text>
+            {/* A down chevron: the left chevron turned a quarter. Decoration only. */}
+            <View accessible={false} style={groupStyles.headerChevron}>
+              <Icon color={ui.color.inkMuted} name="back" size={20} />
+            </View>
+          </PressableScale>
+        ) : (
+          <Text
+            accessibilityRole={heading ? 'header' : undefined}
+            numberOfLines={1}
+            style={titleStyle}
+          >
+            {groupName}
+          </Text>
+        )}
       </View>
       {members && members.length > 0 ? (
         <AvatarStack
@@ -421,46 +453,149 @@ export function GroupHeader({
   );
 }
 
-export type GroupTabItem<T extends string> = { icon: IconName; label: string; name: T };
+const layoutTolerance = 1;
 
-export function GroupTabBar<T extends string>({
-  onSelect,
-  selected,
-  tabs,
+export type PagerItem = {
+  // Short name under the dots and the spoken name of the dot.
+  label: string;
+  node: ReactNode;
+  dotTestID: string;
+};
+
+// The app's main pages side by side: swipe sideways (or press a dot) to move.
+// Every page stays mounted, so each keeps its data and its scroll position.
+// `page` is the single source of truth; scrolling reports the page it lands
+// on, and a changed `page` scrolls the pager there.
+export function PagerShell({
+  items,
+  onChange,
+  page,
 }: {
-  onSelect: (name: T) => void;
-  selected: T;
-  tabs: readonly GroupTabItem<T>[];
+  items: readonly PagerItem[];
+  onChange: (index: number) => void;
+  page: number;
 }) {
+  const screen = useWindowDimensions();
+  const reducedMotion = useReducedMotion();
+  const [size, setSize] = useState<{ height: number; width: number } | undefined>();
+  const scrollRef = useRef<ScrollView>(null);
+  const offsetRef = useRef(0);
+  const alignedWidthRef = useRef<number | undefined>(undefined);
+  const width = size?.width ?? screen.width;
+  const height = size?.height ?? screen.height;
+  const lastIndex = items.length - 1;
+
+  useEffect(() => {
+    const view = scrollRef.current;
+    if (!view) return;
+    // The first alignment (coming back from a full-screen route) jumps; a later
+    // page change glides unless the person asked for less motion.
+    const animated =
+      !reducedMotion && alignedWidthRef.current !== undefined && alignedWidthRef.current === width;
+    alignedWidthRef.current = width;
+    // A scroll that is already on its way to this page must not be restarted.
+    if (Math.round(offsetRef.current / width) === page) return;
+    view.scrollTo({ animated, x: page * width, y: 0 });
+  }, [page, reducedMotion, width]);
+
+  const settle = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const x = event.nativeEvent.contentOffset.x;
+    offsetRef.current = x;
+    if (width <= 0) return;
+    const index = Math.min(lastIndex, Math.max(0, Math.round(x / width)));
+    if (index !== page) onChange(index);
+  };
+
+  // Arrow keys move one page; from the last page "next" is the first (Profile
+  // is followed by Today). Typing in a field keeps its own arrow keys.
+  const stepRef = useRef<(delta: number) => void>(() => undefined);
+  useEffect(() => {
+    stepRef.current = (delta) => {
+      onChange((page + delta + items.length) % items.length);
+    };
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      stepRef.current(event.key === 'ArrowRight' ? 1 : -1);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
+
   return (
-    <View style={groupStyles.tabBar}>
-      <View accessibilityRole="tablist" style={groupStyles.tabBarInner}>
-        {tabs.map((tab) => {
-          const active = tab.name === selected;
-          return (
-            <View key={tab.name} style={groupStyles.tabSlot}>
-              <PressableScale
-                accessibilityLabel={tab.label}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                onPress={() => onSelect(tab.name)}
-                pressedScale={0.92}
-                style={groupStyles.tab}
-                testID={`group-tab-${tab.name}`}
-              >
-                <Icon
-                  color={active ? ui.color.ink : ui.color.inkMuted}
-                  name={tab.icon}
-                  size={24}
-                  strokeWidth={active ? 2.4 : 2}
-                />
-                <Text style={[groupStyles.tabLabel, active ? groupStyles.tabLabelSelected : null]}>
-                  {tab.label}
-                </Text>
-              </PressableScale>
-            </View>
+    <View style={groupStyles.pagerRoot} testID="group-pager">
+      <View
+        onLayout={(event) => {
+          const { height: nextHeight, width: nextWidth } = event.nativeEvent.layout;
+          if (nextWidth <= 0 || nextHeight <= 0) return;
+          setSize((previous) =>
+            previous &&
+            Math.abs(previous.width - nextWidth) < layoutTolerance &&
+            Math.abs(previous.height - nextHeight) < layoutTolerance
+              ? previous
+              : { height: nextHeight, width: nextWidth },
           );
-        })}
+        }}
+        style={groupStyles.pagerViewport}
+      >
+        <ScrollView
+          bounces={false}
+          decelerationRate="fast"
+          horizontal
+          onMomentumScrollEnd={settle}
+          onScroll={settle}
+          overScrollMode="never"
+          pagingEnabled
+          ref={scrollRef}
+          scrollEventThrottle={16}
+          showsHorizontalScrollIndicator={false}
+          style={groupStyles.pagerScroll}
+        >
+          {items.map((item) => (
+            <View key={item.dotTestID} style={{ height, width }}>
+              {item.node}
+            </View>
+          ))}
+        </ScrollView>
+      </View>
+      <View style={groupStyles.dotsBar}>
+        <View accessibilityRole="tablist" style={groupStyles.dotsRow}>
+          {items.map((item, index) => {
+            const current = index === page;
+            return (
+              <PressableScale
+                accessibilityLabel={item.label}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: current }}
+                aria-selected={current}
+                key={item.dotTestID}
+                onPress={() => onChange(index)}
+                pressedScale={0.9}
+                style={groupStyles.dotHit}
+                testID={item.dotTestID}
+              >
+                <View style={[groupStyles.dot, current ? groupStyles.dotCurrent : null]} />
+              </PressableScale>
+            );
+          })}
+        </View>
+        {/* The name is written out too, so the position never rests on size alone. */}
+        <Text
+          accessibilityElementsHidden
+          importantForAccessibility="no"
+          style={groupStyles.dotsLabel}
+          testID="group-pager-label"
+        >
+          {items[Math.min(page, lastIndex)]?.label ?? ''}
+        </Text>
       </View>
     </View>
   );
@@ -489,9 +624,15 @@ export function PostTile({
   url: string | undefined;
 }) {
   const kindLabel = post.kind === 'theme' ? 'Theme' : 'Other';
+  // A Theme post of a day with three Themes says which one: 朝 / 昼 / 夜.
+  const slotLabel =
+    post.kind === 'theme' && post.themeSlot !== undefined
+      ? themeSlotLabel(post.themeSlot)
+      : undefined;
   // Nothing is drawn over the photo: the author (or the kind) sits on a line below it.
   const caption = authorName ?? kindLabel;
-  const spokenCaption = authorName ? `${authorName}・${kindLabel}` : kindLabel;
+  const spokenKind = slotLabel ? `${slotLabel}の${kindLabel}` : kindLabel;
+  const spokenCaption = authorName ? `${authorName}・${spokenKind}` : spokenKind;
   const label = `${formatMonthDay(post.localDate)}の写真、${spokenCaption}`;
   const selectable = Boolean(onPress) && !disabled;
   const content: ReactNode = (
@@ -528,6 +669,7 @@ export function PostTile({
           />
         ) : null}
         <Text numberOfLines={1} style={groupStyles.tileCaption}>
+          {slotLabel ? <Text style={groupStyles.tileSlot}>{`${slotLabel} `}</Text> : null}
           {caption}
         </Text>
       </View>
@@ -671,10 +813,6 @@ export const groupStyles = StyleSheet.create({
     ...ui.type.captionStrong,
     color: ui.color.inkMuted,
   },
-  dateTheme: {
-    ...ui.type.bodyStrong,
-    color: ui.color.ink,
-  },
   empty: { alignItems: 'center', marginTop: space.xl, paddingHorizontal: space.md },
   emptyAction: { alignSelf: 'stretch', marginTop: space.md },
   emptyText: {
@@ -737,6 +875,20 @@ export const groupStyles = StyleSheet.create({
     ...ui.type.captionStrong,
     color: ui.color.inkMuted,
   },
+  headerChevron: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-90deg' }],
+  },
+  headerSwitch: {
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    gap: space.xs,
+    maxWidth: '100%',
+    minHeight: 44,
+  },
+  headerSwitchTitle: { flexShrink: 1 },
   headerText: { flex: 1 },
   headerTitle: {
     ...ui.type.largeTitle,
@@ -925,7 +1077,23 @@ export const groupStyles = StyleSheet.create({
     color: ui.color.ink,
     marginTop: space.sm,
   },
+  dot: { backgroundColor: ui.color.inkSoft, borderRadius: 3, height: 6, width: 6 },
+  dotCurrent: { backgroundColor: ui.color.ink, borderRadius: 4, height: 8, width: 8 },
+  dotHit: { alignItems: 'center', height: 44, justifyContent: 'center', width: 44 },
+  // Quiet bar under the pages: dots, then the name of the page they are on.
+  dotsBar: {
+    alignItems: 'center',
+    backgroundColor: ui.color.canvas,
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: 1,
+    paddingBottom: space.xs,
+  },
+  dotsLabel: { ...ui.type.micro, color: ui.color.inkMuted, marginTop: -6 },
+  dotsRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center' },
   pager: { alignItems: 'center', justifyContent: 'space-between' },
+  pagerRoot: { backgroundColor: ui.color.canvas, flex: 1 },
+  pagerScroll: { flex: 1 },
+  pagerViewport: { flex: 1, overflow: 'hidden' },
   photoPlaceholder: { aspectRatio: 3 / 4, width: '100%' },
   photoPlaceholderFill: { borderRadius: ui.radius.photo, flex: 1 },
   preparing: {
@@ -995,6 +1163,23 @@ export const groupStyles = StyleSheet.create({
     marginTop: space.lg,
     paddingTop: space.md,
   },
+  quietLine: {
+    ...ui.type.body,
+    color: ui.color.inkMuted,
+    marginTop: space.sm,
+  },
+  switchCurrent: { alignItems: 'center', flexDirection: 'row', gap: 4 },
+  switchName: { ...ui.type.headline, color: ui.color.ink, flex: 1 },
+  switchNote: { marginTop: space.lg },
+  switchRow: {
+    alignItems: 'center',
+    borderBottomColor: ui.color.hairline,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    gap: space.sm,
+    minHeight: 56,
+    paddingVertical: space.xs,
+  },
   screenIntro: {
     ...ui.type.body,
     color: ui.color.inkMuted,
@@ -1033,34 +1218,6 @@ export const groupStyles = StyleSheet.create({
     marginTop: space.sm,
   },
   youRow: { alignItems: 'center', flexDirection: 'row', gap: space.md },
-  tabBar: {
-    backgroundColor: ui.color.canvas,
-    borderTopColor: ui.color.hairline,
-    borderTopWidth: 1,
-  },
-  tabBarInner: {
-    alignSelf: 'center',
-    flexDirection: 'row',
-    justifyContent: 'center',
-    maxWidth: 520,
-    width: '100%',
-  },
-  tab: {
-    alignItems: 'center',
-    gap: 3,
-    justifyContent: 'center',
-    minHeight: 56,
-    paddingBottom: 6,
-    paddingTop: 7,
-  },
-  tabLabel: {
-    ...ui.type.micro,
-    color: ui.color.inkMuted,
-  },
-  tabLabelSelected: { color: ui.color.ink, fontWeight: '800' },
-  tabMark: { borderRadius: 2, height: 3, marginTop: space.xs, width: 28 },
-  tabMarkSelected: { backgroundColor: demoColor.actionPrimary },
-  tabSlot: { flex: 1 },
   // A photo tile: the photo alone, the author on a line under it.
   tile: { padding: 4, width: '33.3333%' },
   tileBadge: {
@@ -1127,6 +1284,7 @@ export const groupStyles = StyleSheet.create({
     width: 24,
   },
   tileSelected: {},
+  tileSlot: { ...ui.type.captionStrong, color: ui.color.ink },
   // ZINE rows are separated by hairlines.
   zineCard: {
     alignItems: 'center',
