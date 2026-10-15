@@ -8,6 +8,7 @@ import {
   createPageDoodleLayer,
   validateDoodleStroke,
   type DoodleStroke,
+  type InkColor,
 } from '../doodle/strokeSchema.ts';
 import {
   createEmptyPageDecorationSnapshot,
@@ -85,6 +86,7 @@ export type LocalDoodleHistoryAction =
   | { placementId: string; type: 'rotate-bundled-sticker'; direction: 'left' | 'right' }
   | { placementId: string; type: 'move-bundled-sticker-z-order'; direction: 'backward' | 'forward' }
   | { placementId: string; type: 'remove-bundled-sticker' }
+  | { ink: InkColor; placementId: string; type: 'set-bundled-sticker-ink' }
   // The look of the Page; undefined takes it away. One Undo step.
   | { design: PageDesign | undefined; type: 'set-design' }
   | { requestId: string; type: 'start-local-save' }
@@ -195,6 +197,12 @@ export function reduceLocalDoodleHistory(
       return moveBundledStickerZOrder(state, action.placementId, action.direction);
     case 'remove-bundled-sticker':
       return removeBundledSticker(state, action.placementId);
+    case 'set-bundled-sticker-ink':
+      return updateBundledStickerPlacement(state, action.placementId, (placement) =>
+        placement.ink === action.ink || (placement.ink === undefined && action.ink === 'black')
+          ? undefined
+          : { ...placement, ink: action.ink },
+      );
     case 'set-design':
       return setDesign(state, action.design);
     case 'start-local-save':
@@ -618,7 +626,8 @@ function sameSnapshot(left: DoodleSnapshot, right: DoodleSnapshot) {
       const other = right.bundledStickerPlacements[index];
       return placement.placementId === other?.placementId && placement.stickerId === other.stickerId &&
         placement.x === other.x && placement.y === other.y && placement.scale === other.scale &&
-        placement.rotationDegrees === other.rotationDegrees && placement.zOrder === other.zOrder;
+        placement.rotationDegrees === other.rotationDegrees && placement.zOrder === other.zOrder &&
+        placement.ink === other.ink && placement.text === other.text;
     })
   );
 }

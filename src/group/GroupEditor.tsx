@@ -19,7 +19,7 @@ import {
   demoStyles,
   fittedCanvasWidth,
 } from '../demo/demoUi';
-import { createLocalDoodleStrokeId, type DoodlePoint } from '../doodle/strokeSchema';
+import { createLocalDoodleStrokeId, type DoodlePoint, type InkColor } from '../doodle/strokeSchema';
 import {
   createLocalDoodleHistoryState,
   reduceLocalDoodleHistory,
@@ -33,10 +33,15 @@ import {
   type PageDesign,
 } from '../stickers/pageDesign';
 import {
-  bundledStickerCatalog,
+  cleanHandText,
   createLocalBundledStickerPlacementId,
   createPageDecorationSnapshot,
+  findBundledStickerDefinition,
+  handTextMaxLength,
+  handTextStickerId,
+  isInkedSticker,
   provisionalStickerPlacement,
+  stickerTrayIds,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
@@ -196,6 +201,10 @@ function PageSession({
   // ones another session already saved.
   const [sessionId] = useState(createEditorSessionId);
   const [selectedPlacementId, setSelectedPlacementId] = useState<string | undefined>();
+  // The ink chosen in this visit; until then, the Page's own.
+  const [inkChoice, setInkChoice] = useState<InkColor | undefined>();
+  // Handwritten words being typed, before they are placed.
+  const [wordsDraft, setWordsDraft] = useState<string | undefined>();
   const [retrying, setRetrying] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
 
@@ -437,10 +446,10 @@ function PageSession({
       (highest, stroke) => Math.max(highest, stroke.createdOrder + 1),
       0,
     );
-    applyActions([{ stroke: { createdOrder, points, strokeId }, type: 'complete-stroke' }]);
+    applyActions([{ stroke: { createdOrder, ink, points, strokeId }, type: 'complete-stroke' }]);
   };
 
-  const handlePlaceSticker = (stickerId: string) => {
+  const handlePlaceSticker = (stickerId: string, text?: string) => {
     const present = viewRef.current?.history.present;
     if (!present) return;
     const placementId = createLocalBundledStickerPlacementId(sessionId, sequenceRef.current);
@@ -451,10 +460,12 @@ function PageSession({
       { type: 'finish-drawing' },
       {
         placement: {
+          ...(isInkedSticker(stickerId) ? { ink } : {}),
           placementId,
           rotationDegrees: 0,
           scale: provisionalStickerPlacement.initialScale,
           stickerId,
+          ...(text === undefined ? {} : { text }),
           // Each new Sticker lands a little further along so none hides another.
           x: provisionalStickerPlacement.initialX + (((present.bundledStickerPlacements.length + 2) % 5) - 2) * 0.07,
           y: provisionalStickerPlacement.initialY + (((present.bundledStickerPlacements.length + 1) % 3) - 1) * 0.07,
@@ -464,6 +475,22 @@ function PageSession({
       },
     ]);
     setSelectedPlacementId(placementId);
+  };
+
+  const placeWords = () => {
+    const text = cleanHandText(wordsDraft ?? '');
+    if (!text) return;
+    handlePlaceSticker(handTextStickerId, text);
+    setWordsDraft(undefined);
+  };
+
+  // One switch for the pen, new Stickers and words, and the selected one.
+  const switchInk = () => {
+    const next: InkColor = ink === 'black' ? 'white' : 'black';
+    setInkChoice(next);
+    if (selectedPlacement && isInkedSticker(selectedPlacement.stickerId)) {
+      applyIdle({ ink: next, placementId: selectedPlacement.placementId, type: 'set-bundled-sticker-ink' });
+    }
   };
 
   const retry = () => {
@@ -505,6 +532,7 @@ function PageSession({
   const selectedPlacement = snapshot.bundledStickerPlacements.find(
     (placement) => placement.placementId === selectedPlacementId,
   );
+  const ink: InkColor = inkChoice ?? (snapshot.design?.ink === 'black' ? 'black' : 'white');
   const statusText = sync.saving
     ? '保存しています'
     : hasUnsaved
@@ -543,6 +571,7 @@ function PageSession({
                     : '編集できません。'
                 }`}
                 drawing={drawing}
+                drawingInk={ink}
                 onCompleteStroke={canEdit ? handleCompleteStroke : undefined}
                 onChangePlacement={
                   canEdit
@@ -608,12 +637,14 @@ function PageSession({
                     ? 'ペンをオフにして、画面をスクロールできるようにします。'
                     : '写真の上に指やマウスで線を描けるようにします。'
                 }
-                label={drawing ? '描きおわる' : 'ペンで描く'}
+                // Short, so the ink switch and three buttons fit beside it on a small phone.
+                label="ペン"
                 onPress={() => applyActions([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])}
                 icon="pen"
                 selected={drawing}
                 testID="group-editor-pen"
               />
+              <InkSwitch ink={ink} onPress={switchInk} />
               <View style={demoStyles.dockSpacer} />
               <DemoIconButton
                 disabled={history.past.length === 0}
@@ -639,7 +670,36 @@ function PageSession({
               />
             </View>
 
-            {selectedPlacement ? (
+            {wordsDraft !== undefined && !selectedPlacement ? (
+              <View style={styles.wordsRow} testID="group-editor-words">
+                <TextInput
+                  accessibilityLabel="手書きで置くことば"
+                  autoFocus
+                  maxLength={handTextMaxLength}
+                  onChangeText={setWordsDraft}
+                  onSubmitEditing={placeWords}
+                  placeholder="ことばを入れる"
+                  placeholderTextColor={ui.color.inkSoft}
+                  returnKeyType="done"
+                  style={[styles.headlineInput, styles.wordsInput]}
+                  testID="group-editor-words-input"
+                  value={wordsDraft}
+                />
+                <DemoButton
+                  disabled={cleanHandText(wordsDraft).length === 0}
+                  label="置く"
+                  onPress={placeWords}
+                  testID="group-editor-words-place"
+                  variant="primary"
+                />
+                <DemoButton
+                  label="やめる"
+                  onPress={() => setWordsDraft(undefined)}
+                  testID="group-editor-words-cancel"
+                  variant="quiet"
+                />
+              </View>
+            ) : selectedPlacement ? (
               <View style={demoStyles.dockStickerControls} testID="group-editor-sticker-controls">
                 <DemoButton
                   label="完了"
@@ -699,20 +759,40 @@ function PageSession({
                 showsHorizontalScrollIndicator={false}
                 testID="group-editor-sticker-tray"
               >
-                {bundledStickerCatalog.map((definition) => (
-                  <PressableScale
-                    accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
-                    accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
-                    accessibilityRole="button"
-                    key={definition.stickerId}
-                    onPress={() => handlePlaceSticker(definition.stickerId)}
-                    pressedScale={0.88}
-                    style={demoStyles.dockStickerTile}
-                    testID={`group-editor-place-${definition.graphicKey}`}
-                  >
-                    <StickerPreview graphicKey={definition.graphicKey} size={40} />
-                  </PressableScale>
-                ))}
+                <PressableScale
+                  accessibilityHint="入れたことばを手書きの文字で置きます。"
+                  accessibilityLabel="手書きの文字を置く"
+                  accessibilityRole="button"
+                  onPress={() => {
+                    applyActions([{ type: 'finish-drawing' }]);
+                    setWordsDraft('');
+                  }}
+                  pressedScale={0.88}
+                  style={[demoStyles.dockStickerTile, inkTile(ink)]}
+                  testID="group-editor-words-open"
+                >
+                  <Text style={[styles.wordsTile, { color: ink === 'black' ? '#111111' : '#FFFFFF' }]}>
+                    文字
+                  </Text>
+                </PressableScale>
+                {stickerTrayIds.map((stickerId) => {
+                  const definition = findBundledStickerDefinition(stickerId);
+                  if (!definition) return null;
+                  return (
+                    <PressableScale
+                      accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
+                      accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
+                      accessibilityRole="button"
+                      key={stickerId}
+                      onPress={() => handlePlaceSticker(stickerId)}
+                      pressedScale={0.88}
+                      style={[demoStyles.dockStickerTile, inkTile(ink)]}
+                      testID={`group-editor-place-${definition.graphicKey}`}
+                    >
+                      <StickerPreview graphicKey={definition.graphicKey} ink={ink} size={40} />
+                    </PressableScale>
+                  );
+                })}
               </ScrollView>
             )}
 
@@ -729,6 +809,28 @@ function PageSession({
         </View>
       ) : null}
     </View>
+  );
+}
+
+// Black ink is shown on a paper-coloured tile, white ink on a dark one.
+function inkTile(ink: InkColor) {
+  return ink === 'black' ? styles.paperTile : null;
+}
+
+// The ink of the pen, new Stickers and words: one tap swaps black and white.
+function InkSwitch({ ink, onPress }: { ink: InkColor; onPress: () => void }) {
+  return (
+    <PressableScale
+      accessibilityHint="黒と白を切りかえます。選んでいるStickerや文字の色も変わります。"
+      accessibilityLabel={`インクの色：${ink === 'black' ? '黒' : '白'}`}
+      accessibilityRole="button"
+      onPress={onPress}
+      pressedScale={0.9}
+      style={styles.inkSwitch}
+      testID="group-editor-ink"
+    >
+      <View style={[styles.inkDot, ink === 'black' ? styles.inkDotBlack : styles.inkDotWhite]} />
+    </PressableScale>
   );
 }
 
@@ -1219,10 +1321,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
   },
+  inkDot: { borderRadius: 11, height: 22, width: 22 },
+  inkDotBlack: { backgroundColor: '#111111' },
+  inkDotWhite: { backgroundColor: '#FFFFFF', borderColor: '#111111', borderWidth: 2 },
+  inkSwitch: {
+    alignItems: 'center',
+    borderColor: ui.color.hairline,
+    borderRadius: 22,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  paperTile: { backgroundColor: '#F2EFE8' },
   root: { backgroundColor: ui.color.canvas, flex: 1 },
   segments: { marginBottom: space.md, marginTop: space.md },
   status: { color: demoColor.textSecondary, marginTop: space.sm },
   // The title is edited in place: same type as plain text, a hairline marks it.
+  wordsInput: { flex: 1, marginTop: 0, minWidth: 0 },
+  wordsRow: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
+  wordsTile: { fontFamily: 'ZineHand', fontSize: 20 },
   titleInput: {
     borderBottomColor: demoColor.hairline,
     borderBottomWidth: 1,

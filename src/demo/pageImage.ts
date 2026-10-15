@@ -8,7 +8,8 @@ import {
   type DesignTextBox,
   type PageDesignText,
 } from '../stickers/pageDesign.ts';
-import { stickerGraphics, type StickerGraphicPart } from '../stickers/stickerGraphics.ts';
+import { inkColorValues, resolveStickerParts, type StickerDrawPart } from '../stickers/stickerGraphics.ts';
+import { handFontFamily, measureHandText, type HandTextBox } from '../stickers/handText.ts';
 import {
   findBundledStickerDefinition,
   type PageDecorationSnapshot,
@@ -29,16 +30,18 @@ export const pageStyle = Object.freeze({
 
 export type PagePen = { color: string; outline: boolean; width: number };
 
-// The pen a Page is drawn with: white with a dark outline so that it shows on
-// any photo, or plain black ink when the Page's design asks for it.
-export function pagePen(ink: 'black' | undefined): PagePen {
+// The pen a line is drawn with: white with a dark outline so that it shows on
+// any photo, or plain black ink. A line without its own ink uses the Page's.
+export function pagePen(ink: 'black' | 'white' | undefined): PagePen {
   return ink === 'black'
     ? { color: '#111111', outline: false, width: 3 }
     : { color: pageStyle.penColor, outline: true, width: pageStyle.penWidth };
 }
 
 export type PageImageSticker = {
-  parts: readonly StickerGraphicPart[];
+  parts: readonly StickerDrawPart[];
+  // Handwritten words, drawn with the handwriting typeface.
+  text?: { box: HandTextBox; color: string; outline: boolean; value: string };
   rotationDegrees: number;
   // Multiplier from the 100 unit artwork box to output pixels.
   scale: number;
@@ -58,7 +61,7 @@ export type PageImagePlan = {
   photo: { height: number; mono: boolean; width: number; x: number; y: number };
   texts: readonly PageImageText[];
   stickers: readonly PageImageSticker[];
-  strokePaths: readonly string[];
+  strokes: readonly { d: string; pen: PagePen }[];
   width: number;
 };
 
@@ -69,11 +72,15 @@ export function buildPageImagePlan(
 ): PageImagePlan | undefined {
   if (!Number.isFinite(width) || width <= 0) return undefined;
   const height = Math.round(width / pageStyle.aspectRatio);
-  const strokePaths = snapshot.doodleLayer.strokes
+  const pageInk = snapshot.design?.ink;
+  const strokes = snapshot.doodleLayer.strokes
     .slice()
     .sort((left, right) => left.createdOrder - right.createdOrder)
-    .map((stroke) => pointsToSmoothSvgPath(stroke.points, width, height))
-    .filter((path) => path.length > 0);
+    .map((stroke) => ({
+      d: pointsToSmoothSvgPath(stroke.points, width, height),
+      pen: pagePen(stroke.ink ?? pageInk),
+    }))
+    .filter((stroke) => stroke.d.length > 0);
   const unit = (Math.min(width, height) * pageStyle.stickerSizeRatio) / 100;
   const stickers: PageImageSticker[] = [];
   const ordered = snapshot.bundledStickerPlacements
@@ -85,10 +92,22 @@ export function buildPageImagePlan(
   for (const placement of ordered) {
     const definition = findBundledStickerDefinition(placement.stickerId);
     if (!definition) continue;
+    const ink = placement.ink ?? 'black';
     stickers.push({
-      parts: stickerGraphics[definition.graphicKey],
+      parts: resolveStickerParts(definition.graphicKey, ink),
       rotationDegrees: placement.rotationDegrees,
-      scale: placement.scale * unit,
+      // The words are measured in output pixels, so they are not scaled again.
+      scale: placement.text === undefined ? placement.scale * unit : 1,
+      ...(placement.text === undefined
+        ? {}
+        : {
+            text: {
+              box: measureHandText(placement.text, placement.scale, width),
+              color: inkColorValues[ink],
+              outline: ink === 'white',
+              value: placement.text,
+            },
+          }),
       x: placement.x * width,
       y: placement.y * height,
     });
@@ -116,7 +135,7 @@ export function buildPageImagePlan(
     ...(design ? { paper: designColors[design.paper] } : {}),
     photo,
     stickers,
-    strokePaths,
+    strokes,
     texts,
     width,
   };
@@ -181,6 +200,12 @@ export async function renderPageImage(
   if (!context) return undefined;
 
   const image = await loadImage(photoUri);
+  // The handwriting typeface loads on first use; wait for it so the image
+  // does not fall back to a plain one.
+  const words = plan.stickers.flatMap((sticker) => (sticker.text ? [sticker.text.value] : []));
+  if (words.length > 0 && document.fonts?.load) {
+    await document.fonts.load(`40px ${handFontFamily}`, words.join('')).catch(() => undefined);
+  }
   const source = coverSourceRect(
     image.naturalWidth,
     image.naturalHeight,
@@ -237,15 +262,15 @@ export async function renderPageImage(
 
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  for (const d of plan.strokePaths) {
-    const path = new Path2D(d);
-    if (plan.pen.outline) {
+  for (const stroke of plan.strokes) {
+    const path = new Path2D(stroke.d);
+    if (stroke.pen.outline) {
       context.strokeStyle = pageStyle.outlineColor;
       context.lineWidth = pageStyle.outlineWidth * plan.lineScale;
       context.stroke(path);
     }
-    context.strokeStyle = plan.pen.color;
-    context.lineWidth = plan.pen.width * plan.lineScale;
+    context.strokeStyle = stroke.pen.color;
+    context.lineWidth = stroke.pen.width * plan.lineScale;
     context.stroke(path);
   }
 
@@ -254,14 +279,22 @@ export async function renderPageImage(
     context.translate(sticker.x, sticker.y);
     context.rotate((sticker.rotationDegrees * Math.PI) / 180);
     context.scale(sticker.scale, sticker.scale);
-    for (const part of sticker.parts) {
-      const lineArt = part.fill === 'none';
-      context.strokeStyle = lineArt ? pageStyle.outlineColor : '#FFFFFF';
-      context.lineWidth = lineArt ? (part.strokeWidth ?? 0) + 5 : pageStyle.stickerBorderWidth;
-      context.stroke(new Path2D(part.d));
+    if (sticker.text) {
+      const { box, color, outline, value } = sticker.text;
+      context.font = `${box.fontSize}px ${handFontFamily}`;
+      context.textAlign = 'center';
+      context.textBaseline = 'alphabetic';
+      if (outline) {
+        context.strokeStyle = pageStyle.outlineColor;
+        context.lineWidth = box.fontSize * 0.14;
+        context.strokeText(value, 0, box.baselineOffset);
+      }
+      context.fillStyle = color;
+      context.fillText(value, 0, box.baselineOffset);
     }
     for (const part of sticker.parts) {
       const path = new Path2D(part.d);
+      context.globalAlpha = part.opacity ?? 1;
       if (part.fill !== 'none') {
         context.fillStyle = part.fill;
         context.fill(path);
@@ -272,6 +305,7 @@ export async function renderPageImage(
         context.stroke(path);
       }
     }
+    context.globalAlpha = 1;
     context.restore();
   }
 

@@ -212,6 +212,16 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Hand tools in the Editor and a new Sticker set (written 2026-10-15 by the machine clock, after the entries below; implemented by Claude Code at the Product Owner's direction "not as a style: make the handwriting usable as editing tools, and renew the Stickers to match"):
+
+- Ink: a stroke may carry `ink: 'black' | 'white'` (`src/doodle/strokeSchema.ts`); without it the Page's ink applies as before. The Group Editor has one ink switch (`group-editor-ink`) for the pen, new Stickers, words, and the selected Sticker (`set-bundled-sticker-ink`, one Undo step). The pen button is now labelled 「ペン」 so the switch fits at 360 px.
+- Handwritten words: a placement of `bundled-hand-text-v1` carries `text` (cleaned, at most 40 characters) and moves, scales, turns and is removed like any Sticker. They are set in the `ZineHand` face declared in `public/index.html`: Architects Daughter for Latin (14 KB) and a Yomogi subset with kana and JIS level 1 kanji (757 KB), both SIL OFL, files and licences in `public/fonts/`. Characters outside the subset use the phone's own typeface. The saved image waits for the face before drawing.
+- Stickers: twelve hand-drawn marks in the placement's ink (arrow, ring, wave, cross, scribble, star, heart, !!, check, asterisk, corners) and a translucent tape strip. The tray offers only these; the older coloured set stays in the catalog so existing Pages still draw. The solo demo tray shows the same set in white.
+- No migration: `save_page` checks neither stroke nor placement keys. A copy of the app older than this change refuses Pages that use the new keys until it reloads.
+- This goes past the β Editor range in `AGENTS.md` (fixed pen, no palette, fixed provisional Sticker set) on the Product Owner's explicit request. `AGENTS.md` was not changed; no DEC was written.
+- Verified: unit tests 386 pass (new `tests/hand-tools.test.mjs`), typecheck, lint. The group-preview build was driven in headless Chrome at 360 and 390 px: white and black lines, words in Latin and Japanese, ink switch on a selected placement, four new Stickers; both font files reported loaded; no console errors. The saved-image code drew words, tape and both inks over the real ZINE photos.
+- Not verified: no real phone (touch on iOS, font loading on a slow network, the words entry with the iOS keyboard). The single-device demo editor was not driven.
+
 Black ink and the hand-made ZINE look (written 2026-10-14 by the machine clock, after the entries below; implemented by Claude Code after the Product Owner's Telegram feedback that the heavy red type was not the wanted look and a reference of black-and-white photos, white space and handwriting):
 
 - `PageDesign` has an optional `ink: 'black'` (`src/stickers/pageDesign.ts`). A Page with it is drawn with a black pen, 3 units wide, without the dark outline (`pagePen` in `src/demo/pageImage.ts`, used by the on-screen canvas and the saved image). The "モノクロ" style sets it on its white-paper Pages. No migration: `save_page` does not restrict the keys inside `design`. A copy of the app older than commit `931bde5` rejects a design that has `ink`.

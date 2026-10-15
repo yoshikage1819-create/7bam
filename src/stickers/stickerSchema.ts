@@ -1,6 +1,8 @@
 import {
   createEmptyPageDoodleLayer,
+  isInkColor,
   validatePageDoodleLayer,
+  type InkColor,
   type PageDoodleLayer,
 } from '../doodle/strokeSchema.ts';
 import { createPageDesign, validatePageDesign, type PageDesign } from './pageDesign.ts';
@@ -19,6 +21,21 @@ export const bundledStickerGraphicKeys = [
   'arrow-v1',
   'bubble-v1',
   'cloud-v1',
+  // Hand-drawn marks, drawn in the placement's ink.
+  'hand-arrow-v1',
+  'hand-ring-v1',
+  'hand-underline-v1',
+  'hand-cross-v1',
+  'hand-scribble-v1',
+  'hand-star-v1',
+  'hand-heart-v1',
+  'hand-bang-v1',
+  'hand-check-v1',
+  'hand-asterisk-v1',
+  'hand-corner-v1',
+  'tape-v1',
+  // Handwritten words: the placement carries the text.
+  'hand-text-v1',
 ] as const;
 export type BundledStickerGraphicKey = (typeof bundledStickerGraphicKeys)[number];
 
@@ -30,14 +47,21 @@ export type BundledStickerDefinition = {
 };
 
 export type BundledStickerPlacement = {
+  // Hand-drawn marks and words only; left out, they are drawn in black.
+  ink?: InkColor;
   placementId: string;
   rotationDegrees: number;
   scale: number;
   stickerId: string;
+  // The handwritten words, for the hand-text Sticker only.
+  text?: string;
   x: number;
   y: number;
   zOrder: number;
 };
+
+export const handTextStickerId = 'bundled-hand-text-v1';
+export const handTextMaxLength = 40;
 
 export type PageDecorationSnapshot = {
   bundledStickerPlacements: readonly BundledStickerPlacement[];
@@ -125,7 +149,51 @@ export const bundledStickerCatalog = Object.freeze([
     sourceKind: bundledStickerSourceKind,
     stickerId: 'bundled-provisional-cloud-v1',
   }),
+  ...(
+    [
+      ['hand-arrow-v1', 'Hand arrow'],
+      ['hand-ring-v1', 'Hand ring'],
+      ['hand-underline-v1', 'Hand underline'],
+      ['hand-cross-v1', 'Hand cross'],
+      ['hand-scribble-v1', 'Hand scribble'],
+      ['hand-star-v1', 'Hand star'],
+      ['hand-heart-v1', 'Hand heart'],
+      ['hand-bang-v1', 'Hand exclamation'],
+      ['hand-check-v1', 'Hand check'],
+      ['hand-asterisk-v1', 'Hand asterisk'],
+      ['hand-corner-v1', 'Hand corner'],
+      ['tape-v1', 'Tape'],
+      ['hand-text-v1', 'Handwritten words'],
+    ] as const
+  ).map(([graphicKey, label]) =>
+    Object.freeze({
+      graphicKey,
+      label,
+      sourceKind: bundledStickerSourceKind,
+      stickerId: `bundled-${graphicKey}`,
+    }),
+  ),
 ] satisfies readonly BundledStickerDefinition[]);
+
+// What the Editor offers, in order. The older colourful set stays in the
+// catalog so Pages that use it still draw, but is no longer offered.
+export const stickerTrayIds: readonly string[] = Object.freeze(
+  bundledStickerCatalog
+    .filter((definition) => definition.graphicKey.startsWith('hand-') || definition.graphicKey === 'tape-v1')
+    .filter((definition) => definition.stickerId !== handTextStickerId)
+    .map((definition) => definition.stickerId),
+);
+
+// Inked Stickers are the hand-drawn ones and the words; tape and the older
+// set have their own colours.
+export function isInkedSticker(stickerId: string) {
+  const key = findBundledStickerDefinition(stickerId)?.graphicKey;
+  return key !== undefined && key.startsWith('hand-');
+}
+
+export function cleanHandText(value: string) {
+  return [...value.replace(/\s+/g, ' ').trim()].slice(0, handTextMaxLength).join('');
+}
 
 const localIdPattern = /^local-bundled-sticker-placement-[a-z0-9-]+$/;
 
@@ -201,7 +269,15 @@ export function validateBundledStickerDefinition(value: unknown): value is Bundl
 }
 
 export function validateBundledStickerPlacement(value: unknown): value is BundledStickerPlacement {
-  if (!isExactObject(value, ['placementId', 'rotationDegrees', 'scale', 'stickerId', 'x', 'y', 'zOrder'])) return false;
+  const keys = ['placementId', 'rotationDegrees', 'scale', 'stickerId', 'x', 'y', 'zOrder'];
+  const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  if (record.ink !== undefined) keys.push('ink');
+  if (record.text !== undefined) keys.push('text');
+  if (!isExactObject(value, keys)) return false;
+  const isText = value.stickerId === handTextStickerId;
+  if (value.ink !== undefined && (!isInkColor(value.ink) || typeof value.stickerId !== 'string' || !isInkedSticker(value.stickerId))) return false;
+  if (isText !== (value.text !== undefined)) return false;
+  if (isText && (typeof value.text !== 'string' || value.text !== cleanHandText(value.text) || value.text.length === 0)) return false;
   return typeof value.placementId === 'string' && localIdPattern.test(value.placementId) &&
     typeof value.stickerId === 'string' && Boolean(findBundledStickerDefinition(value.stickerId)) &&
     isNormalizedCoordinate(value.x) && isNormalizedCoordinate(value.y) &&

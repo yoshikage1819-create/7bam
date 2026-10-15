@@ -22,8 +22,10 @@ import {
   type LocalDoodleHistoryState,
 } from '../mocks/doodleHistory';
 import {
-  bundledStickerCatalog,
   createLocalBundledStickerPlacementId,
+  findBundledStickerDefinition,
+  isInkedSticker,
+  stickerTrayIds,
   provisionalStickerPlacement,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
@@ -150,6 +152,8 @@ export function DemoEditor({
           rotationDegrees: 0,
           scale: provisionalStickerPlacement.initialScale,
           stickerId,
+          // Photos fill the Page here, so marks are white with a dark edge.
+          ...(isInkedSticker(stickerId) ? { ink: 'white' as const } : {}),
           // Each new Sticker lands a little further along so none hides another.
           x: provisionalStickerPlacement.initialX + (((snapshot.bundledStickerPlacements.length + 2) % 5) - 2) * 0.07,
           y: provisionalStickerPlacement.initialY + (((snapshot.bundledStickerPlacements.length + 1) % 3) - 1) * 0.07,
@@ -392,20 +396,24 @@ export function DemoEditor({
               showsHorizontalScrollIndicator={false}
               testID="demo-editor-sticker-tray"
             >
-              {bundledStickerCatalog.map((definition) => (
-                <PressableScale
-                  accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
-                  accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
-                  accessibilityRole="button"
-                  key={definition.stickerId}
-                  onPress={() => handlePlaceSticker(definition.stickerId)}
-                  pressedScale={0.88}
-                  style={demoStyles.dockStickerTile}
-                  testID={`demo-editor-place-${definition.graphicKey}`}
-                >
-                  <StickerPreview graphicKey={definition.graphicKey} size={40} />
-                </PressableScale>
-              ))}
+              {stickerTrayIds.map((stickerId) => {
+                const definition = findBundledStickerDefinition(stickerId);
+                if (!definition) return null;
+                return (
+                  <PressableScale
+                    accessibilityHint="ページのまんなかに置きます。置いたあと、指で動かせます。"
+                    accessibilityLabel={`${stickerDisplayNames[definition.graphicKey]}のStickerを置く`}
+                    accessibilityRole="button"
+                    key={stickerId}
+                    onPress={() => handlePlaceSticker(stickerId)}
+                    pressedScale={0.88}
+                    style={demoStyles.dockStickerTile}
+                    testID={`demo-editor-place-${definition.graphicKey}`}
+                  >
+                    <StickerPreview graphicKey={definition.graphicKey} ink="white" size={40} />
+                  </PressableScale>
+                );
+              })}
             </ScrollView>
           )}
 

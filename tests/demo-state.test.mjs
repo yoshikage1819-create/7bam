@@ -331,7 +331,7 @@ test('a saved Page image plan paints lines in creation order and Stickers in z-o
   assert.equal(plan.stickers[0].y, 720);
   assert.equal(plan.stickers[0].rotationDegrees, 30);
   assert.ok(Math.abs(plan.stickers[0].scale - (2 * 1080 * 0.22) / 100) < 1e-9);
-  assert.deepEqual(plan.strokePaths, []);
+  assert.deepEqual(plan.strokes, []);
   assert.equal(buildPageImagePlan(snapshot, 0), undefined);
 
   assert.deepEqual(coverSourceRect(4000, 3000, 1080, 1440), { height: 3000, width: 2250, x: 875, y: 0 });

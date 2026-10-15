@@ -9,9 +9,19 @@ export type DoodlePoint = {
   y: number;
 };
 
+// The two inks of the pen. A stroke without one is drawn in the Page's own
+// ink (black on a white-paper design, otherwise white).
+export const inkColors = ['black', 'white'] as const;
+export type InkColor = (typeof inkColors)[number];
+
+export function isInkColor(value: unknown): value is InkColor {
+  return value === 'black' || value === 'white';
+}
+
 export type DoodleStroke = {
   strokeId: string;
   createdOrder: number;
+  ink?: InkColor;
   points: readonly DoodlePoint[];
 };
 
@@ -70,6 +80,7 @@ export function toImmutableDoodleStroke(value: unknown): DoodleStroke | undefine
   }
   return Object.freeze({
     createdOrder: value.createdOrder,
+    ...(value.ink === undefined ? {} : { ink: value.ink }),
     points: Object.freeze(
       value.points.map((point) => Object.freeze({ ...point })),
     ),
@@ -109,7 +120,10 @@ export function validatePageDoodleLayer(
 }
 
 export function validateDoodleStroke(value: unknown): value is DoodleStroke {
-  if (!hasExactKeys(value, strokeKeys)) return false;
+  const withInk =
+    typeof value === 'object' && value !== null && (value as { ink?: unknown }).ink !== undefined;
+  if (!hasExactKeys(value, withInk ? [...strokeKeys, 'ink'] : strokeKeys)) return false;
+  if (withInk && !isInkColor((value as { ink?: unknown }).ink)) return false;
   if (typeof value.strokeId !== 'string' || !localStrokeIdPattern.test(value.strokeId)) return false;
   if (
     typeof value.createdOrder !== 'number' ||

@@ -11,7 +11,7 @@ import {
 import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { compactStrokePoints } from '../doodle/compactStroke';
-import { normalizePagePoint, type DoodlePoint } from '../doodle/strokeSchema';
+import { normalizePagePoint, type DoodlePoint, type InkColor } from '../doodle/strokeSchema';
 import { pointsToSmoothSvgPath } from '../doodle/svgPath';
 import {
   designColors,
@@ -21,7 +21,8 @@ import {
   monoCssFilter,
   type PageDesignText,
 } from '../stickers/pageDesign';
-import { stickerGraphics } from '../stickers/stickerGraphics';
+import { inkColorValues, resolveStickerParts } from '../stickers/stickerGraphics';
+import { handFontFamily, measureHandText } from '../stickers/handText';
 import {
   findBundledStickerDefinition,
   normalizeRotationDegrees,
@@ -37,6 +38,8 @@ import { pagePen, pageStyle, type PagePen } from './pageImage';
 type DemoPageCanvasProps = {
   accessibilityLabel: string;
   drawing?: boolean;
+  // The ink of the line being drawn; left out, the Page's own ink.
+  drawingInk?: InkColor;
   onCompleteStroke?: (points: readonly DoodlePoint[]) => void;
   // Called once when a Sticker drag or two-finger pinch ends.
   onChangePlacement?: (placementId: string, transform: PlacementTransform) => void;
@@ -49,8 +52,7 @@ type DemoPageCanvasProps = {
 
 // The fixed pen and stickers are drawn light-on-dark-outline so they stay
 // readable on any photo without offering a color choice.
-const { outlineColor, outlineWidth, penColor, stickerBorderWidth, stickerSizeRatio } =
-  pageStyle;
+const { outlineColor, outlineWidth, penColor, stickerSizeRatio } = pageStyle;
 const drawWidth = pageStyle.referenceWidth;
 const drawHeight = pageStyle.referenceWidth / pageStyle.aspectRatio;
 const tapSelectRadius = 0.14;
@@ -59,6 +61,7 @@ const tapMovementLimit = 0.02;
 export function DemoPageCanvas({
   accessibilityLabel,
   drawing = false,
+  drawingInk,
   onCompleteStroke,
   onChangePlacement,
   onSelectPlacement,
@@ -259,13 +262,14 @@ export function DemoPageCanvas({
     () =>
       snapshot.doodleLayer.strokes.map((stroke) => ({
         d: pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight),
+        pen: pagePen(stroke.ink ?? snapshot.design?.ink),
         strokeId: stroke.strokeId,
       })),
-    [snapshot.doodleLayer.strokes],
+    [snapshot.doodleLayer.strokes, snapshot.design?.ink],
   );
   const activePath = pointsToSmoothSvgPath(activePoints, drawWidth, drawHeight);
   const design = snapshot.design;
-  const pen = pagePen(design?.ink);
+  const activePen = pagePen(drawingInk ?? design?.ink);
   // With a design the photo sits in its frame on the paper; without one it
   // fills the Page as before.
   const photoStyle: ImageStyle = design
@@ -322,9 +326,9 @@ export function DemoPageCanvas({
               <DesignTextLine key={`${index}:${text.text}`} text={text} />
             ))}
             {savedPaths.map((saved) => (
-              <StrokePath d={saved.d} key={saved.strokeId} pen={pen} />
+              <StrokePath d={saved.d} key={saved.strokeId} pen={saved.pen} />
             ))}
-            {activePath ? <StrokePath d={activePath} pen={pen} /> : null}
+            {activePath ? <StrokePath d={activePath} pen={activePen} /> : null}
             {orderedPlacements.map((placement) => (
               <StickerGraphic
                 height={drawHeight}
@@ -404,35 +408,61 @@ function StrokePath({ d, pen }: { d: string; pen: PagePen }) {
   );
 }
 
-function StickerParts({ graphicKey }: { graphicKey: BundledStickerGraphicKey }) {
-  const parts = stickerGraphics[graphicKey];
+function StickerParts({
+  graphicKey,
+  ink,
+}: {
+  graphicKey: BundledStickerGraphicKey;
+  ink?: InkColor;
+}) {
   return (
     <>
-      {parts.map((part, index) => (
-        // Under-layer: a white paper edge for filled art, a dark edge for line art.
-        <Path
-          d={part.d}
-          fill="none"
-          key={`edge-${index}`}
-          stroke={part.fill === 'none' ? outlineColor : '#FFFFFF'}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={
-            part.fill === 'none' ? (part.strokeWidth ?? 0) + 5 : stickerBorderWidth
-          }
-        />
-      ))}
-      {parts.map((part, index) => (
+      {resolveStickerParts(graphicKey, ink).map((part, index) => (
         <Path
           d={part.d}
           fill={part.fill}
-          key={`art-${index}`}
+          key={index}
+          opacity={part.opacity}
           stroke={part.stroke}
           strokeLinecap="round"
           strokeLinejoin="round"
           strokeWidth={part.strokeWidth}
         />
       ))}
+    </>
+  );
+}
+
+// Handwritten words, centred on the placement point in output units.
+function HandWords({ ink = 'black', text }: { ink?: InkColor; text: string }) {
+  const box = measureHandText(text, 1, drawWidth);
+  return (
+    <>
+      {ink === 'white' ? (
+        <SvgText
+          fill="none"
+          fontFamily={handFontFamily}
+          fontSize={box.fontSize}
+          stroke={outlineColor}
+          strokeLinejoin="round"
+          strokeWidth={box.fontSize * 0.14}
+          textAnchor="middle"
+          x={0}
+          y={box.baselineOffset}
+        >
+          {text}
+        </SvgText>
+      ) : null}
+      <SvgText
+        fill={inkColorValues[ink]}
+        fontFamily={handFontFamily}
+        fontSize={box.fontSize}
+        textAnchor="middle"
+        x={0}
+        y={box.baselineOffset}
+      >
+        {text}
+      </SvgText>
     </>
   );
 }
@@ -450,13 +480,37 @@ function StickerGraphic({
 }) {
   const definition = findBundledStickerDefinition(placement.stickerId);
   if (!definition) return null;
+  if (placement.text !== undefined) {
+    // Words are measured in output units, so only the placement scale applies.
+    const box = measureHandText(placement.text, 1, width);
+    return (
+      <G
+        transform={`translate(${placement.x * width} ${placement.y * height}) rotate(${placement.rotationDegrees}) scale(${placement.scale})`}
+      >
+        <HandWords ink={placement.ink} text={placement.text} />
+        {selected ? (
+          <Rect
+            fill="none"
+            height={box.height + 16}
+            rx={10}
+            stroke={penColor}
+            strokeDasharray="8 8"
+            strokeWidth={3 / placement.scale}
+            width={box.width + 20}
+            x={-(box.width + 20) / 2}
+            y={-(box.height + 16) / 2}
+          />
+        ) : null}
+      </G>
+    );
+  }
   // Artwork is authored in a 100 unit box.
   const unit = (Math.min(width, height) * stickerSizeRatio) / 100;
   const transform = `translate(${placement.x * width} ${placement.y * height}) rotate(${placement.rotationDegrees}) scale(${placement.scale * unit})`;
 
   return (
     <G transform={transform}>
-      <StickerParts graphicKey={definition.graphicKey} />
+      <StickerParts graphicKey={definition.graphicKey} ink={placement.ink} />
       {selected ? (
         <Rect
           fill="none"
@@ -477,14 +531,16 @@ function StickerGraphic({
 // Small still image of one Sticker, for the picker.
 export function StickerPreview({
   graphicKey,
+  ink,
   size = 40,
 }: {
   graphicKey: BundledStickerGraphicKey;
+  ink?: InkColor;
   size?: number;
 }) {
   return (
     <Svg accessible={false} height={size} viewBox="-60 -60 120 120" width={size}>
-      <StickerParts graphicKey={graphicKey} />
+      <StickerParts graphicKey={graphicKey} ink={ink} />
     </Svg>
   );
 }
@@ -521,8 +577,17 @@ function findPlacementAt(
   let nearest: { distance: number; placement: BundledStickerPlacement } | undefined;
   for (const placement of snapshot.bundledStickerPlacements) {
     const distance = Math.hypot(placement.x - point.x, placement.y - point.y);
+    // Words reach as far as half their width; a line of them is wide and low.
+    const reach =
+      placement.text !== undefined
+        ? Math.max(tapSelectRadius, measureHandText(placement.text, placement.scale, 1).width / 2 + 0.03)
+        : tapSelectRadius * Math.max(1, placement.scale);
+    const withinWords =
+      placement.text === undefined ||
+      Math.abs(placement.y - point.y) <= Math.max(0.06, 0.075 * placement.scale * 0.75);
     if (
-      distance <= tapSelectRadius * Math.max(1, placement.scale) &&
+      distance <= reach &&
+      withinWords &&
       (!nearest ||
         distance < nearest.distance ||
         (distance === nearest.distance && placement.zOrder > nearest.placement.zOrder))
