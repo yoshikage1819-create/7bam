@@ -14,6 +14,7 @@ import {
   type ErrorContext,
 } from './groupLogic';
 import { LabeledInput, errorCodeOf, groupStyles } from './groupUi';
+import { parseInviteInput } from './homeScreenGuideLogic';
 
 function defaultTimezone() {
   try {
@@ -228,14 +229,62 @@ export function JoinScreen({
 
 // First run (no onBack): the wordmark, the pitch and the three steps. A person
 // who already has a group (onBack) gets just the form and a way back.
+// For a Home Screen app that opened without the invite: paste the link here.
+function PasteInvite({ onInvite }: { onInvite: (token: string) => void }) {
+  const [text, setText] = useState('');
+  const [wrong, setWrong] = useState(false);
+  const open = () => {
+    const token = parseInviteInput(text);
+    if (token) onInvite(token);
+    else setWrong(true);
+  };
+  return (
+    <View style={onboardStyles.paste} testID="group-start-paste">
+      <Text style={onboardStyles.pasteTitle}>招待リンクをもらった人へ</Text>
+      <Text style={onboardStyles.browserNote}>
+        招待されたグループが出ないときは、招待リンクをここに貼りつけてください。
+      </Text>
+      <LabeledInput
+        label="招待リンク"
+        maxLength={500}
+        onChangeText={(value) => {
+          setText(value);
+          setWrong(false);
+        }}
+        onSubmitEditing={open}
+        placeholder="https://…?invite=…"
+        testID="group-start-paste-input"
+        value={text}
+      />
+      {wrong ? (
+        <DemoNotice role="alert" testID="group-start-paste-error">
+          招待リンクとして読めませんでした。リンクをそのまま貼りつけてください。
+        </DemoNotice>
+      ) : null}
+      <View style={groupStyles.onboardSkip}>
+        <DemoButton
+          disabled={text.trim().length === 0}
+          icon="link"
+          label="招待をひらく"
+          onPress={open}
+          testID="group-start-paste-open"
+        />
+      </View>
+    </View>
+  );
+}
+
 export function StartScreen({
   api,
   onBack,
   onCreated,
+  onInvite,
 }: {
   api: GroupApi;
   onBack?: () => void;
   onCreated: (groupId: string) => Promise<void>;
+  // First run only: an invite pasted by hand.
+  onInvite?: (token: string) => void;
 }) {
   const returning = onBack !== undefined;
   const [typedName, setName] = useState('');
@@ -337,12 +386,15 @@ export function StartScreen({
         {returning ? null : (
           <>
             <BrowserNote />
-            <Text style={onboardStyles.browserNote} testID="group-start-invited-note">
-              招待されたグループが出ないときは、招待リンクをもう一度ひらいてください。
-            </Text>
+            {onInvite ? null : (
+              <Text style={onboardStyles.browserNote} testID="group-start-invited-note">
+                招待されたグループが出ないときは、招待リンクをもう一度ひらいてください。
+              </Text>
+            )}
           </>
         )}
       </FadeInView>
+      {!returning && onInvite ? <PasteInvite onInvite={onInvite} /> : null}
       {returning ? null : <HowItWorks />}
     </ScrollView>
   );
@@ -372,6 +424,13 @@ const onboardStyles = StyleSheet.create({
     minHeight: 48,
   },
   stepIcon: { alignItems: 'center', justifyContent: 'center', width: 24 },
+  paste: {
+    borderTopColor: ui.color.hairline,
+    borderTopWidth: 1,
+    marginTop: 28,
+    paddingTop: 16,
+  },
+  pasteTitle: { ...ui.type.bodyStrong, color: ui.color.ink },
   returningHeadline: { ...ui.type.largeTitle, color: ui.color.ink, marginTop: 8 },
   steps: { marginTop: 24 },
   top: { justifyContent: 'flex-start', paddingTop: 12 },

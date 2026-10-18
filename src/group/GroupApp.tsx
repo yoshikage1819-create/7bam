@@ -23,6 +23,15 @@ import { getGroupApi, type GroupApi } from './groupApi';
 import { getFakeGroupApi } from './groupApiFake';
 import type { GroupApiErrorCode, GroupNotification, GroupSummary } from './groupApiMapping';
 import { errorMessage, parseInviteToken } from './groupLogic';
+import { HomeScreenGuide } from './HomeScreenGuide';
+import {
+  guidePlatform,
+  parseInviteInput,
+  parseStoredInvites,
+  rememberInvite,
+  type GuidePlatform,
+} from './homeScreenGuideLogic';
+import { readPushEnvironment } from './pushClient';
 import {
   ErrorView,
   LoadingView,
@@ -59,10 +68,57 @@ type BootState =
   | { api: GroupApi; groups: GroupSummary[]; memberId: string; status: 'ready' };
 
 const storedGroupKey = 'group-demo:selected-group';
+const pendingInviteKey = 'group-demo:pending-invite';
+const usedInvitesKey = 'group-demo:used-invites';
 
+function readStorage(key: string) {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string | undefined) {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // Remembering invites is a convenience only.
+  }
+}
+
+// The invite in the address, or one this browser kept from an earlier visit
+// (an Android Home Screen app shares the browser's storage). An invite already
+// used or set aside here is not offered again: a Home Screen app may open at
+// the invite link every time.
 function readInviteToken() {
   if (typeof window === 'undefined' || !window.location) return undefined;
-  return parseInviteToken(window.location.search);
+  const used = parseStoredInvites(readStorage(usedInvitesKey));
+  const fromUrl = parseInviteToken(window.location.search);
+  if (fromUrl && !used.includes(fromUrl)) {
+    writeStorage(pendingInviteKey, fromUrl);
+    return fromUrl;
+  }
+  const pending = parseInviteInput(readStorage(pendingInviteKey) ?? '');
+  return pending && !used.includes(pending) ? pending : undefined;
+}
+
+function setInviteAside(token: string | undefined) {
+  if (token) {
+    const used = parseStoredInvites(readStorage(usedInvitesKey));
+    writeStorage(usedInvitesKey, JSON.stringify(rememberInvite(used, token)));
+  }
+  writeStorage(pendingInviteKey, undefined);
+}
+
+// A phone that opened the page in its browser, not from the Home Screen.
+function readGuidePlatform(): GuidePlatform | undefined {
+  if (typeof navigator === 'undefined') return undefined;
+  const environment = readPushEnvironment();
+  if (environment.isStandalone) return undefined;
+  return guidePlatform(navigator.userAgent, navigator.maxTouchPoints);
 }
 
 function clearInviteFromUrl() {
@@ -138,6 +194,8 @@ export function GroupApp() {
   const [attempt, setAttempt] = useState(0);
   const [inviteToken, setInviteToken] = useState<string | undefined>(readInviteToken);
   const [selectedId, setSelectedId] = useState<string | undefined>(readStoredGroupId);
+  const [guidePlatformNow] = useState(readGuidePlatform);
+  const [guideDismissed, setGuideDismissed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -190,6 +248,7 @@ export function GroupApp() {
   const enterGroup = async (groupId: string) => {
     if (boot.status !== 'ready') return;
     const { api, memberId } = boot;
+    setInviteAside(inviteToken);
     try {
       const groups = await api.listGroups();
       selectGroup(groupId);
@@ -205,9 +264,13 @@ export function GroupApp() {
   };
 
   const skipInvite = () => {
+    setInviteAside(inviteToken);
     setInviteToken(undefined);
     clearInviteFromUrl();
   };
+
+  // An invite link pasted by hand, for a Home Screen app that opened without it.
+  const openPastedInvite = (token: string) => setInviteToken(token);
 
   if (boot.status === 'loading') {
     return <LoadingView label="読みこんでいます" testID="group-loading" />;
@@ -226,6 +289,16 @@ export function GroupApp() {
   }
 
   if (boot.status === 'signed-out') {
+    // First visit on a phone's browser: the Home Screen comes first.
+    if (guidePlatformNow && !guideDismissed && !boot.returningGuest) {
+      return (
+        <HomeScreenGuide
+          invited={inviteToken !== undefined}
+          onContinue={() => setGuideDismissed(true)}
+          platform={guidePlatformNow}
+        />
+      );
+    }
     // The invite token stays in state, so the Join screen follows the sign-in.
     return (
       <SignInScreen
@@ -250,7 +323,7 @@ export function GroupApp() {
   }
 
   if (boot.groups.length === 0) {
-    return <StartScreen api={boot.api} onCreated={enterGroup} />;
+    return <StartScreen api={boot.api} onCreated={enterGroup} onInvite={openPastedInvite} />;
   }
 
   const group = boot.groups.find((candidate) => candidate.id === selectedId) ?? boot.groups[0];

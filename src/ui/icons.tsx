@@ -19,7 +19,12 @@ export type IconName =
   | 'sun'
   | 'trash'
   | 'undo'
-  | 'users';
+  | 'users'
+  // The phone's own buttons, drawn for the Home Screen steps.
+  | 'share'
+  | 'dots'
+  | 'dotsVertical'
+  | 'squarePlus';
 
 // Line icons on a 24 grid. Decorative: the control that holds one carries the label.
 export function Icon({
@@ -90,6 +95,32 @@ export function Icon({
         </>
       ) : null}
       {name === 'plus' ? <Path d="M12 5v14M5 12h14" {...line} /> : null}
+      {name === 'share' ? (
+        <>
+          <Path d="M12 3.5v11M8 7.5l4-4 4 4" {...line} />
+          <Path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5" {...line} />
+        </>
+      ) : null}
+      {name === 'dots' ? (
+        <>
+          <Circle cx={6} cy={12} fill={color} r={1.6} />
+          <Circle cx={12} cy={12} fill={color} r={1.6} />
+          <Circle cx={18} cy={12} fill={color} r={1.6} />
+        </>
+      ) : null}
+      {name === 'dotsVertical' ? (
+        <>
+          <Circle cx={12} cy={6} fill={color} r={1.6} />
+          <Circle cx={12} cy={12} fill={color} r={1.6} />
+          <Circle cx={12} cy={18} fill={color} r={1.6} />
+        </>
+      ) : null}
+      {name === 'squarePlus' ? (
+        <>
+          <Rect height={15} rx={3} width={15} x={4.5} y={4.5} {...line} />
+          <Path d="M12 8.5v7M8.5 12h7" {...line} />
+        </>
+      ) : null}
       {name === 'redo' ? (
         <>
           <Path d="M19 9H10a5 5 0 0 0 0 10h4" {...line} />
