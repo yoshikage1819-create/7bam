@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
+import { demoZineMaxPages } from '../demo/demoState';
 import { Chip, FadeInView, ProgressBar, ProgressSegments, ui } from '../ui/kit';
 import {
   DemoButton,
@@ -646,12 +647,18 @@ function ReadOnlyPanel({
 
 export function GroupEditor({
   context,
+  initialPage = 0,
+  onAddPhotos,
   onBack,
   onCompleted,
   onOpenReview,
   zineId,
 }: {
   context: GroupScreenContext;
+  // The Page to open first, e.g. the first one just added.
+  initialPage?: number;
+  // Opens the screen where more photos are chosen for this ZINE.
+  onAddPhotos: () => void;
   onBack: () => void;
   onCompleted: () => void;
   // Approval happens on the review screen, where no Page is held.
@@ -666,7 +673,7 @@ export function GroupEditor({
   }, pollIntervalMs);
 
   const mountedRef = useRef(true);
-  const [pageIndex, setPageIndex] = useState(0);
+  const [pageIndex, setPageIndex] = useState(initialPage);
   const [epoch, setEpoch] = useState(0);
   const [pageUnsaved, setPageUnsaved] = useState(false);
   // undefined = show the ZINE's own title (so a rename by someone else shows up).
@@ -907,6 +914,21 @@ export function GroupEditor({
         />
       </View>
 
+      <View style={styles.addPhotos}>
+        <DemoButton
+          disabled={pages.length >= demoZineMaxPages}
+          icon="plus"
+          label="写真を追加"
+          onPress={onAddPhotos}
+          testID="group-editor-add-photos"
+        />
+        <Text style={demoStyles.body}>
+          {pages.length >= demoZineMaxPages
+            ? `このZINEは、もう${demoZineMaxPages}ページあります。`
+            : `グループの写真から、ページを足せます（${demoZineMaxPages}ページまで）。`}
+        </Text>
+      </View>
+
       <View style={styles.approvalSection} testID="group-editor-style">
         <Text accessibilityRole="header" style={styles.approvalTitle}>
           スタイル
@@ -1021,6 +1043,7 @@ export function GroupEditor({
 const { space } = prototypeTokens;
 
 const styles = StyleSheet.create({
+  addPhotos: { gap: space.xs, marginTop: space.md },
   approvalBar: { marginTop: space.sm },
   // A flat section under a hairline, not a card.
   approvalSection: {

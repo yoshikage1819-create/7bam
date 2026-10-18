@@ -43,6 +43,47 @@ export function todayFeed<T extends Pick<GroupPost, 'createdAt' | 'id' | 'localD
   return sortNewestFirst(posts.filter((post) => post.localDate === today));
 }
 
+// The Feed: every post the viewer can see, from all of their Groups and every
+// day and slot, newest first. Order is by time only. A post id seen twice (it
+// cannot be, but a list read twice could) is shown once.
+export function feedOf<T extends Pick<GroupPost, 'createdAt' | 'id'>>(posts: readonly T[]): T[] {
+  const seen = new Set<string>();
+  return sortNewestFirst(posts).filter((post) => {
+    if (seen.has(post.id)) return false;
+    seen.add(post.id);
+    return true;
+  });
+}
+
+// A date line goes above the first post of each day in the Feed.
+export function startsNewDay<T extends Pick<GroupPost, 'localDate'>>(
+  feed: readonly T[],
+  index: number,
+): boolean {
+  return index === 0 || feed[index - 1]?.localDate !== feed[index]?.localDate;
+}
+
+export type DayOfPosts<T> = { date: string; posts: T[] };
+
+// The Group page: today's posts open, every earlier day folded under its date.
+// Days newest first; posts in a day oldest first, as they were taken.
+export function splitByToday<T extends Pick<GroupPost, 'createdAt' | 'id' | 'localDate'>>(
+  posts: readonly T[],
+  today: string,
+): { earlier: DayOfPosts<T>[]; today: T[] } {
+  const byDate = new Map<string, T[]>();
+  for (const post of sortNewestFirst(posts).reverse()) {
+    const list = byDate.get(post.localDate);
+    if (list) list.push(post);
+    else byDate.set(post.localDate, [post]);
+  }
+  const earlier = [...byDate.entries()]
+    .filter(([date]) => date !== today)
+    .sort(([left], [right]) => right.localeCompare(left))
+    .map(([date, list]) => ({ date, posts: list }));
+  return { earlier, today: byDate.get(today) ?? [] };
+}
+
 // "14:05" in the Group's timezone; empty when the time or the zone is unreadable.
 export function formatPostTime(createdAt: string, timezone: string): string {
   const value = Date.parse(createdAt);

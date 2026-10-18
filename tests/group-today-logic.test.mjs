@@ -7,16 +7,20 @@ import {
   captionForUpload,
   captionMaxLength,
   describeNextPost,
+  feedOf,
   formatPostTime,
   hasAnsweredSlot,
   posterTitleSize,
   postKindLabel,
   slotOfPost,
   sortNewestFirst,
+  splitByToday,
+  startsNewDay,
   summarizeSlotProgress,
   todayFeed,
 } from '../src/group/groupTodayLogic.ts';
 import { themeForSlot } from '../src/group/groupThemes.ts';
+import { roomInZine, toggleChoice } from '../src/group/zinePickerLogic.ts';
 
 const me = '11111111-1111-4111-8111-111111111111';
 const yui = '22222222-2222-4222-8222-222222222222';
@@ -168,4 +172,53 @@ test('posterTitleSize steps down for longer Themes', () => {
   assert.equal(posterTitleSize('おひるのいろ'), 'heroMedium');
   assert.equal(posterTitleSize('かえってきた場所'), 'heroSmall');
   assert.equal(posterTitleSize('いつもの道でみつけた小さなもの'), 'largeTitle');
+});
+
+test('the Feed mixes every Group, day and slot, newest first, each post once', () => {
+  const morning = post({ createdAt: '2026-10-13T00:30:00Z', groupId: 'a', themeSlot: 1 });
+  const evening = post({ createdAt: '2026-10-13T09:00:00Z', groupId: 'b', themeSlot: 3 });
+  const other = post({ createdAt: '2026-10-13T05:00:00Z', groupId: 'a', kind: 'other', themeSlot: undefined });
+  const lastWeek = post({ createdAt: '2026-10-06T05:00:00Z', groupId: 'b', localDate: '2026-10-06' });
+  const feed = feedOf([lastWeek, morning, evening, other, morning]);
+  assert.deepEqual(feed.map((item) => item.id), [evening.id, other.id, morning.id, lastWeek.id]);
+  assert.deepEqual(feedOf([]), []);
+});
+
+test('a date line starts each day of the Feed', () => {
+  const feed = [
+    { localDate: '2026-10-13' },
+    { localDate: '2026-10-13' },
+    { localDate: '2026-10-12' },
+    { localDate: '2026-10-10' },
+  ];
+  assert.deepEqual(feed.map((_, index) => startsNewDay(feed, index)), [true, false, true, true]);
+});
+
+test('the Group page keeps today open and folds earlier days, newest day first', () => {
+  const early = post({ createdAt: '2026-10-13T01:00:00Z' });
+  const late = post({ createdAt: '2026-10-13T08:00:00Z' });
+  const yesterday = post({ createdAt: '2026-10-12T08:00:00Z', localDate: '2026-10-12' });
+  const older = post({ createdAt: '2026-10-01T08:00:00Z', localDate: '2026-10-01' });
+  const older2 = post({ createdAt: '2026-10-01T02:00:00Z', localDate: '2026-10-01' });
+  const split = splitByToday([older, late, yesterday, early, older2], today);
+  assert.deepEqual(split.today.map((item) => item.id), [early.id, late.id]);
+  assert.deepEqual(
+    split.earlier.map((day) => [day.date, day.posts.map((item) => item.id)]),
+    [
+      ['2026-10-12', [yesterday.id]],
+      ['2026-10-01', [older2.id, older.id]],
+    ],
+  );
+  assert.deepEqual(splitByToday([yesterday], today).today, []);
+});
+
+test('photos for a ZINE are chosen in tapping order up to the room left', () => {
+  assert.equal(roomInZine(0, 12), 12);
+  assert.equal(roomInZine(10, 12), 2);
+  assert.equal(roomInZine(14, 12), 0);
+  assert.deepEqual(toggleChoice([], 'a', 2), ['a']);
+  assert.deepEqual(toggleChoice(['a'], 'b', 2), ['a', 'b']);
+  assert.deepEqual(toggleChoice(['a', 'b'], 'c', 2), ['a', 'b']);
+  assert.deepEqual(toggleChoice(['a', 'b'], 'a', 2), ['b']);
+  assert.deepEqual(toggleChoice([], 'a', 0), []);
 });

@@ -12,7 +12,6 @@ import {
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
 import { SavePageImageButton } from '../demo/SavePageImageButton';
-import { demoZineMaxPages } from '../demo/demoState';
 import { DemoButton, DemoNotice, demoStyles, fittedReaderWidth } from '../demo/demoUi';
 import { cropSquareJpeg, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
 import { Icon } from '../ui/icons';
@@ -32,6 +31,7 @@ import type { GroupApi } from './groupApi';
 import { loadZineBundle, pagePhotoPaths } from './groupData';
 import type {
   GroupMember,
+  GroupPost,
   GroupSummary,
   GroupZine,
   GroupZinePage,
@@ -39,12 +39,12 @@ import type {
 import {
   avatarUriOf,
   buildInviteUrl,
-  defaultZineTitle,
   errorMessage,
   formatMonthDay,
   inviteNoticeText,
   memberAvatarPaths,
 } from './groupLogic';
+import { splitByToday } from './groupTodayLogic';
 import {
   EmptyState,
   ErrorView,
@@ -53,7 +53,6 @@ import {
   LoadingView,
   PhotoPlaceholder,
   PostTile,
-  createUuid,
   errorCodeOf,
   groupStyles,
   useLiveData,
@@ -93,143 +92,6 @@ function useMountedRef() {
   return mountedRef;
 }
 
-// Taking back one's own post: ask once, then call the API and reload.
-type RemovingPost = { postId: string; working: boolean };
-
-function useRemovePost(
-  api: GroupApi,
-  reload: () => Promise<void>,
-  onRemoved: () => void,
-) {
-  const mountedRef = useMountedRef();
-  const [removing, setRemoving] = useState<RemovingPost | undefined>();
-  const [error, setError] = useState<string | undefined>();
-
-  const ask = (postId: string) => {
-    if (removing?.working) return;
-    setError(undefined);
-    setRemoving({ postId, working: false });
-  };
-  const cancel = () => {
-    if (removing?.working) return;
-    setError(undefined);
-    setRemoving(undefined);
-  };
-  const confirm = () => {
-    if (!removing || removing.working) return;
-    const { postId } = removing;
-    setRemoving({ postId, working: true });
-    setError(undefined);
-    api.removePost(postId).then(
-      async () => {
-        if (!mountedRef.current) return;
-        onRemoved();
-        try {
-          await reload();
-        } catch {
-          // The list refreshes by itself; the post is already gone on the server.
-        }
-        if (mountedRef.current) setRemoving(undefined);
-      },
-      (failure: unknown) => {
-        if (!mountedRef.current) return;
-        setRemoving(undefined);
-        setError(errorMessage(errorCodeOf(failure), 'remove-post'));
-      },
-    );
-  };
-  return { ask, cancel, confirm, error, removing };
-}
-
-// The quiet control that starts taking a post back. `compact` is for the small
-// tiles: a short visible label, the full sentence for screen readers.
-function RemoveLink({
-  compact = false,
-  disabled = false,
-  onPress,
-  testID,
-  label,
-}: {
-  compact?: boolean;
-  disabled?: boolean;
-  label: string;
-  onPress: () => void;
-  testID: string;
-}) {
-  return (
-    <Pressable
-      accessibilityLabel={label}
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={removeStyles.link}
-      testID={testID}
-    >
-      <Text style={removeStyles.linkText}>{compact ? '取り下げる' : label}</Text>
-    </Pressable>
-  );
-}
-
-// The question that replaces the control, in the same place.
-function RemoveConfirm({
-  onNo,
-  onYes,
-  testIDBase,
-  working,
-}: {
-  onNo: () => void;
-  onYes: () => void;
-  testIDBase: string;
-  working: boolean;
-}) {
-  return (
-    <View style={removeStyles.confirm} testID={`${testIDBase}-confirm`}>
-      <Text accessibilityLiveRegion="polite" style={removeStyles.confirmText}>
-        この写真を取り下げますか？ みんなの画面から見えなくなります。
-      </Text>
-      <View style={removeStyles.actions}>
-        <View style={removeStyles.action}>
-          <DemoButton
-            disabled={working}
-            label={working ? '取り下げています' : '取り下げる'}
-            onPress={onYes}
-            testID={`${testIDBase}-yes`}
-            variant="primary"
-          />
-        </View>
-        <View style={removeStyles.action}>
-          <DemoButton
-            disabled={working}
-            label="やめる"
-            onPress={onNo}
-            testID={`${testIDBase}-no`}
-          />
-        </View>
-      </View>
-    </View>
-  );
-}
-
-const removeStyles = StyleSheet.create({
-  action: { flexGrow: 1, flexShrink: 1, minWidth: 140 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  checking: { color: ui.color.inkMuted, paddingTop: 14, ...ui.type.captionStrong },
-  confirm: {
-    borderTopColor: ui.color.hairline,
-    borderTopWidth: 1,
-    marginTop: 8,
-    paddingTop: 12,
-  },
-  confirmText: { color: ui.color.ink, ...ui.type.body },
-  link: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44 },
-  linkText: {
-    color: ui.color.inkMuted,
-    textDecorationLine: 'underline',
-    ...ui.type.captionStrong,
-  },
-});
-
 // ---------------------------------------------------------------------------
 // ZINE row (the Current ZINE on the Group page and the ZINE list)
 // ---------------------------------------------------------------------------
@@ -237,8 +99,6 @@ const removeStyles = StyleSheet.create({
 type ZineListItem = {
   coverPath: string | undefined;
   pageCount: number;
-  // The photos already in the ZINE, when the screen needs to know them.
-  postIds?: readonly string[];
   zine: GroupZine;
 };
 
@@ -301,17 +161,20 @@ function ZineRow({
 export function GroupPage({
   context,
   groupName,
+  onCreateZine,
+  onOpenCamera,
   onOpenEditor,
   onOpenSwitcher,
-  onOpenToday,
 }: {
   context: GroupScreenContext;
   groupName: string;
+  // Opens the screen where photos are chosen for a new ZINE.
+  onCreateZine: () => void;
+  onOpenCamera: () => void;
   onOpenEditor: (zineId: string) => void;
   onOpenSwitcher: () => void;
-  onOpenToday: () => void;
 }) {
-  const { api, ensureUrls, groupId, memberId, urls } = context;
+  const { api, ensureUrls, groupId, urls } = context;
   const live = useLiveData(async () => {
     const [today, posts, members, zines, groups] = await Promise.all([
       api.getToday(groupId),
@@ -332,12 +195,12 @@ export function GroupPage({
       current = {
         coverPath: first ? posts.find((post) => post.id === first.postId)?.objectPath : undefined,
         pageCount: pages.length,
-        postIds: pages.map((page) => page.postId),
         zine: newest,
       };
     }
+    // Earlier days are folded, so only today's photos are needed at first.
     ensureUrls([
-      ...posts.map((post) => post.objectPath),
+      ...posts.filter((post) => post.localDate === today).map((post) => post.objectPath),
       ...memberAvatarPaths(members),
       ...(current?.coverPath ? [current.coverPath] : []),
       ...(iconPath ? [iconPath] : []),
@@ -346,18 +209,13 @@ export function GroupPage({
   }, refreshIntervalMs);
 
   const mountedRef = useMountedRef();
-  const [selectedIds, setSelectedIds] = useState<readonly string[]>([]);
-  const [creating, setCreating] = useState(false);
-  const [message, setMessage] = useState<string | undefined>();
   const [toastId, setToastId] = useState(0);
-  const remove = useRemovePost(api, live.reload, () => setSelectedIds([]));
-  // One id per selection, so pressing again after a lost reply cannot make a twin.
-  const zineIdRef = useRef<{ id: string; key: string } | undefined>(undefined);
-  const [adding, setAdding] = useState(false);
   const [iconBusy, setIconBusy] = useState(false);
   const [iconMessage, setIconMessage] = useState<string | undefined>();
   // The Member list is folded into one line until the person opens it.
   const [membersOpen, setMembersOpen] = useState(false);
+  // Earlier days the person opened, by date.
+  const [openDays, setOpenDays] = useState<readonly string[]>([]);
 
   if (live.status === 'loading') {
     return <LoadingView label="グループを読みこんでいます" shape="grid" testID="group-photos-loading" />;
@@ -373,6 +231,7 @@ export function GroupPage({
   }
 
   const { current, iconPath, members, posts, today } = live.data;
+  const days = splitByToday(posts, today);
 
   // Pick a photo, crop it to a square, and make it the Group's icon.
   const changeIcon = () => {
@@ -403,95 +262,29 @@ export function GroupPage({
       );
   };
 
-  // Drop selections whose post is no longer listed.
-  const selected = selectedIds.filter((id) => posts.some((post) => post.id === id));
-  const atLimit = selected.length >= demoZineMaxPages;
-  const dates = [...new Set(posts.map((post) => post.localDate))].sort((left, right) =>
-    right.localeCompare(left),
+  const toggleDay = (date: string, dayPosts: readonly GroupPost[]) => {
+    const open = openDays.includes(date);
+    if (!open) ensureUrls(dayPosts.map((post) => post.objectPath));
+    setOpenDays(open ? openDays.filter((day) => day !== date) : [...openDays, date]);
+  };
+
+  const tiles = (dayPosts: readonly GroupPost[]) => (
+    <View style={groupStyles.grid}>
+      {dayPosts.map((post) => (
+        <PostTile
+          authorAvatarUri={avatarOf(members, post.authorId, urls)}
+          authorName={nameOf(members, post.authorId)}
+          key={post.id}
+          post={post}
+          url={urls[post.objectPath]}
+        />
+      ))}
+    </View>
   );
-
-  // Only the author is offered the take-back, and only for a single selection.
-  const ownSelected =
-    selected.length === 1
-      ? posts.find((post) => post.id === selected[0] && post.authorId === memberId)
-      : undefined;
-
-  const toggle = (postId: string) => {
-    setMessage(undefined);
-    remove.cancel();
-    setSelectedIds(
-      selected.includes(postId)
-        ? selected.filter((id) => id !== postId)
-        : atLimit
-          ? selected
-          : [...selected, postId],
-    );
-  };
-
-  // Whether the selection can go into the ZINE that is being made.
-  const currentPostIds = current?.postIds ?? [];
-  const roomInCurrent = demoZineMaxPages - (current?.pageCount ?? 0);
-  const alreadyInCurrent = selected.some((id) => currentPostIds.includes(id));
-  const addBlocked = alreadyInCurrent
-    ? 'えらんだ写真は、もうこのZINEに入っています。'
-    : selected.length > roomInCurrent
-      ? roomInCurrent > 0
-        ? `このZINEに追加できるのは、あと${roomInCurrent}枚です。`
-        : `このZINEは、もう${demoZineMaxPages}ページあります。`
-      : undefined;
-
-  const addToCurrent = () => {
-    if (!current || adding || creating || selected.length === 0 || addBlocked) return;
-    setAdding(true);
-    setMessage(undefined);
-    const zineId = current.zine.id;
-    api.addZinePages(zineId, selected).then(
-      () => {
-        if (!mountedRef.current) return;
-        setAdding(false);
-        setSelectedIds([]);
-        onOpenEditor(zineId);
-      },
-      (error: unknown) => {
-        if (!mountedRef.current) return;
-        setAdding(false);
-        setMessage(errorMessage(errorCodeOf(error), 'add-pages'));
-        void live.reload();
-      },
-    );
-  };
-
-  const createZine = () => {
-    if (creating || adding || selected.length === 0) return;
-    setCreating(true);
-    setMessage(undefined);
-    const key = `${groupId}:${selected.join(',')}`;
-    if (zineIdRef.current?.key !== key) zineIdRef.current = { id: createUuid(), key };
-    api.createZine(groupId, defaultZineTitle(today), selected, zineIdRef.current.id).then(
-      (zineId) => {
-        zineIdRef.current = undefined;
-        if (!mountedRef.current) return;
-        setCreating(false);
-        setSelectedIds([]);
-        onOpenEditor(zineId);
-      },
-      (error: unknown) => {
-        if (!mountedRef.current) return;
-        setCreating(false);
-        setMessage(errorMessage(errorCodeOf(error), 'zine'));
-      },
-    );
-  };
 
   return (
     <View style={groupStyles.body}>
-      <ScrollView
-        contentContainerStyle={[
-          groupStyles.content,
-          selected.length > 0 ? groupStyles.contentWithDock : null,
-        ]}
-        testID="group-group"
-      >
+      <ScrollView contentContainerStyle={groupStyles.content} testID="group-group">
         <GroupHeader
           groupName={groupName}
           nameTestID="group-switch-open"
@@ -554,13 +347,7 @@ export function GroupPage({
               />
             </View>
             <Text style={groupStyles.quietLine}>{members.length}人</Text>
-            {/* The left chevron turned to point down (closed) or up (open). */}
-            <View
-              accessible={false}
-              style={{ transform: [{ rotate: membersOpen ? '90deg' : '-90deg' }] }}
-            >
-              <Icon color={ui.color.inkMuted} name="back" size={18} />
-            </View>
+            <Chevron open={membersOpen} />
           </Pressable>
           {membersOpen ? (
             <View style={groupStyles.memberCard} testID="group-members-list">
@@ -594,9 +381,20 @@ export function GroupPage({
               urls={urls}
             />
           ) : (
-            <Text style={groupStyles.quietLine} testID="group-current-zine-empty">
-              いま作っているZINEはありません。下の写真をえらんで作れます。
-            </Text>
+            <View style={groupStyles.stack}>
+              <Text style={groupStyles.quietLine} testID="group-current-zine-empty">
+                いま作っているZINEはありません。
+              </Text>
+              {posts.length > 0 ? (
+                <DemoButton
+                  icon="book"
+                  label="ZINEを作る"
+                  onPress={onCreateZine}
+                  testID="group-create-zine"
+                  variant="secondary"
+                />
+              ) : null}
+            </View>
           )}
         </View>
 
@@ -610,48 +408,49 @@ export function GroupPage({
           {posts.length === 0 ? (
             <EmptyState
               icon="grid"
-              text="まだ写真がありません。「今日」から最初の一枚を投稿してください。"
+              text="まだ写真がありません。カメラから最初の一枚を投稿してください。"
             >
               <View style={groupStyles.emptyAction}>
                 <DemoButton
-                  icon="sun"
-                  label="今日のテーマを見る"
-                  onPress={onOpenToday}
-                  testID="group-photos-open-today"
+                  icon="camera"
+                  label="カメラをひらく"
+                  onPress={onOpenCamera}
+                  testID="group-photos-open-camera"
                   variant="primary"
                 />
               </View>
             </EmptyState>
           ) : (
             <>
-              <Text style={groupStyles.screenIntro}>
-                ZINEに入れたい写真を、ページにしたい順にえらんでください（{demoZineMaxPages}枚まで）。
-              </Text>
-              {dates.map((date) => (
-                <View key={date} style={demoStyles.section}>
-                  <Text style={groupStyles.dateHeading}>{formatMonthDay(date)}</Text>
-                  <View style={groupStyles.grid}>
-                    {posts
-                      .filter((post) => post.localDate === date)
-                      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
-                      .map((post) => {
-                        const order = selected.indexOf(post.id);
-                        return (
-                          <PostTile
-                            authorAvatarUri={avatarOf(members, post.authorId, urls)}
-                            authorName={nameOf(members, post.authorId)}
-                            disabled={order < 0 && atLimit}
-                            key={post.id}
-                            onPress={() => toggle(post.id)}
-                            post={post}
-                            selectionOrder={order < 0 ? undefined : order + 1}
-                            url={urls[post.objectPath]}
-                          />
-                        );
-                      })}
+              <View style={demoStyles.section} testID="group-photos-today">
+                <Text style={groupStyles.dateHeading}>今日・{formatMonthDay(today)}</Text>
+                {days.today.length > 0 ? (
+                  tiles(days.today)
+                ) : (
+                  <Text style={groupStyles.quietLine}>今日の写真はまだありません。</Text>
+                )}
+              </View>
+              {days.earlier.map((day) => {
+                const open = openDays.includes(day.date);
+                return (
+                  <View key={day.date} style={dayFold.wrap}>
+                    <Pressable
+                      accessibilityLabel={`${formatMonthDay(day.date)}の写真 ${day.posts.length}枚`}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: open }}
+                      aria-expanded={open}
+                      onPress={() => toggleDay(day.date, day.posts)}
+                      style={dayFold.row}
+                      testID="group-photos-day"
+                    >
+                      <Text style={dayFold.date}>{formatMonthDay(day.date)}</Text>
+                      <Text style={dayFold.count}>{day.posts.length}枚</Text>
+                      <Chevron open={open} />
+                    </Pressable>
+                    {open ? tiles(day.posts) : null}
                   </View>
-                </View>
-              ))}
+                );
+              })}
             </>
           )}
         </View>
@@ -664,83 +463,6 @@ export function GroupPage({
         />
         <LiveStatus live={live} testID="group-photos-live" />
       </ScrollView>
-      {selected.length > 0 ? (
-        <FadeInView distance={16} style={groupStyles.actionDock}>
-          <View style={groupStyles.actionBar} testID="group-photos-actions">
-            {/* One compact row for the count and "start over" keeps the grid visible. */}
-            <View style={photoSheet.head}>
-              <Text accessibilityLiveRegion="polite" style={[groupStyles.actionCount, photoSheet.count]}>
-                {selected.length}枚えらんでいます
-                {atLimit ? `（${demoZineMaxPages}枚まで）` : ''}
-              </Text>
-              <DemoButton
-                disabled={creating || adding}
-                label="えらびなおす"
-                onPress={() => {
-                  remove.cancel();
-                  setSelectedIds([]);
-                }}
-                testID="group-photos-clear"
-                variant="quiet"
-              />
-            </View>
-            {message ? (
-              <DemoNotice role="alert" testID="group-photos-error-message">
-                {message}
-              </DemoNotice>
-            ) : null}
-            {current ? (
-              <View style={photoSheet.add}>
-                <DemoButton
-                  disabled={adding || creating || addBlocked !== undefined}
-                  icon="plus"
-                  label={adding ? '追加しています' : `「${current.zine.title}」に追加する`}
-                  onPress={addToCurrent}
-                  testID="group-photos-add-to-zine"
-                  variant="primary"
-                />
-                {addBlocked ? (
-                  <Text style={groupStyles.quietLine} testID="group-photos-add-blocked">
-                    {addBlocked}
-                  </Text>
-                ) : null}
-              </View>
-            ) : null}
-            <DemoButton
-              disabled={creating || adding}
-              icon="book"
-              label={
-                creating ? 'ZINEを作っています' : current ? 'あたらしいZINEを作る' : 'この順でZINEを作る'
-              }
-              onPress={createZine}
-              testID="group-photos-create-zine"
-              variant={current ? 'secondary' : 'primary'}
-            />
-            {ownSelected ? (
-              remove.removing?.postId === ownSelected.id ? (
-                <RemoveConfirm
-                  onNo={remove.cancel}
-                  onYes={remove.confirm}
-                  testIDBase="group-photos-remove"
-                  working={remove.removing.working}
-                />
-              ) : (
-                <RemoveLink
-                  disabled={creating || remove.removing?.working}
-                  label="この写真を取り下げる"
-                  onPress={() => remove.ask(ownSelected.id)}
-                  testID="group-photos-remove"
-                />
-              )
-            ) : null}
-            {remove.error ? (
-              <DemoNotice role="alert" testID="group-photos-remove-error">
-                {remove.error}
-              </DemoNotice>
-            ) : null}
-          </View>
-        </FadeInView>
-      ) : null}
       {toastId > 0 ? (
         <Toast
           key={toastId}
@@ -753,18 +475,42 @@ export function GroupPage({
   );
 }
 
+// The left chevron turned to point down (closed) or up (open).
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <View accessible={false} style={{ transform: [{ rotate: open ? '90deg' : '-90deg' }] }}>
+      <Icon color={ui.color.inkMuted} name="back" size={18} />
+    </View>
+  );
+}
+
+const dayFold = StyleSheet.create({
+  count: { ...ui.type.caption, color: ui.color.inkMuted },
+  date: { ...ui.type.bodyStrong, color: ui.color.ink, flex: 1 },
+  row: {
+    alignItems: 'center',
+    borderBottomColor: ui.color.hairline,
+    borderBottomWidth: 1,
+    flexDirection: 'row',
+    gap: 10,
+    minHeight: 48,
+  },
+  wrap: { marginTop: 4 },
+});
+
 // ---------------------------------------------------------------------------
 // ZINE
 // ---------------------------------------------------------------------------
 
 export function ZinesPage({
   context,
+  onCreate,
   onOpen,
-  onOpenGroup,
 }: {
   context: GroupScreenContext;
+  // Opens the screen where photos are chosen for a new ZINE.
+  onCreate: () => void;
   onOpen: (zine: GroupZine) => void;
-  onOpenGroup: () => void;
 }) {
   const { api, ensureUrls, groupId, urls } = context;
   const live = useLiveData(async (): Promise<ZineListItem[]> => {
@@ -807,21 +553,28 @@ export function ZinesPage({
         ZINE
       </Text>
       {items.length === 0 ? (
-        <EmptyState
-          icon="book"
-          text="まだZINEがありません。「グループ」で写真をえらぶと、ZINEを作れます。"
-        >
+        <EmptyState icon="book" text="まだZINEがありません。写真をえらんで、最初のZINEを作れます。">
           <View style={groupStyles.emptyAction}>
             <DemoButton
-              icon="grid"
-              label="写真をえらぶ"
-              onPress={onOpenGroup}
-              testID="group-zines-open-photos"
+              icon="book"
+              label="ZINEを作る"
+              onPress={onCreate}
+              testID="group-zines-create"
               variant="primary"
             />
           </View>
         </EmptyState>
-      ) : null}
+      ) : (
+        <View style={groupStyles.stack}>
+          <DemoButton
+            icon="plus"
+            label="あたらしいZINEを作る"
+            onPress={onCreate}
+            testID="group-zines-create"
+            variant="secondary"
+          />
+        </View>
+      )}
       {sections.map(([label, section]) =>
         section.length > 0 ? (
           <View key={label} style={demoStyles.section}>
@@ -1256,10 +1009,4 @@ const groupIcon = StyleSheet.create({
   link: { color: ui.color.accent, marginTop: 2, ...ui.type.bodyStrong },
   row: { alignItems: 'center', flexDirection: 'row', gap: 14, marginTop: 16 },
   text: { flex: 1 },
-});
-
-const photoSheet = StyleSheet.create({
-  add: { gap: 6, marginBottom: 8 },
-  count: { flex: 1 },
-  head: { alignItems: 'center', flexDirection: 'row', gap: 8 },
 });

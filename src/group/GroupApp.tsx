@@ -18,7 +18,7 @@ import {
   ZinesPage,
   type GroupScreenContext,
 } from './GroupScreens';
-import { TodayPage } from './GroupToday';
+import { FeedPage } from './GroupToday';
 import { getGroupApi, type GroupApi } from './groupApi';
 import { getFakeGroupApi } from './groupApiFake';
 import type { GroupApiErrorCode, GroupNotification, GroupSummary } from './groupApiMapping';
@@ -43,18 +43,21 @@ import {
   type PhotoUrls,
 } from './groupUi';
 import { unifyOldIcon } from './unifyIcon';
+import { ZinePhotoPicker, type PickerMode } from './ZinePhotoPicker';
 
-// The main pages, in swipe order: Camera, Today, Group, ZINE, Profile. The app
-// opens on Today; the Camera is one swipe to its left. Feed (public) is off in
-// this beta, so it is not a page.
-const todayPage = 1;
+// The main pages, in swipe order: Camera, Feed, Group, ZINE, Profile. The app
+// opens on the Feed; the Camera is one swipe to its left. The Feed is private:
+// only the photos of the viewer's own Groups. A public Feed stays off.
+const cameraPage = 0;
+const feedPage = 1;
 const groupPage = 2;
 const zinesPage = 3;
 
 type Route =
   | { name: 'pager' }
-  | { name: 'editor'; zineId: string }
-  | { name: 'layer'; postId: string }
+  | { name: 'editor'; startPage?: number; zineId: string }
+  | { name: 'layer'; groupId: string; postId: string }
+  | { name: 'picker'; mode: PickerMode }
   | { name: 'review'; zineId: string }
   | { name: 'reader'; zineId: string }
   | { name: 'notifications' }
@@ -359,10 +362,10 @@ function GroupHome({
   onSignedOut: () => void;
 }) {
   const [route, setRoute] = useState<Route>({ name: 'pager' });
-  const [page, setPage] = useState(todayPage);
+  const [page, setPage] = useState(feedPage);
   const [urls, setUrls] = useState<PhotoUrls>({});
-  // Part of Today's key: a photo posted from the Camera reloads Today.
-  const [todayVersion, setTodayVersion] = useState(0);
+  // Part of the Feed's key: a photo posted from the Camera reloads it.
+  const [feedVersion, setFeedVersion] = useState(0);
   const mountedRef = useRef(true);
   const groupId = group.id;
   const notifications = useNotifications(api);
@@ -424,7 +427,9 @@ function GroupHome({
   const context: GroupScreenContext = { api, ensureUrls, groupId, memberId, urls };
 
   const toPages = () => setRoute({ name: 'pager' });
-  const openEditor = (zineId: string) => setRoute({ name: 'editor', zineId });
+  const openEditor = (zineId: string, startPage?: number) =>
+    setRoute({ name: 'editor', startPage, zineId });
+  const openPicker = (mode: PickerMode) => setRoute({ name: 'picker', mode });
   // A finished ZINE is read from the ZINE page, which is where Back returns.
   const openReader = (zineId: string) => {
     setPage(zinesPage);
@@ -445,7 +450,7 @@ function GroupHome({
       setPage(zinesPage);
       openEditor(notification.zineId);
     } else {
-      setPage(todayPage);
+      setPage(feedPage);
       toPages();
     }
   };
@@ -455,7 +460,9 @@ function GroupHome({
     return (
       <GroupEditor
         context={context}
+        initialPage={route.startPage}
         key={zineId}
+        onAddPhotos={() => openPicker({ kind: 'add', zineId })}
         onBack={toPages}
         onCompleted={() => openReader(zineId)}
         onOpenReview={() => setRoute({ name: 'review', zineId })}
@@ -463,13 +470,27 @@ function GroupHome({
       />
     );
   }
+  if (route.name === 'picker') {
+    const { mode } = route;
+    return (
+      <ZinePhotoPicker
+        context={context}
+        mode={mode}
+        onBack={() => (mode.kind === 'add' ? openEditor(mode.zineId) : toPages())}
+        onDone={(zineId, firstNewPage) => {
+          setPage(zinesPage);
+          openEditor(zineId, firstNewPage);
+        }}
+      />
+    );
+  }
   if (route.name === 'layer') {
     return (
       <PostLayerEditor
-        context={context}
+        context={{ ...context, groupId: route.groupId }}
         key={route.postId}
         onBack={(saved) => {
-          if (saved) setTodayVersion((value) => value + 1);
+          if (saved) setFeedVersion((value) => value + 1);
           toPages();
         }}
         postId={route.postId}
@@ -553,28 +574,28 @@ function GroupHome({
           active={active}
           context={context}
           groups={groups}
-          onPosted={(postedGroupIds) => {
-            // Posted only to other Groups: Today of the first of them.
-            if (!postedGroupIds.includes(groupId) && postedGroupIds[0]) {
-              onSelectGroup(postedGroupIds[0]);
-            }
-            setTodayVersion((value) => value + 1);
-            setPage(todayPage);
+          onPosted={() => {
+            // The Feed shows every Group, so the Group on screen stays as it is.
+            setFeedVersion((value) => value + 1);
+            setPage(feedPage);
           }}
           timezone={group.timezone}
         />
       ),
     },
     {
-      dotTestID: 'group-dot-today',
-      label: '今日',
+      dotTestID: 'group-dot-feed',
+      label: 'フィード',
       node: (
-        <TodayPage
+        <FeedPage
           context={context}
-          key={todayVersion}
-          groupName={group.name}
+          groups={groups}
+          key={feedVersion}
+          onOpenCamera={() => setPage(cameraPage)}
           onOpenGroup={openGroupPage}
-          onOpenLayer={(postId) => setRoute({ name: 'layer', postId })}
+          onOpenLayer={(postId, postGroupId) =>
+            setRoute({ groupId: postGroupId, name: 'layer', postId })
+          }
           onOpenNotifications={openNotifications}
           timezone={group.timezone}
           unread={notifications.unread}
@@ -588,9 +609,10 @@ function GroupHome({
         <GroupPage
           context={context}
           groupName={group.name}
+          onCreateZine={() => openPicker({ kind: 'create' })}
+          onOpenCamera={() => setPage(cameraPage)}
           onOpenEditor={openEditor}
           onOpenSwitcher={() => setRoute({ name: 'switcher' })}
-          onOpenToday={() => setPage(todayPage)}
         />
       ),
     },
@@ -600,8 +622,8 @@ function GroupHome({
       node: (
         <ZinesPage
           context={context}
+          onCreate={() => openPicker({ kind: 'create' })}
           onOpen={(zine) => (zine.status === 'completed' ? openReader(zine.id) : openEditor(zine.id))}
-          onOpenGroup={openGroupPage}
         />
       ),
     },
@@ -617,7 +639,7 @@ function GroupHome({
       <StatusBar style="dark" />
       {/* Keyed by the Group, so switching starts every page on that Group's data. */}
       <PagerShell
-        homeIndex={todayPage}
+        homeIndex={feedPage}
         items={items}
         key={groupId}
         onChange={setPage}
