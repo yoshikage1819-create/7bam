@@ -69,6 +69,21 @@ export type GroupZinePage = {
   lockExpiresAt?: string;
 };
 export type GroupApproval = { memberId: string; zineRevision: number };
+// One Member's doodles and Stickers over a post's photo. Everyone's layers
+// are shown stacked; each Member changes only their own.
+export type PostLayer = {
+  postId: string;
+  memberId: string;
+  decoration: PageDecorationSnapshot;
+  revision: number;
+  createdAt: string;
+};
+// decoration is what the Server holds now: on a mismatch, the newer layer.
+export type SavePostLayerResult = {
+  saved: boolean;
+  revision: number;
+  decoration?: PageDecorationSnapshot;
+};
 export type PageLockResult = {
   acquired: boolean;
   zineStatus: 'editing' | 'completed';
@@ -366,6 +381,28 @@ export function mapSavePageResult(value: unknown): SavePageResult | undefined {
   return { saved, revision, ...(typeof reason === 'string' ? { reason } : {}) };
 }
 
+export function mapPostLayer(row: unknown): PostLayer | undefined {
+  if (!isRecord(row)) return undefined;
+  const { created_at: createdAt, decoration: raw, member_id: memberId, post_id: postId, revision } = row;
+  if (!isUuid(postId) || !isUuid(memberId) || !isPositiveInteger(revision) || !isNonEmptyString(createdAt)) {
+    return undefined;
+  }
+  const decoration = rebuildLayer(raw);
+  return decoration ? { createdAt, decoration, memberId, postId, revision } : undefined;
+}
+
+export function mapSavePostLayerResult(value: unknown): SavePostLayerResult | undefined {
+  if (!isRecord(value)) return undefined;
+  const { decoration: raw, revision, saved } = value;
+  if (typeof saved !== 'boolean' || !isNonNegativeInteger(revision)) return undefined;
+  if (raw === undefined || raw === null) {
+    // A saved layer always comes back; only "you have none" has no layer.
+    return saved || revision > 0 ? undefined : { revision, saved };
+  }
+  const decoration = rebuildLayer(raw);
+  return decoration ? { decoration, revision, saved } : undefined;
+}
+
 export function mapApproveZineResult(
   value: unknown,
 ): ApproveZineResult | undefined {
@@ -492,6 +529,15 @@ function rebuildDecoration(value: unknown) {
   return validatePageDecorationSnapshot(value)
     ? createPageDecorationSnapshot(value)
     : undefined;
+}
+
+// A layer has no design: only lines and Stickers over the photo.
+function rebuildLayer(value: unknown) {
+  if (!validatePageDecorationSnapshot(value) || value.design !== undefined) return undefined;
+  return createPageDecorationSnapshot({
+    bundledStickerPlacements: value.bundledStickerPlacements,
+    doodleLayer: value.doodleLayer,
+  });
 }
 
 function isPositiveInteger(value: unknown): value is number {

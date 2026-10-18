@@ -516,6 +516,59 @@ const membersBefore = one(await as('a', 'SELECT count(*)::int FROM public.group_
 const helperToken = one(await as('a', 'SELECT public.create_invite($1)', [groupId]));
 const helperJoin = await as('d', 'SELECT public.claim_invite($1, $2)', [helperToken, 'で']);
 check('a helper joins', !helperJoin.error && one(helperJoin) === groupId, helperJoin.error);
+
+// Layers on a post: each Member saves only their own; everyone in the Group reads all.
+const { createPageDoodleLayer } = await import(pathToFileURL(resolve(root, 'src/doodle/strokeSchema.ts')).href);
+const layerOf = (strokes, stickers = []) =>
+  JSON.stringify({
+    bundledStickerPlacements: stickers,
+    doodleLayer: {
+      // Built by the app, so the rows read back below are ones it accepts.
+      ...createPageDoodleLayer([]),
+      strokes: Array.from({ length: strokes }, (_, index) => ({
+        createdOrder: index,
+        points: [{ order: 0, x: 0.1, y: 0.1 }, { order: 1, x: 0.2, y: 0.3 }],
+        strokeId: `local-doodle-stroke-dry-${index}`,
+      })),
+    },
+  });
+const saveLayer = (name, postId, expected, decoration) =>
+  as(name, 'SELECT public.save_post_layer($1, $2, $3::jsonb) AS r', [postId, expected, decoration]);
+const layerFirst = await saveLayer('b', postIds[0], 0, layerOf(1));
+check('a Member saves a layer on a post', layerFirst.rows?.[0]?.r?.saved === true && layerFirst.rows[0].r.revision === 1, JSON.stringify(layerFirst));
+const layerStale = await saveLayer('b', postIds[0], 0, layerOf(2));
+check('a stale save is refused and returns the stored layer', layerStale.rows?.[0]?.r?.saved === false && layerStale.rows[0].r.revision === 1 && layerStale.rows[0].r.decoration?.doodleLayer?.strokes?.length === 1, JSON.stringify(layerStale));
+const layerRetry = await saveLayer('b', postIds[0], 0, layerOf(1));
+check('a retry of a save that went through counts as saved', layerRetry.rows?.[0]?.r?.saved === true && layerRetry.rows[0].r.revision === 1, JSON.stringify(layerRetry));
+const layerSecond = await saveLayer('b', postIds[0], 1, layerOf(2));
+check('the next save raises the revision', layerSecond.rows?.[0]?.r?.revision === 2, JSON.stringify(layerSecond));
+const layerByA = await saveLayer('a', postIds[0], 0, layerOf(3));
+const bLayerAfterA = await as('a', `SELECT jsonb_array_length(decoration -> 'doodleLayer' -> 'strokes')::int AS n FROM public.post_layers WHERE post_id = $1 ORDER BY 1`, [postIds[0]]);
+check('another Member saving makes their own layer and leaves the first as it was', layerByA.rows?.[0]?.r?.saved === true && (bLayerAfterA.rows ?? []).map((row) => row.n).join(',') === '2,3', JSON.stringify(bLayerAfterA));
+const outsiderLayer = await saveLayer('c', postIds[0], 0, layerOf(1));
+check('an outsider cannot save a layer', /NOT_FOUND/.test(outsiderLayer.error ?? ''), JSON.stringify(outsiderLayer));
+const outsiderReadsLayers = await as('c', 'SELECT count(*)::int FROM public.post_layers');
+check('an outsider reads no layers', one(outsiderReadsLayers) === 0, JSON.stringify(outsiderReadsLayers));
+const memberReadsLayers = await as('b', 'SELECT count(*)::int FROM public.post_layers WHERE post_id = $1', [postIds[0]]);
+check('a Member reads every layer of the post', one(memberReadsLayers) === 2, JSON.stringify(memberReadsLayers));
+const directLayerWrite = await as('b', 'UPDATE public.post_layers SET revision = 9');
+const directLayerWritten = (await db.query('SELECT count(*)::int AS n FROM public.post_layers WHERE revision = 9')).rows[0].n;
+check('layers cannot be written directly', Boolean(directLayerWrite.error) || directLayerWritten === 0, JSON.stringify(directLayerWrite));
+const designLayer = await saveLayer('b', postIds[0], 2, JSON.stringify({ ...JSON.parse(layerOf(1)), design: {} }));
+check('a layer with a design is refused', /INVALID_INPUT/.test(designLayer.error ?? ''), JSON.stringify(designLayer));
+const crowdedLayer = await saveLayer('b', postIds[0], 2, layerOf(601));
+check('a layer with too many lines is refused', /LIMIT_REACHED/.test(crowdedLayer.error ?? ''), JSON.stringify(crowdedLayer).slice(0, 200));
+const layerMapping = await import(pathToFileURL(resolve(root, 'src/group/groupApiMapping.ts')).href);
+const layerRows = ((await as('a', 'SELECT to_jsonb(t) AS j FROM public.post_layers AS t WHERE post_id = $1', [postIds[0]])).rows ?? []).map((row) => row.j);
+check('app reads post_layers', layerRows.length === 2 && layerRows.every((row) => layerMapping.mapPostLayer(row) !== undefined), JSON.stringify(layerRows.find((row) => layerMapping.mapPostLayer(row) === undefined) ?? layerRows.length));
+check('app reads save_post_layer results', [layerFirst, layerStale, layerRetry, layerSecond].every((r) => layerMapping.mapSavePostLayerResult(r.rows?.[0]?.r) !== undefined), JSON.stringify(layerStale));
+// A helper with something on a layer has left content behind; emptied, they can go.
+await saveLayer('d', postIds[0], 0, layerOf(1));
+const helperWithLayer = await as('d', 'SELECT public.leave_group($1)', [groupId]);
+check('a Member with a layer cannot leave', /HAS_CONTENT/.test(helperWithLayer.error ?? ''), JSON.stringify(helperWithLayer));
+const emptied = await saveLayer('d', postIds[0], 1, layerOf(0));
+check('a layer can be emptied', emptied.rows?.[0]?.r?.saved === true, JSON.stringify(emptied));
+
 const authorLeaves = await as('b', 'SELECT public.leave_group($1)', [groupId]);
 check('a Member with posts cannot leave', /HAS_CONTENT/.test(authorLeaves.error ?? ''), JSON.stringify(authorLeaves));
 const outsiderLeaves = await as('c', 'SELECT public.leave_group($1)', [groupId]);

@@ -48,6 +48,7 @@ export type ErrorContext =
   | 'reaction'
   | 'group-icon'
   | 'add-pages'
+  | 'layer'
   | 'profile-name';
 
 const failureLine: Record<ErrorContext, string> = {
@@ -59,6 +60,7 @@ const failureLine: Record<ErrorContext, string> = {
   reaction: 'リアクションできませんでした。',
   'group-icon': 'グループのアイコンを変えられませんでした。',
   'add-pages': '写真を追加できませんでした。',
+  layer: '落書きを保存できませんでした。',
   'profile-name': '名前を変えられませんでした。',
   'remove-post': '投稿を取り下げられませんでした。',
   rename: 'タイトルを変えられませんでした。',
@@ -102,6 +104,8 @@ export function errorMessage(code: GroupApiErrorCode, context: ErrorContext) {
           return '使われていない招待リンクが多すぎます。使われるか期限が切れてから、もう一度作ってください。';
         case 'add-pages':
           return `${base}1冊のZINEは8ページまでです。`;
+        case 'layer':
+          return `${base}これ以上は描きこめません。「もどす」で少し減らしてください。`;
         case 'auth-email':
         case 'auth-code':
           return `${base}少し時間をおいてから、もう一度ためしてください。`;

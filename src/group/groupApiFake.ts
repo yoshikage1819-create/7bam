@@ -19,6 +19,7 @@ import {
   type GroupPost,
   type GroupZine,
   type GroupZinePage,
+  type PostLayer,
 } from './groupApiMapping.ts';
 
 // In-memory stand-in for the Server so the Group screens can be previewed
@@ -48,6 +49,7 @@ export const fakeGroupId = fixedUuid(0x10);
 const dayMs = 86_400_000;
 const lockLeaseMs = 60_000;
 const maxDecorationChars = 300_000;
+const maxLayerChars = 300_000;
 const maxGroupsPerUser = 5;
 const maxOpenInvites = 20;
 const maxPostsPerDay = 10;
@@ -91,6 +93,7 @@ type FakeState = {
   approvals: ApprovalRow[];
   groups: FakeGroup[];
   invites: InviteRow[];
+  layers: PostLayer[];
   pages: PageRow[];
   photoSeeds: Map<string, number>;
   photos: Map<string, string>;
@@ -139,6 +142,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
         approvals: [],
         groups: [],
         invites: [],
+        layers: [],
         pages: [],
         photoSeeds: new Map(),
         notifications: [],
@@ -468,6 +472,62 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           )
           .map((reaction) => ({ ...reaction })),
       ),
+
+    listPostLayers: (groupId) =>
+      run(() =>
+        state.layers
+          .filter((layer) =>
+            state.posts.some((post) => post.id === layer.postId && post.groupId === groupId),
+          )
+          .map((layer) => ({ ...layer })),
+      ),
+
+    // Same rules as save_post_layer: one layer per Member per post, only one's own.
+    savePostLayer: (postId, expectedRevision, decoration) =>
+      run(() => {
+        const post = state.posts.find((candidate) => candidate.id === postId);
+        if (!post) return fail('NOT_FOUND');
+        requireGroup(post.groupId);
+        if (
+          !Number.isSafeInteger(expectedRevision) ||
+          expectedRevision < 0 ||
+          !validatePageDecorationSnapshot(decoration) ||
+          decoration.design !== undefined ||
+          JSON.stringify(decoration).length > maxLayerChars
+        ) {
+          return fail('INVALID_INPUT');
+        }
+        if (
+          decoration.bundledStickerPlacements.length > 60 ||
+          decoration.doodleLayer.strokes.length > 600
+        ) {
+          return fail('LIMIT_REACHED');
+        }
+        const layer = state.layers.find(
+          (candidate) => candidate.postId === postId && candidate.memberId === fakeCurrentUserId,
+        );
+        const current = layer?.revision ?? 0;
+        if (current !== expectedRevision) {
+          if (layer && JSON.stringify(layer.decoration) === JSON.stringify(decoration)) {
+            return { decoration: layer.decoration, revision: current, saved: true };
+          }
+          return { ...(layer ? { decoration: layer.decoration } : {}), revision: current, saved: false };
+        }
+        const stored = must(createPageDecorationSnapshot(decoration));
+        if (layer) {
+          layer.decoration = stored;
+          layer.revision += 1;
+        } else {
+          state.layers.push({
+            createdAt: toIso(now()),
+            decoration: stored,
+            memberId: fakeCurrentUserId,
+            postId,
+            revision: 1,
+          });
+        }
+        return { decoration: stored, revision: current + 1, saved: true };
+      }),
 
     setGroupIcon: (groupId, jpegDataUri, iconId = randomUuid()) =>
       run(() => {
@@ -799,6 +859,7 @@ function createSeed(nowMs: number): FakeState {
       },
     ],
     invites: [],
+    layers: [],
     pages: [],
     photoSeeds: new Map(),
     reactions: [],
@@ -844,6 +905,32 @@ function createSeed(nowMs: number): FakeState {
   todayYui.caption = 'かえりみちで見つけた';
   const todaySota = addPost(sota, 'theme', 0, 15 * 60_000);
   todaySota.themeSlot = currentSlot;
+  // Two Members already drew on そうた's photo, so layers show in the preview.
+  state.layers.push(
+    {
+      createdAt: toIso(nowMs - 10 * 60_000),
+      decoration: seedLayer('seed-layer-yui', [
+        { ink: 'white', stickerId: 'bundled-hand-ring-v1', x: 0.55, y: 0.62 },
+      ], [
+        { x: 0.18, y: 0.2 },
+        { x: 0.3, y: 0.16 },
+        { x: 0.42, y: 0.22 },
+      ]),
+      memberId: yui,
+      postId: todaySota.id,
+      revision: 1,
+    },
+    {
+      createdAt: toIso(nowMs - 5 * 60_000),
+      decoration: seedLayer('seed-layer-mio', [
+        { ink: 'white', stickerId: 'bundled-hand-text-v1', text: 'いいね！', x: 0.3, y: 0.85 },
+        { stickerId: 'bundled-tape-v1', x: 0.82, y: 0.08 },
+      ]),
+      memberId: mio,
+      postId: todaySota.id,
+      revision: 1,
+    },
+  );
   const yesterdayYui = addPost(yui, 'theme', 1, 5 * 3_600_000);
   const yesterdaySota = addPost(sota, 'theme', 1, 4 * 3_600_000);
   const yesterdayMio = addPost(mio, 'theme', 1, 3 * 3_600_000);
@@ -1016,6 +1103,41 @@ function seedDecoration(
       bundledStickerPlacements,
       ...(doodleLayer ? { doodleLayer } : {}),
     }),
+  );
+}
+
+function seedLayer(
+  scope: string,
+  stickers: readonly { ink?: 'white'; stickerId: string; text?: string; x: number; y: number }[],
+  stroke?: readonly { x: number; y: number }[],
+): PageDecorationSnapshot {
+  const bundledStickerPlacements: BundledStickerPlacement[] = stickers.map(
+    ({ ink, stickerId, text, x, y }, index) => ({
+      ...(ink ? { ink } : {}),
+      placementId: must(createLocalBundledStickerPlacementId(scope, index)),
+      rotationDegrees: index % 2 === 0 ? 352 : 8,
+      scale: 1,
+      stickerId,
+      ...(text ? { text } : {}),
+      x,
+      y,
+      zOrder: index,
+    }),
+  );
+  const doodleLayer = stroke
+    ? must(
+        createPageDoodleLayer([
+          {
+            createdOrder: 0,
+            ink: 'white',
+            points: stroke.map((point, order) => ({ order, ...point })),
+            strokeId: `local-doodle-stroke-${scope}`,
+          },
+        ]),
+      )
+    : undefined;
+  return must(
+    createPageDecorationSnapshot({ bundledStickerPlacements, ...(doodleLayer ? { doodleLayer } : {}) }),
   );
 }
 

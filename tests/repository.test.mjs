@@ -112,6 +112,7 @@ test('Supabase local scaffold stays dev-only and connection-free', async () => {
     'migrations/20261015000000_add_group_icon_zine_pages_reactions_profiles.sql',
     'migrations/20261016000000_allow_page_design.sql',
     'migrations/20261017000000_add_leave_group.sql',
+    'migrations/20261018000000_add_post_layers.sql',
     'tests/group_identity_read_rls.test.sql',
     'tests/group_membership_helper.test.sql',
     'tests/group_post_foundation_rls.test.sql',

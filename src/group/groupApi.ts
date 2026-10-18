@@ -12,6 +12,7 @@ import {
   mapGroupNotification,
   mapGroupPost,
   mapGroupProfile,
+  mapPostLayer,
   mapPostReaction,
   mapGroupSummary,
   mapGroupZine,
@@ -19,6 +20,7 @@ import {
   mapPageLockResult,
   mapRows,
   mapSavePageResult,
+  mapSavePostLayerResult,
   toGroupApiErrorCode,
   type ApproveZineResult,
   type GroupApiErrorCode,
@@ -33,7 +35,9 @@ import {
   type GroupZine,
   type GroupZinePage,
   type PageLockResult,
+  type PostLayer,
   type SavePageResult,
+  type SavePostLayerResult,
 } from './groupApiMapping.ts';
 
 const photoBucket = 'group-photos';
@@ -121,6 +125,16 @@ export type GroupApi = {
   getProfile(): Promise<GroupProfile | undefined>;
   // Every reaction on posts of the Group.
   listReactions(groupId: string): Promise<PostReaction[]>;
+  // Every Member's layer of doodles and Stickers on posts of the Group,
+  // oldest first (the order they are stacked in).
+  listPostLayers(groupId: string): Promise<PostLayer[]>;
+  // Saves the caller's own layer on a post. expectedRevision is the one last
+  // seen, 0 when the caller has no layer there yet.
+  savePostLayer(
+    postId: string,
+    expectedRevision: number,
+    decoration: PageDecorationSnapshot,
+  ): Promise<SavePostLayerResult>;
   // Uploads a square JPEG and makes it the Group's icon. Any Member may.
   setGroupIcon(groupId: string, jpegDataUri: string, iconId?: string): Promise<string>;
   // The caller's name in every Group. Resolves to the name as stored.
@@ -476,6 +490,16 @@ function createApi(client: SupabaseClient): GroupApi {
 
     listReactions: (groupId) =>
       select('post_reactions', { column: 'group_id', value: groupId }, 'created_at', mapPostReaction),
+
+    listPostLayers: (groupId) =>
+      select('post_layers', { column: 'group_id', value: groupId }, 'created_at', mapPostLayer),
+
+    savePostLayer: (postId, expectedRevision, decoration) =>
+      rpc(
+        'save_post_layer',
+        { p_decoration: decoration, p_expected_revision: expectedRevision, p_post_id: postId },
+        mapSavePostLayerResult,
+      ),
 
     async setGroupIcon(groupId, jpegDataUri, iconId = newUuid()) {
       await uploadJpeg(groupId, iconId, jpegDataUri);

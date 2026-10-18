@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { LayersOverlay } from '../demo/DemoPageCanvas';
 import { DemoButton, DemoNotice } from '../demo/demoUi';
 import {
   createSamplePhoto,
@@ -27,7 +28,7 @@ import {
   type PostReaction,
   type ReactionEmoji,
 } from './groupReactions';
-import type { GroupMember, GroupPost } from './groupApiMapping';
+import type { GroupMember, GroupPost, PostLayer } from './groupApiMapping';
 import {
   avatarUriOf,
   errorMessage,
@@ -35,6 +36,8 @@ import {
   memberAvatarPaths,
 } from './groupLogic';
 import type { GroupScreenContext } from './GroupScreens';
+import { hasOwnLayer, layersOnPost } from './postLayers';
+import type { PageDecorationSnapshot } from '../stickers/stickerSchema';
 import {
   buildSlotStrip,
   captionForUpload,
@@ -312,14 +315,69 @@ function SlotStrip({ items }: { items: readonly SlotStripItem[] }) {
 // Pieces of the page
 // ---------------------------------------------------------------------------
 
-function PhotoBlock({ label, url }: { label: string; url: string | undefined }) {
+function PhotoBlock({
+  label,
+  layers,
+  url,
+}: {
+  label: string;
+  // Drawn over the photo; empty when there are none or they are hidden.
+  layers: readonly PageDecorationSnapshot[];
+  url: string | undefined;
+}) {
   return (
-    <View accessibilityLabel={label} accessibilityRole="image" accessible>
+    <View accessibilityLabel={label} accessibilityRole="image" accessible style={styles.photoFrame}>
       {url ? (
         <FadeImage style={styles.photo} uri={url} />
       ) : (
         <Skeleton style={styles.photo} />
       )}
+      {url && layers.length > 0 ? (
+        <LayersOverlay layers={layers} testID="group-today-layers" />
+      ) : null}
+    </View>
+  );
+}
+
+// Under a post: draw on it, and show or hide everyone's drawings on this screen.
+function LayerControls({
+  hasLayers,
+  hidden,
+  mineDrawn,
+  onDraw,
+  onToggle,
+}: {
+  hasLayers: boolean;
+  hidden: boolean;
+  mineDrawn: boolean;
+  onDraw: () => void;
+  onToggle: () => void;
+}) {
+  return (
+    <View style={styles.layerRow}>
+      <Pressable
+        accessibilityHint="写真の上に、ペンや文字、Stickerで落書きします。写真はそのままです。"
+        accessibilityRole="button"
+        hitSlop={6}
+        onPress={onDraw}
+        style={({ pressed }) => [styles.layerPill, pressed ? styles.pressed : null]}
+        testID="group-today-draw"
+      >
+        <Icon color={ui.color.inkMuted} name="pen" size={16} />
+        <Text style={styles.layerPillText}>{mineDrawn ? '落書きを直す' : '落書き'}</Text>
+      </Pressable>
+      {hasLayers ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ selected: hidden }}
+          hitSlop={6}
+          onPress={onToggle}
+          style={({ pressed }) => [styles.layerPill, pressed ? styles.pressed : null]}
+          testID="group-today-layers-toggle"
+        >
+          <Text style={styles.layerPillText}>{hidden ? '落書きを見る' : '落書きを隠す'}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -362,8 +420,11 @@ function ProgressLine({
 function FeedItem({
   avatarUri,
   first,
+  layers,
   mine,
+  mineDrawn,
   name,
+  onDraw,
   post,
   reactions,
   remove,
@@ -372,8 +433,14 @@ function FeedItem({
 }: {
   avatarUri: string | undefined;
   first: boolean;
+  // Everyone's layers on this photo, oldest first.
+  layers: readonly PageDecorationSnapshot[];
   mine: boolean;
+  // The viewer has a layer of their own here.
+  mineDrawn: boolean;
   name: string;
+  // Undefined when the layers could not be read: drawing waits until they can.
+  onDraw: (() => void) | undefined;
   post: GroupPost;
   reactions: ReactionControl | undefined;
   remove: RemoveControl;
@@ -381,6 +448,9 @@ function FeedItem({
   url: string | undefined;
 }) {
   const asking = mine && remove.removing?.postId === post.id;
+  // Only on this screen: the layers stay for everyone else.
+  const [hidden, setHidden] = useState(false);
+  const shown = hidden ? [] : layers;
   return (
     <View
       style={[styles.feedItem, first ? styles.feedItemFirst : null]}
@@ -404,7 +474,8 @@ function FeedItem({
       <PhotoBlock
         label={`${mine ? '自分' : `${name}さん`}の写真${timeText ? `、${timeText}` : ''}、${postKindLabel(post)}${
           post.caption ? `、${post.caption}` : ''
-        }`}
+        }${layers.length > 0 ? (hidden ? '、落書きは隠しています' : '、落書きあり') : ''}`}
+        layers={shown}
         url={url}
       />
       <Text style={styles.kindLabel}>{postKindLabel(post)}</Text>
@@ -431,6 +502,15 @@ function FeedItem({
               </DemoNotice>
             ) : null}
           </>
+        ) : null}
+        {onDraw ? (
+          <LayerControls
+            hasLayers={layers.length > 0}
+            hidden={hidden}
+            mineDrawn={mineDrawn}
+            onDraw={onDraw}
+            onToggle={() => setHidden((value) => !value)}
+          />
         ) : null}
       </View>
       {mine ? (
@@ -462,16 +542,21 @@ function FeedItem({
 // newest first.
 function TodayFeed({
   feed,
+  layers,
   members,
   memberId,
+  onOpenLayer,
   reactions,
   remove,
   timezone,
   urls,
 }: {
   feed: readonly GroupPost[];
+  // Undefined when they could not be read.
+  layers: readonly PostLayer[] | undefined;
   members: readonly GroupMember[];
   memberId: string;
+  onOpenLayer: (postId: string) => void;
   reactions: ReactionControl | undefined;
   remove: RemoveControl;
   timezone: string;
@@ -486,8 +571,11 @@ function TodayFeed({
             <FeedItem
               avatarUri={avatarUriOf(author, urls)}
               first={index === 0}
+              layers={layers ? layersOnPost(layers, item.id) : []}
               mine={item.authorId === memberId}
+              mineDrawn={layers ? hasOwnLayer(layers, item.id, memberId) : false}
               name={author?.displayName ?? 'メンバー'}
+              onDraw={layers ? () => onOpenLayer(item.id) : undefined}
               post={item}
               reactions={reactions}
               remove={remove}
@@ -512,6 +600,7 @@ export function TodayPage({
   context,
   groupName,
   onOpenGroup,
+  onOpenLayer,
   onOpenNotifications,
   timezone,
   unread,
@@ -519,6 +608,8 @@ export function TodayPage({
   context: GroupScreenContext;
   groupName: string;
   onOpenGroup: () => void;
+  // Opens the screen for drawing on one post.
+  onOpenLayer: (postId: string) => void;
   onOpenNotifications: () => void;
   // The Group's fixed timezone, for the time-left line.
   timezone: string;
@@ -528,19 +619,20 @@ export function TodayPage({
   const { api, ensureUrls, groupId, memberId, urls } = context;
   const timeLeft = useSlotTimeLeft(timezone);
   const live = useLiveData(async () => {
-    const [clock, posts, members, reactions] = await Promise.all([
+    const [clock, posts, members, reactions, layers] = await Promise.all([
       api.getClock(groupId),
       api.listPosts(groupId),
       api.listMembers(groupId),
-      // Reactions are an extra: without them the day is still shown.
+      // Reactions and drawings are extras: without them the day is still shown.
       api.listReactions(groupId).catch(() => undefined),
+      api.listPostLayers(groupId).catch(() => undefined),
     ]);
     // Own posts and the other Members' posts of today are both shown here.
     ensureUrls([
       ...posts.filter((post) => post.localDate === clock.today).map((post) => post.objectPath),
       ...memberAvatarPaths(members),
     ]);
-    return { clock, members, posts, reactions };
+    return { clock, layers, members, posts, reactions };
   }, refreshIntervalMs);
 
   const mountedRef = useMountedRef();
@@ -825,8 +917,10 @@ export function TodayPage({
           </FadeInView>
           <TodayFeed
             feed={feed}
+            layers={live.data.layers}
             memberId={memberId}
             members={members}
+            onOpenLayer={onOpenLayer}
             reactions={reactions}
             remove={remove}
             timezone={timezone}
@@ -895,8 +989,10 @@ export function TodayPage({
           <View style={styles.revealed}>
             <TodayFeed
               feed={feed}
+              layers={live.data.layers}
               memberId={memberId}
               members={members}
+              onOpenLayer={onOpenLayer}
               reactions={reactions}
               remove={remove}
               timezone={timezone}
@@ -985,12 +1081,27 @@ const styles = StyleSheet.create({
   kindLabel: { ...ui.type.captionStrong, color: ui.color.inkMuted, marginTop: space.sm },
   mineMark: { ...ui.type.caption, color: ui.color.inkMuted },
   nextKind: { ...ui.type.caption, color: ui.color.inkMuted, marginTop: space.sm + 2, textAlign: 'center' },
+  layerPill: {
+    alignItems: 'center',
+    borderColor: ui.color.hairline,
+    borderRadius: 16,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 4,
+    height: 32,
+    paddingHorizontal: 10,
+  },
+  layerPillText: { color: ui.color.inkMuted, ...ui.type.caption },
+  layerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   photo: {
     aspectRatio: 3 / 4,
     backgroundColor: ui.color.skeleton,
     borderRadius: ui.radius.photo,
     width: '100%',
   },
+  // Clips the drawings to the photo's rounded corners.
+  photoFrame: { borderRadius: ui.radius.photo, overflow: 'hidden' },
+  pressed: { opacity: 0.6 },
   poster: { alignItems: 'center', alignSelf: 'stretch' },
   posterActions: { alignSelf: 'stretch', marginTop: space.md + 4 },
   posterBody: { ...ui.type.body, color: ui.color.inkMuted, marginTop: space.sm },

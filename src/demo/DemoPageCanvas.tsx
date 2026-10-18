@@ -48,6 +48,8 @@ type DemoPageCanvasProps = {
   selectedPlacementId?: string;
   snapshot: PageDecorationSnapshot;
   testID: string;
+  // Other people's layers, drawn under this one and never touched here.
+  underlays?: readonly PageDecorationSnapshot[];
 };
 
 // The fixed pen and stickers are drawn light-on-dark-outline so they stay
@@ -69,6 +71,7 @@ export function DemoPageCanvas({
   selectedPlacementId,
   snapshot,
   testID,
+  underlays,
 }: DemoPageCanvasProps) {
   const [bounds, setBounds] = useState({ height: 0, width: 0 });
   const [activePoints, setActivePoints] = useState<readonly DoodlePoint[]>([]);
@@ -325,6 +328,7 @@ export function DemoPageCanvas({
             {design?.texts.map((text, index) => (
               <DesignTextLine key={`${index}:${text.text}`} text={text} />
             ))}
+            {underlays?.map((layer, index) => <LayerArt key={index} layer={layer} />)}
             {savedPaths.map((saved) => (
               <StrokePath d={saved.d} key={saved.strokeId} pen={saved.pen} />
             ))}
@@ -345,6 +349,67 @@ export function DemoPageCanvas({
           </Svg>
         </View>
       </View>
+    </View>
+  );
+}
+
+// One finished layer: its lines, then its Stickers, nothing selectable.
+function LayerArt({ layer }: { layer: PageDecorationSnapshot }) {
+  const paths = useMemo(
+    () =>
+      layer.doodleLayer.strokes.map((stroke) => ({
+        d: pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight),
+        pen: pagePen(stroke.ink),
+        strokeId: stroke.strokeId,
+      })),
+    [layer.doodleLayer.strokes],
+  );
+  const placements = layer.bundledStickerPlacements
+    .slice()
+    .sort(
+      (left, right) =>
+        left.zOrder - right.zOrder || left.placementId.localeCompare(right.placementId),
+    );
+  return (
+    <G>
+      {paths.map((saved) => (
+        <StrokePath d={saved.d} key={saved.strokeId} pen={saved.pen} />
+      ))}
+      {placements.map((placement) => (
+        <StickerGraphic
+          height={drawHeight}
+          key={placement.placementId}
+          placement={placement}
+          selected={false}
+          width={drawWidth}
+        />
+      ))}
+    </G>
+  );
+}
+
+// Everyone's layers over a photo that is drawn elsewhere, oldest at the
+// bottom. It fills its parent, which must have the Page's 3:4 shape.
+export function LayersOverlay({
+  layers,
+  testID,
+}: {
+  layers: readonly PageDecorationSnapshot[];
+  testID?: string;
+}) {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={testID}>
+      <Svg
+        accessible={false}
+        height="100%"
+        preserveAspectRatio="none"
+        viewBox={`0 0 ${drawWidth} ${drawHeight}`}
+        width="100%"
+      >
+        {layers.map((layer, index) => (
+          <LayerArt key={index} layer={layer} />
+        ))}
+      </Svg>
     </View>
   );
 }

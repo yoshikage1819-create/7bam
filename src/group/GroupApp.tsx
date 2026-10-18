@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { demoStyles } from '../demo/demoUi';
 import { SignInScreen } from './GroupAuth';
 import { CameraPage } from './GroupCamera';
+import { PostLayerEditor } from './PostLayerEditor';
 import { GroupEditor } from './GroupEditor';
 import { NotificationsScreen, useNotifications } from './GroupNotifications';
 import { GroupReview } from './GroupReview';
@@ -44,6 +45,7 @@ const zinesPage = 3;
 type Route =
   | { name: 'pager' }
   | { name: 'editor'; zineId: string }
+  | { name: 'layer'; postId: string }
   | { name: 'review'; zineId: string }
   | { name: 'reader'; zineId: string }
   | { name: 'notifications' }
@@ -388,6 +390,19 @@ function GroupHome({
       />
     );
   }
+  if (route.name === 'layer') {
+    return (
+      <PostLayerEditor
+        context={context}
+        key={route.postId}
+        onBack={(saved) => {
+          if (saved) setTodayVersion((value) => value + 1);
+          toPages();
+        }}
+        postId={route.postId}
+      />
+    );
+  }
   if (route.name === 'review') {
     const zineId = route.zineId;
     return (
@@ -486,6 +501,7 @@ function GroupHome({
           key={todayVersion}
           groupName={group.name}
           onOpenGroup={openGroupPage}
+          onOpenLayer={(postId) => setRoute({ name: 'layer', postId })}
           onOpenNotifications={openNotifications}
           timezone={group.timezone}
           unread={notifications.unread}
