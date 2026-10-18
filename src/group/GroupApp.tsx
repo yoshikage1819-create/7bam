@@ -464,7 +464,12 @@ function GroupHome({
         <CameraPage
           active={active}
           context={context}
-          onPosted={() => {
+          groups={groups}
+          onPosted={(postedGroupIds) => {
+            // Posted only to other Groups: Today of the first of them.
+            if (!postedGroupIds.includes(groupId) && postedGroupIds[0]) {
+              onSelectGroup(postedGroupIds[0]);
+            }
             setTodayVersion((value) => value + 1);
             setPage(todayPage);
           }}

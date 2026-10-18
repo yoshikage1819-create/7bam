@@ -212,6 +212,13 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Posting one photo to several Groups (written 2026-10-18; implemented by Claude Code at the Product Owner's request "choose several of my Groups when posting a photo, like Locket / Snapchat"):
+
+- The Camera's compose screen lists every Group the person is in when there is more than one (`group-camera-targets`, one checkbox chip per Group, the Group on screen first and selected). At least one stays selected. Each chosen Group gets its own post: its own post id and Storage object through the existing `uploadPost` / `create_post`, sent one after another. No DB change.
+- A retry sends only the Groups that have not taken the photo yet, with the same post ids, so none is posted twice. Groups already posted to show as checked and locked. Posting only to other Groups opens Today of the first of them. The line saying which Theme the photo answers is shown only when the Group on screen is the only one chosen, because each Group has its own clock.
+- Logic: `src/group/postTargets.ts` with `tests/post-targets.test.mjs` (4 tests). Verified: 390 tests, typecheck, lint; the group-preview build in headless Chrome at 360 and 390 (second Group made in the app, both chosen, the photo appears on Today of both, the last chip cannot be unselected, no console errors).
+- Not verified: the real project and a real phone; the partial-failure message was not driven in the browser (only the unit-tested retry rule).
+
 Hand tools in the Editor and a new Sticker set (written 2026-10-15 by the machine clock, after the entries below; implemented by Claude Code at the Product Owner's direction "not as a style: make the handwriting usable as editing tools, and renew the Stickers to match"):
 
 - Ink: a stroke may carry `ink: 'black' | 'white'` (`src/doodle/strokeSchema.ts`); without it the Page's ink applies as before. The Group Editor has one ink switch (`group-editor-ink`) for the pen, new Stickers, words, and the selected Sticker (`set-bundled-sticker-ink`, one Undo step). The pen button is now labelled 「ペン」 so the switch fits at 360 px.

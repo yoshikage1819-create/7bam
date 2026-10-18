@@ -32,7 +32,7 @@ import {
   type ZoomLevel,
   type ZoomRange,
 } from './cameraLogic';
-import type { GroupClock, GroupPost } from './groupApiMapping';
+import type { GroupClock, GroupPost, GroupSummary } from './groupApiMapping';
 import { errorMessage } from './groupLogic';
 import type { GroupScreenContext } from './GroupScreens';
 import {
@@ -43,6 +43,7 @@ import {
 } from './groupTodayLogic';
 import { themeForSlot } from './groupThemes';
 import { createUuid, errorCodeOf } from './groupUi';
+import { orderPostTargets, pendingTargets, toggleTarget } from './postTargets';
 
 const { space } = prototypeTokens;
 
@@ -434,13 +435,16 @@ function Viewfinder({
 export function CameraPage({
   active,
   context,
+  groups,
   onPosted,
 }: {
   // True only while this page is the current page of the pager.
   active: boolean;
   context: GroupScreenContext;
-  // Called after a successful post: the shell goes to Today.
-  onPosted: () => void;
+  // Every Group the person is in: the photo can go to several at once.
+  groups: readonly GroupSummary[];
+  // Called after every chosen Group took the photo: the shell goes to Today.
+  onPosted: (groupIds: readonly string[]) => void;
   // The Group's fixed timezone (the slot comes from the Group clock).
   timezone: string;
 }) {
@@ -452,6 +456,11 @@ export function CameraPage({
   const [deviceCount, setDeviceCount] = useState(0);
   const [captured, setCaptured] = useState<Captured | undefined>();
   const [caption, setCaption] = useState('');
+  // The Groups this photo goes to, and those that already took it.
+  const [targets, setTargets] = useState<string[]>([groupId]);
+  const [postedTo, setPostedTo] = useState<string[]>([]);
+  // One post id per Group, kept for retries so none is posted twice.
+  const postIdsRef = useRef<Record<string, string>>({});
   const [captionFocused, setCaptionFocused] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
   const [message, setMessage] = useState<string | undefined>();
@@ -508,7 +517,11 @@ export function CameraPage({
   };
 
   const accept = (uri: string) => {
-    setCaptured({ postId: createUuid(), uri });
+    const postId = createUuid();
+    postIdsRef.current = { [groupId]: postId };
+    setCaptured({ postId, uri });
+    setTargets([groupId]);
+    setPostedTo([]);
     setCaption('');
     setMessage(undefined);
     setPickFailed(false);
@@ -547,29 +560,58 @@ export function CameraPage({
     setMessage(undefined);
   };
 
-  const post = () => {
-    if (!captured || busy) return;
-    setStatus('uploading');
-    setMessage(undefined);
-    // The same post id is sent again on retry, so a retry never makes a second post.
-    api.uploadPost(groupId, captured.uri, captured.postId, captionForUpload(caption)).then(
-      () => {
-        if (!mountedRef.current) return;
-        setStatus('idle');
-        setCaptured(undefined);
-        setCaption('');
-        setFactsTick((value) => value + 1);
-        onPosted();
-      },
-      (error: unknown) => {
-        if (!mountedRef.current) return;
-        setStatus('idle');
-        setMessage(errorMessage(errorCodeOf(error), 'post'));
-      },
-    );
+  const postIdFor = (targetId: string) => {
+    const known = postIdsRef.current[targetId];
+    if (known) return known;
+    const created = createUuid();
+    postIdsRef.current = { ...postIdsRef.current, [targetId]: created };
+    return created;
   };
 
-  const nextPostLine = facts
+  // One Group after another. The same post id is sent again on retry, so a
+  // retry never makes a second post, and Groups that took it are skipped.
+  const post = async () => {
+    if (!captured || busy) return;
+    const pending = pendingTargets(targets, postedTo);
+    if (pending.length === 0) return;
+    setStatus('uploading');
+    setMessage(undefined);
+    const done = [...postedTo];
+    for (const targetId of pending) {
+      try {
+        await api.uploadPost(targetId, captured.uri, postIdFor(targetId), captionForUpload(caption));
+        done.push(targetId);
+      } catch (error) {
+        if (!mountedRef.current) return;
+        setStatus('idle');
+        setPostedTo(done);
+        const failedName = groups.find((group) => group.id === targetId)?.name;
+        setMessage(
+          done.length > 0 && failedName
+            ? `「${failedName}」には投稿できませんでした。もう一度押すと、残りのグループにだけ投稿します。`
+            : errorMessage(errorCodeOf(error), 'post'),
+        );
+        return;
+      }
+    }
+    if (!mountedRef.current) return;
+    setStatus('idle');
+    setCaptured(undefined);
+    setCaption('');
+    setPostedTo([]);
+    setFactsTick((value) => value + 1);
+    onPosted(done);
+  };
+
+  const choices = orderPostTargets(groups, groupId);
+  const toggle = (targetId: string) => {
+    if (busy) return;
+    setTargets((previous) => toggleTarget(previous, targetId, postedTo));
+  };
+
+  // What the photo will be is known for the Group on screen only.
+  const onlyHere = targets.length === 1 && targets[0] === groupId;
+  const nextPostLine = facts && onlyHere
     ? describeNextPost(
         facts.clock.slot,
         themeForSlot(facts.clock.today, facts.clock.slot).title,
@@ -593,7 +635,7 @@ export function CameraPage({
           onBlur={() => setCaptionFocused(false)}
           onChangeText={setCaption}
           onFocus={() => setCaptionFocused(true)}
-          onSubmitEditing={post}
+          onSubmitEditing={() => void post()}
           placeholder="ひとこと（なくても大丈夫）"
           placeholderTextColor={ui.color.inkSoft}
           returnKeyType="done"
@@ -605,6 +647,41 @@ export function CameraPage({
           testID="group-camera-caption"
           value={caption}
         />
+        {choices.length > 1 ? (
+          <View style={[styles.targets, { width: frameWidth }]} testID="group-camera-targets">
+            <Text style={styles.targetsLabel}>投稿するグループ</Text>
+            <View style={styles.targetRow}>
+              {choices.map((choice) => {
+                const posted = postedTo.includes(choice.id);
+                const selected = posted || targets.includes(choice.id);
+                return (
+                  <PressableScale
+                    accessibilityLabel={posted ? `${choice.name}（投稿ずみ）` : choice.name}
+                    accessibilityRole="checkbox"
+                    aria-checked={selected}
+                    aria-disabled={busy || posted}
+                    disabled={busy || posted}
+                    key={choice.id}
+                    onPress={() => toggle(choice.id)}
+                    pressedScale={0.94}
+                    style={[styles.targetChip, selected ? styles.targetChipSelected : null]}
+                    testID={`group-camera-target-${choice.id}`}
+                  >
+                    {selected ? (
+                      <Icon color={ui.color.surface} name="check" size={16} />
+                    ) : null}
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.targetText, selected ? styles.targetTextSelected : null]}
+                    >
+                      {choice.name}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
         {nextPostLine ? (
           <Text style={[styles.nextKind, { width: frameWidth }]} testID="group-camera-next-kind">
             {nextPostLine}
@@ -620,8 +697,16 @@ export function CameraPage({
             <DemoButton
               disabled={busy}
               icon="check"
-              label={busy ? '投稿しています' : message ? 'もう一度投稿する' : '投稿する'}
-              onPress={post}
+              label={
+                busy
+                  ? '投稿しています'
+                  : message
+                    ? 'もう一度投稿する'
+                    : targets.length > 1
+                      ? `${targets.length}つに投稿する`
+                      : '投稿する'
+              }
+              onPress={() => void post()}
               testID="group-camera-post"
               variant="primary"
             />
@@ -775,6 +860,23 @@ const styles = StyleSheet.create({
     marginTop: space.md,
   },
   shutterSide: { alignItems: 'flex-start', flex: 1 },
+  targetChip: {
+    alignItems: 'center',
+    borderColor: ui.color.hairline,
+    borderRadius: 22,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 4,
+    maxWidth: '100%',
+    minHeight: 44,
+    paddingHorizontal: space.md - 2,
+  },
+  targetChipSelected: { backgroundColor: ui.color.ink, borderColor: ui.color.ink },
+  targetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.xs },
+  targetText: { color: ui.color.ink, flexShrink: 1, fontSize: 15, fontWeight: '600' },
+  targetTextSelected: { color: ui.color.surface },
+  targets: { alignSelf: 'center', gap: space.xs, marginTop: space.sm + 2 },
+  targetsLabel: { ...ui.type.caption, color: ui.color.inkMuted },
   shutterSideEnd: { alignItems: 'flex-end' },
   zoomChip: {
     alignItems: 'center',
