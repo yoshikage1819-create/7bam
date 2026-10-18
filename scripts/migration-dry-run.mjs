@@ -587,5 +587,52 @@ const secondToken = one(await as('a', 'SELECT public.create_invite($1)', [groupI
 const rejoin = await as('d', 'SELECT public.claim_invite($1, $2)', [secondToken, 'で']);
 check('an invite does not bring back one who left', /NOT_FOUND/.test(rejoin.error ?? ''), JSON.stringify(rejoin));
 
+// Theme change notifications: once per person and slot, only near the change.
+const themes = await import(pathToFileURL(resolve(root, 'src/group/groupThemes.ts')).href);
+const titleMismatch = [];
+for (let day = 0; day < 42; day += 1) {
+  const date = new Date(Date.UTC(2026, 9, 1 + day)).toISOString().slice(0, 10);
+  for (const slot of [1, 2, 3]) {
+    const sqlTitle = (await db.query('SELECT private.theme_title($1::date, $2::smallint) AS t', [date, slot])).rows[0].t;
+    if (sqlTitle !== themes.themeForSlot(date, slot).title) titleMismatch.push(`${date}/${slot}: ${sqlTitle}`);
+  }
+}
+check('the Server names the same Theme as the app', titleMismatch.length === 0, titleMismatch.slice(0, 3).join(', '));
+const groupsOfA = one(await as('a', 'SELECT count(*)::int FROM public.group_details'));
+const themeRowsOf = async (name) => (await db.query(
+  `SELECT n.group_id, n.theme_date::text AS d, n.theme_slot AS s, n.id FROM public.notifications AS n
+   INNER JOIN private.domain_users AS u ON u.id = n.recipient_id
+   WHERE n.kind = 'theme' AND u.auth_user_id = $1 ORDER BY n.created_at`, [users[name]])).rows;
+const announce = async (at) => (await db.query('SELECT private.announce_theme_slots($1::timestamptz) AS n', [at])).rows[0].n;
+const beforeChange = await announce('2026-10-19T01:50:00Z');
+const aBefore = await themeRowsOf('a');
+check('nothing is announced long after a change', aBefore.length === 0, `${beforeChange} ${JSON.stringify(aBefore)}`);
+await announce('2026-10-19T02:01:00Z');
+const aRows = await themeRowsOf('a');
+check('a Member in two Groups is told once, in the Group joined first', aRows.length === 1 && aRows[0].d === '2026-10-19' && aRows[0].s === 2 && aRows[0].group_id === groupId && groupsOfA >= 2, `${groupsOfA} ${JSON.stringify(aRows)}`);
+check('the other Member is told too', (await themeRowsOf('b')).length === 1);
+check('one who left is not told', (await themeRowsOf('d')).length === 0);
+check('an outsider is not told', (await themeRowsOf('c')).filter((row) => row.group_id === groupId).length === 0);
+const announcedAgain = await announce('2026-10-19T02:20:00Z');
+check('running again tells nobody twice', (await themeRowsOf('a')).length === 1 && (await themeRowsOf('b')).length === 1, String(announcedAgain));
+await announce('2026-10-19T08:00:00Z');
+check('the evening Theme is told as well', (await themeRowsOf('a')).map((row) => row.s).join(',') === '2,3', JSON.stringify(await themeRowsOf('a')));
+const themeList = await as('a', 'SELECT public.list_notifications() AS l');
+const themeItems = (themeList.rows?.[0]?.l ?? []).filter((item) => item.kind === 'theme');
+const notificationMapping = await import(pathToFileURL(resolve(root, 'src/group/groupApiMapping.ts')).href);
+const mappedThemes = themeItems.map((item) => notificationMapping.mapGroupNotification(item));
+check('app reads Theme notifications', mappedThemes.length === 2 && mappedThemes.every((item) => item?.kind === 'theme' && item.themeDate === '2026-10-19' && item.themeSlot !== undefined), JSON.stringify(themeItems));
+const themePush = (await db.query('SELECT public.claim_push_delivery($1) AS r', [aRows[0].id])).rows[0].r;
+check('the push names the slot and the Theme', themePush?.title === '7bam' && themePush?.body === `昼のテーマ「${themes.themeForSlot('2026-10-19', 2).title}」がはじまりました`, JSON.stringify(themePush));
+const looseTheme = await as('a', `INSERT INTO public.notifications (recipient_id, group_id, kind) SELECT id, $1, 'theme' FROM private.domain_users LIMIT 1`, [groupId]);
+check('Members cannot write notifications', Boolean(looseTheme.error), JSON.stringify(looseTheme));
+let themeWithoutDate = '';
+try {
+  await db.query(`INSERT INTO public.notifications (recipient_id, group_id, kind) SELECT recipient_id, group_id, 'theme' FROM public.notifications LIMIT 1`);
+} catch (error) {
+  themeWithoutDate = error.message;
+}
+check('a Theme notification needs its date and slot', /notifications_theme_fields/.test(themeWithoutDate), themeWithoutDate);
+
 console.log(failures === 0 ? '\nALL OK' : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

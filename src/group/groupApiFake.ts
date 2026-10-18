@@ -975,6 +975,7 @@ function createSeed(nowMs: number): FakeState {
   );
   notify('post', 15 * 60_000, { actorName: 'そうた', postId: todaySota.id });
   notify('post', 40 * 60_000, { actorName: 'ゆい', postId: todayYui.id });
+  notify('theme', 50 * 60_000, { themeDate: today, themeSlot: currentSlot });
 
   const emptyDecoration = must(createPageDecorationSnapshot());
   const addPage = (

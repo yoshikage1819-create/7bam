@@ -35,11 +35,14 @@ export type GroupNotification = {
   id: string;
   groupId: string;
   groupName: string;
-  kind: 'post' | 'zine_created' | 'zine_completed' | 'member_joined' | 'reaction';
+  kind: 'post' | 'zine_created' | 'zine_completed' | 'member_joined' | 'reaction' | 'theme';
   actorName?: string;
   postId?: string;
   zineId?: string;
   zineTitle?: string;
+  // The Theme that began, on a 'theme' notification.
+  themeDate?: string;
+  themeSlot?: 1 | 2 | 3;
   createdAt: string;
   read: boolean;
 };
@@ -214,6 +217,7 @@ const notificationKinds = [
   'zine_completed',
   'member_joined',
   'reaction',
+  'theme',
 ] as const;
 
 export function mapGroupNotification(row: unknown): GroupNotification | undefined {
@@ -227,6 +231,8 @@ export function mapGroupNotification(row: unknown): GroupNotification | undefine
     post_id: postId,
     zine_id: zineId,
     zine_title: zineTitle,
+    theme_date: themeDate,
+    theme_slot: themeSlot,
     created_at: createdAt,
     read,
   } = row;
@@ -241,6 +247,9 @@ export function mapGroupNotification(row: unknown): GroupNotification | undefine
   ) {
     return undefined;
   }
+  // A Theme notification without its Theme cannot say anything.
+  const hasTheme = typeof themeDate === 'string' && datePattern.test(themeDate) && isSlot(themeSlot);
+  if (knownKind === 'theme' && !hasTheme) return undefined;
   const notification: GroupNotification = {
     createdAt,
     groupId,
@@ -253,6 +262,10 @@ export function mapGroupNotification(row: unknown): GroupNotification | undefine
   if (isUuid(postId)) notification.postId = postId;
   if (isUuid(zineId)) notification.zineId = zineId;
   if (isNonEmptyString(zineTitle)) notification.zineTitle = zineTitle;
+  if (knownKind === 'theme' && hasTheme) {
+    notification.themeDate = themeDate;
+    notification.themeSlot = themeSlot;
+  }
   return notification;
 }
 

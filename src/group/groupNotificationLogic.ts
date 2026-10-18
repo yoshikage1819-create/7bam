@@ -1,16 +1,20 @@
 // Pure helpers for the in-app notifications. No React, no clock: the caller
 // passes "now" in, so every function here can be tested with fixed times.
+import { themeForSlot, themeSlotLabel, type ThemeSlot } from './groupThemes.ts';
 
 export type NotificationKind =
   | 'post'
   | 'zine_created'
   | 'zine_completed'
   | 'member_joined'
-  | 'reaction';
+  | 'reaction'
+  | 'theme';
 
 export type NotificationSentenceInput = {
   actorName?: string;
   kind: NotificationKind;
+  themeDate?: string;
+  themeSlot?: ThemeSlot;
   zineTitle?: string;
 };
 
@@ -35,6 +39,11 @@ export function notificationSentence(input: NotificationSentenceInput): string {
       return `${actor}さんがグループに参加しました`;
     case 'reaction':
       return `${actor}さんがあなたの写真にリアクションしました`;
+    case 'theme':
+      // Same words as the push (private.theme_title on the Server).
+      return input.themeDate && input.themeSlot
+        ? `${themeSlotLabel(input.themeSlot)}のテーマ「${themeForSlot(input.themeDate, input.themeSlot).title}」がはじまりました`
+        : 'テーマが変わりました';
   }
 }
 

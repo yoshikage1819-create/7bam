@@ -5,6 +5,7 @@ import {
   formatRelativeTime,
   notificationSentence,
 } from '../src/group/groupNotificationLogic.ts';
+import { themeForSlot } from '../src/group/groupThemes.ts';
 
 test('every notification kind reads as one plain sentence', () => {
   assert.equal(
@@ -25,6 +26,19 @@ test('every notification kind reads as one plain sentence', () => {
   );
 });
 
+test('a Theme notification names the slot and the Theme that began', () => {
+  const title = themeForSlot('2026-10-19', 2).title;
+  assert.equal(
+    notificationSentence({ kind: 'theme', themeDate: '2026-10-19', themeSlot: 2 }),
+    `昼のテーマ「${title}」がはじまりました`,
+  );
+  assert.match(
+    notificationSentence({ kind: 'theme', themeDate: '2026-10-19', themeSlot: 1 }),
+    /^朝のテーマ「.+」がはじまりました$/,
+  );
+  assert.equal(notificationSentence({ kind: 'theme' }), 'テーマが変わりました');
+});
+
 test('missing or blank names fall back to a neutral word', () => {
   assert.equal(notificationSentence({ kind: 'post' }), 'メンバーさんが写真を投稿しました');
   assert.equal(
@@ -39,9 +53,15 @@ test('missing or blank names fall back to a neutral word', () => {
 });
 
 test('sentences never count, rank or name who has not posted', () => {
-  const kinds = ['post', 'zine_created', 'zine_completed', 'member_joined', 'reaction'];
+  const kinds = ['post', 'zine_created', 'zine_completed', 'member_joined', 'reaction', 'theme'];
   for (const kind of kinds) {
-    const sentence = notificationSentence({ actorName: 'そうた', kind, zineTitle: '旅' });
+    const sentence = notificationSentence({
+      actorName: 'そうた',
+      kind,
+      themeDate: '2026-10-19',
+      themeSlot: 3,
+      zineTitle: '旅',
+    });
     assert.doesNotMatch(sentence, /[0-9０-９]|まだ|位|人/);
   }
 });
