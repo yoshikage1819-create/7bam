@@ -446,11 +446,15 @@ test('a Member sets their own icon; a post photo cannot become an icon', async (
   const { api } = setup();
   const jpeg = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2Q==';
   const avatarId = '7b000000-0000-4000-8000-00000000a001';
+  const othersIcons = (members) =>
+    members.filter((member) => member.memberId !== fakeCurrentUserId).map((member) => member.avatarPath);
+  const before = othersIcons(await api.listMembers(fakeGroupId));
   const path = await api.setAvatar(fakeGroupId, jpeg, avatarId);
   assert.equal(path, `${fakeGroupId}/${avatarId}`);
   const members = await api.listMembers(fakeGroupId);
   assert.equal(members.find((member) => member.memberId === fakeCurrentUserId).avatarPath, path);
-  assert.ok(members.filter((member) => member.memberId !== fakeCurrentUserId).every((member) => !member.avatarPath));
+  // The others keep the icons they had.
+  assert.deepEqual(othersIcons(members), before);
   assert.equal(typeof (await api.getPhotoUrls([path]))[path], 'string');
 
   const post = await api.uploadPost(fakeGroupId, jpeg);

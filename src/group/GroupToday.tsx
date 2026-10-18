@@ -18,7 +18,7 @@ import {
 } from '../demo/photoSource';
 import { prototypeTokens } from '../theme/tokens';
 import { Icon } from '../ui/icons';
-import { Avatar, FadeImage, FadeInView, ProgressBar, Skeleton, ui } from '../ui/kit';
+import { FadeImage, FadeInView, ProgressBar, Skeleton, ui } from '../ui/kit';
 import type { GroupApi } from './groupApi';
 import { ReactionRow } from './GroupReactionRow';
 import {
@@ -62,6 +62,7 @@ import {
   LiveStatus,
   LoadingView,
   useLiveData,
+  ZoomableAvatar,
 } from './groupUi';
 
 const { space } = prototypeTokens;
@@ -386,7 +387,13 @@ function FeedItem({
       testID={mine ? 'group-today-mine' : 'group-today-other-post'}
     >
       <View style={styles.authorRow}>
-        <Avatar name={name} seed={post.authorId} size={32} uri={avatarUri} />
+        <ZoomableAvatar
+          name={name}
+          seed={post.authorId}
+          size={32}
+          testID="group-today-avatar"
+          uri={avatarUri}
+        />
         <Text numberOfLines={1} style={styles.authorName}>
           {name}
         </Text>

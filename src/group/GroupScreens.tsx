@@ -57,6 +57,7 @@ import {
   errorCodeOf,
   groupStyles,
   useLiveData,
+  ZoomableAvatar,
   type PhotoUrls,
 } from './groupUi';
 
@@ -565,10 +566,11 @@ export function GroupPage({
             <View style={groupStyles.memberCard} testID="group-members-list">
               {members.map((member) => (
                 <View key={member.memberId} style={groupStyles.memberRow}>
-                  <Avatar
+                  <ZoomableAvatar
                     name={member.displayName}
                     seed={member.memberId}
                     size={36}
+                    testID="group-member-avatar"
                     uri={avatarUriOf(member, urls)}
                   />
                   <Text style={groupStyles.memberName} testID="group-member">

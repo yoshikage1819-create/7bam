@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -782,6 +783,64 @@ export function PostTile({
   );
 }
 
+// A Member's icon that opens large when tapped. Without a photo it is the
+// plain initial and not a button.
+export function ZoomableAvatar({
+  name,
+  seed,
+  size,
+  testID,
+  uri,
+}: {
+  name: string;
+  seed?: string;
+  size: number;
+  testID?: string;
+  uri: string | undefined;
+}) {
+  const [open, setOpen] = useState(false);
+  const screen = useWindowDimensions();
+  if (!uri) return <Avatar name={name} seed={seed} size={size} />;
+  // Icons are stored at 320 px, so they are not shown larger than that.
+  const edge = Math.min(320, screen.width - space.lg * 2, screen.height - 200);
+  return (
+    <>
+      <Pressable
+        accessibilityHint="アイコンを大きく表示します"
+        accessibilityLabel={`${name}さんのアイコン`}
+        accessibilityRole="button"
+        hitSlop={6}
+        onPress={() => setOpen(true)}
+        testID={testID}
+      >
+        <Avatar name={name} seed={seed} size={size} uri={uri} />
+      </Pressable>
+      <Modal
+        animationType="fade"
+        onRequestClose={() => setOpen(false)}
+        transparent
+        visible={open}
+      >
+        <Pressable
+          accessibilityLabel="閉じる"
+          accessibilityRole="button"
+          onPress={() => setOpen(false)}
+          style={groupStyles.avatarZoomBackdrop}
+          testID="group-avatar-zoom"
+        >
+          <Avatar name={name} seed={seed} size={edge} uri={uri} />
+          <Text numberOfLines={1} style={groupStyles.avatarZoomName}>
+            {name}
+          </Text>
+          <View style={groupStyles.avatarZoomClose}>
+            <Icon color="#ffffff" name="close" size={22} />
+          </View>
+        </Pressable>
+      </Modal>
+    </>
+  );
+}
+
 // One Member's photo in the "みんなの今日" feed: who and which kind above, then
 // the photo with nothing drawn over it. The whole item is a single labelled
 // element; the photo stays inside the group.
@@ -806,7 +865,7 @@ export function OthersPostItem({
       testID="group-today-other-post"
     >
       <View style={groupStyles.feedHeader}>
-        <Avatar name={authorName} seed={post.authorId} size={28} uri={authorAvatarUri} />
+        <ZoomableAvatar name={authorName} seed={post.authorId} size={28} uri={authorAvatarUri} />
         <Text numberOfLines={1} style={groupStyles.feedName}>
           {authorName}
         </Text>
@@ -830,6 +889,25 @@ const monospace = Platform.select({
 });
 
 export const groupStyles = StyleSheet.create({
+  avatarZoomBackdrop: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.86)',
+    flex: 1,
+    gap: space.md,
+    justifyContent: 'center',
+    padding: space.lg,
+  },
+  avatarZoomClose: {
+    alignItems: 'center',
+    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderRadius: 22,
+    borderWidth: 1,
+    height: 44,
+    justifyContent: 'center',
+    marginTop: space.sm,
+    width: 44,
+  },
+  avatarZoomName: { color: '#ffffff', fontSize: 18, fontWeight: '700', maxWidth: '100%' },
   // Floating sheet for the photo selection actions: the only shadow in the app
   // besides the toast, and a thin one.
   actionBar: {

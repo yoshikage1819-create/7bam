@@ -782,9 +782,10 @@ function createSeed(nowMs: number): FakeState {
   const mio = fixedUuid(4);
   const members: GroupMember[] = [
     { displayName: 'あなた', memberId: fakeCurrentUserId },
-    { displayName: 'ゆい', memberId: yui },
+    // Two Members have an icon photo, so icons can be looked at in the preview.
+    { avatarPath: `${fakeGroupId}/avatar-yui`, displayName: 'ゆい', memberId: yui },
     { displayName: 'そうた', memberId: sota },
-    { displayName: 'みお', memberId: mio },
+    { avatarPath: `${fakeGroupId}/avatar-mio`, displayName: 'みお', memberId: mio },
   ];
   const state: FakeState = {
     approvals: [],
@@ -807,6 +808,9 @@ function createSeed(nowMs: number): FakeState {
     posts: [],
     zines: [],
   };
+
+  state.photoSeeds.set(`${fakeGroupId}/avatar-yui`, 41);
+  state.photoSeeds.set(`${fakeGroupId}/avatar-mio`, 57);
 
   let postCount = 0;
   const addPost = (

@@ -212,6 +212,12 @@ Friends-demo track (2026-10-10, separate from the items above):
 
 ## Verification Status
 
+Looking at a Member's icon large (written 2026-10-18; implemented by Claude Code at the Product Owner's request "let people's profile pictures be enlarged"):
+
+- `ZoomableAvatar` in `src/group/groupUi.tsx`: an icon with a photo is a button that opens it in a dark full-screen layer (up to 320 px, the stored size) with the name. Tapping anywhere, the close mark, or Escape closes it. An icon without a photo stays a plain initial and is not a button. Used in the Today feed (`group-today-avatar`), the member list on the Group page (`group-member-avatar`), and the 「みんなの今日」 item.
+- The group-preview fake now seeds icon photos for two Members (ゆい, みお) so this can be seen without a backend; the fake test for setting one's own icon compares the others' icons before and after instead of expecting none.
+- Verified: 390 tests, typecheck, lint; headless Chrome at 360 and 390 (opened from the Today feed and the member list, closed by tap and by Escape, no console errors). Not verified: a real phone, VoiceOver.
+
 Posting one photo to several Groups (written 2026-10-18; implemented by Claude Code at the Product Owner's request "choose several of my Groups when posting a photo, like Locket / Snapchat"):
 
 - The Camera's compose screen lists every Group the person is in when there is more than one (`group-camera-targets`, one checkbox chip per Group, the Group on screen first and selected). At least one stays selected. Each chosen Group gets its own post: its own post id and Storage object through the existing `uploadPost` / `create_post`, sent one after another. No DB change.
