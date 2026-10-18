@@ -55,6 +55,35 @@ export function feedOf<T extends Pick<GroupPost, 'createdAt' | 'id'>>(posts: rea
   });
 }
 
+// One photo in the Feed. The same photo posted to several Groups is one entry
+// with a copy per post; the first copy posted is its face.
+export type FeedEntry<T> = { copies: T[]; post: T };
+
+// Folds a newest-first Feed so that posts of the same photo by the same
+// author are shown once. fingerprintOf gives the same value for the same
+// bytes; a post without one is never folded.
+export function mergeSamePhotos<T extends Pick<GroupPost, 'authorId' | 'createdAt' | 'id'>>(
+  feed: readonly T[],
+  fingerprintOf: (post: T) => string | undefined,
+): FeedEntry<T>[] {
+  const byPhoto = new Map<string, FeedEntry<T>>();
+  const entries: FeedEntry<T>[] = [];
+  // Oldest first, so each entry's face is its first copy.
+  for (const post of [...feed].reverse()) {
+    const fingerprint = fingerprintOf(post);
+    const key = fingerprint === undefined ? undefined : `${post.authorId}|${fingerprint}`;
+    const found = key === undefined ? undefined : byPhoto.get(key);
+    if (found) {
+      found.copies.push(post);
+      continue;
+    }
+    const entry = { copies: [post], post };
+    if (key !== undefined) byPhoto.set(key, entry);
+    entries.push(entry);
+  }
+  return entries.reverse();
+}
+
 // A date line goes above the first post of each day in the Feed.
 export function startsNewDay<T extends Pick<GroupPost, 'localDate'>>(
   feed: readonly T[],

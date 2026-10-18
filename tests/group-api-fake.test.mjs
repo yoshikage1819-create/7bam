@@ -665,3 +665,21 @@ test('someone in no Group has no profile yet', async () => {
   const api = createFakeGroupApi({ delayMs: 0, startEmpty: true });
   assert.equal(await api.getProfile(), undefined);
 });
+
+test('the same photo gets the same fingerprint in every Group, another photo a different one', async () => {
+  const { api } = setup();
+  const otherGroupId = await api.createGroup({ displayName: 'a', name: '写真部', timezone: 'Asia/Tokyo' });
+  const same = jpegDataUri();
+  const other = `data:image/jpeg;base64,${btoa('another-jpeg-bytes')}`;
+  const here = await api.uploadPost(fakeGroupId, same);
+  const there = await api.uploadPost(otherGroupId, same);
+  const different = await api.uploadPost(otherGroupId, other);
+  const hereFound = await api.listPhotoFingerprints(fakeGroupId);
+  const thereFound = await api.listPhotoFingerprints(otherGroupId);
+  assert.ok(hereFound[here.objectPath]);
+  assert.equal(hereFound[here.objectPath], thereFound[there.objectPath]);
+  assert.notEqual(thereFound[there.objectPath], thereFound[different.objectPath]);
+  // Only the Group's own folder is listed.
+  assert.equal(thereFound[here.objectPath], undefined);
+  await assertCode(api.listPhotoFingerprints(unknownId), 'NOT_FOUND');
+});

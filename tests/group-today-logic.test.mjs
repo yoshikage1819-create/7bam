@@ -10,6 +10,7 @@ import {
   feedOf,
   formatPostTime,
   hasAnsweredSlot,
+  mergeSamePhotos,
   posterTitleSize,
   postKindLabel,
   slotOfPost,
@@ -182,6 +183,35 @@ test('the Feed mixes every Group, day and slot, newest first, each post once', (
   const feed = feedOf([lastWeek, morning, evening, other, morning]);
   assert.deepEqual(feed.map((item) => item.id), [evening.id, other.id, morning.id, lastWeek.id]);
   assert.deepEqual(feedOf([]), []);
+});
+
+test('the same photo by the same author in several Groups is one Feed entry', () => {
+  const first = post({ authorId: 'u1', createdAt: '2026-10-13T01:00:00Z', groupId: 'a' });
+  const copy = post({ authorId: 'u1', createdAt: '2026-10-13T01:00:05Z', groupId: 'b' });
+  const later = post({ authorId: 'u1', createdAt: '2026-10-13T02:00:00Z', groupId: 'a' });
+  // The same bytes from someone else stay their own post.
+  const theirs = post({ authorId: 'u2', createdAt: '2026-10-13T03:00:00Z', groupId: 'b' });
+  const unknown = post({ authorId: 'u1', createdAt: '2026-10-13T04:00:00Z', groupId: 'b' });
+  const prints = new Map([
+    [first.id, 'x'],
+    [copy.id, 'x'],
+    [later.id, 'y'],
+    [theirs.id, 'x'],
+  ]);
+  const entries = mergeSamePhotos(feedOf([first, copy, later, theirs, unknown]), (item) =>
+    prints.get(item.id),
+  );
+  assert.deepEqual(
+    entries.map((entry) => [entry.post.id, entry.copies.map((item) => item.id)]),
+    [
+      [unknown.id, [unknown.id]],
+      [theirs.id, [theirs.id]],
+      [later.id, [later.id]],
+      // The face is the copy posted first; the entry sits at its time.
+      [first.id, [first.id, copy.id]],
+    ],
+  );
+  assert.deepEqual(mergeSamePhotos([], () => 'x'), []);
 });
 
 test('a date line starts each day of the Feed', () => {

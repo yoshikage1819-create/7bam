@@ -58,6 +58,15 @@ const inviteLifetimeMs = 7 * dayMs;
 const fallbackPhoto =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
+// Stands in for Storage's ETag: the same text gives the same value.
+function textHash(text: string): string {
+  let hash = 5381;
+  for (let index = 0; index < text.length; index += 1) {
+    hash = (Math.imul(hash, 33) ^ text.charCodeAt(index)) >>> 0;
+  }
+  return hash.toString(16);
+}
+
 type FakeGroup = {
   createdAtMs: number;
   iconPath?: string;
@@ -472,6 +481,21 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           )
           .map((reaction) => ({ ...reaction })),
       ),
+
+    listPhotoFingerprints: (groupId) =>
+      run(() => {
+        requireGroup(groupId);
+        const found: Record<string, string> = {};
+        const prefix = `${groupId}/`;
+        for (const [path, uri] of state.photos) {
+          if (path.startsWith(prefix)) found[path] = `${textHash(uri)}:${uri.length}`;
+        }
+        // Seeded photos not drawn yet: one seed is one picture.
+        for (const [path, seed] of state.photoSeeds) {
+          if (path.startsWith(prefix) && !(path in found)) found[path] = `seed:${seed}`;
+        }
+        return found;
+      }),
 
     listPostLayers: (groupId) =>
       run(() =>

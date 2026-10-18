@@ -42,6 +42,7 @@ import {
 
 const photoBucket = 'group-photos';
 const signedUrlSeconds = 3600;
+const storageListPageSize = 1000;
 const signedUrlRefreshMarginMs = 5 * 60_000;
 
 // Callers only ever see a code, never raw server text.
@@ -125,6 +126,10 @@ export type GroupApi = {
   getProfile(): Promise<GroupProfile | undefined>;
   // Every reaction on posts of the Group.
   listReactions(groupId: string): Promise<PostReaction[]>;
+  // A fingerprint of each photo stored for the Group, by Storage path. The
+  // same bytes give the same fingerprint, so a photo posted to several Groups
+  // can be shown once. Paths without one are left out.
+  listPhotoFingerprints(groupId: string): Promise<Record<string, string>>;
   // Every Member's layer of doodles and Stickers on posts of the Group,
   // oldest first (the order they are stacked in).
   listPostLayers(groupId: string): Promise<PostLayer[]>;
@@ -490,6 +495,33 @@ function createApi(client: SupabaseClient): GroupApi {
 
     listReactions: (groupId) =>
       select('post_reactions', { column: 'group_id', value: groupId }, 'created_at', mapPostReaction),
+
+    async listPhotoFingerprints(groupId) {
+      if (!isUuid(groupId)) throw new GroupApiError('INVALID_INPUT');
+      // Storage keeps an ETag (an MD5 of the bytes for a one-part upload)
+      // and the size of every object the Member may read.
+      const found: Record<string, string> = {};
+      for (let offset = 0; ; offset += storageListPageSize) {
+        const page = await call(
+          () =>
+            client.storage.from(photoBucket).list(groupId, {
+              limit: storageListPageSize,
+              offset,
+              sortBy: { column: 'name', order: 'asc' },
+            }),
+          (data) => (Array.isArray(data) ? data : undefined),
+        );
+        for (const item of page) {
+          const metadata: unknown = item.metadata;
+          if (typeof metadata !== 'object' || metadata === null) continue;
+          const { eTag, size } = metadata as { eTag?: unknown; size?: unknown };
+          if (typeof eTag === 'string' && eTag !== '' && typeof size === 'number') {
+            found[`${groupId}/${item.name}`] = `${eTag}:${size}`;
+          }
+        }
+        if (page.length < storageListPageSize) return found;
+      }
+    },
 
     listPostLayers: (groupId) =>
       select('post_layers', { column: 'group_id', value: groupId }, 'created_at', mapPostLayer),

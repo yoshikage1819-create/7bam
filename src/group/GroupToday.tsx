@@ -5,9 +5,9 @@ import { LayersOverlay } from '../demo/DemoPageCanvas';
 import { DemoButton, DemoNotice } from '../demo/demoUi';
 import { prototypeTokens } from '../theme/tokens';
 import { Icon } from '../ui/icons';
-import { FadeImage, FadeInView, Skeleton, ui } from '../ui/kit';
+import { AvatarStack, FadeImage, FadeInView, Skeleton, ui } from '../ui/kit';
 import type { GroupApi } from './groupApi';
-import { ReactionRow } from './GroupReactionRow';
+import { ReactionRow, type ReactionChip } from './GroupReactionRow';
 import {
   ownReactionOf,
   reactionsOfPost,
@@ -28,6 +28,7 @@ import {
   feedOf,
   formatPostTime,
   hasAnsweredSlot,
+  mergeSamePhotos,
   postKindLabel,
   startsNewDay,
 } from './groupTodayLogic';
@@ -77,17 +78,18 @@ function useSlotTimeLeft(timezone: string) {
 // Taking a post back: ask once, then call the API and reload.
 // ---------------------------------------------------------------------------
 
-type RemovingPost = { postId: string; working: boolean };
+// A feed entry is keyed by its face post; the action covers every copy.
+type RemovingPost = { key: string; postIds: readonly string[]; working: boolean };
 
 function useRemovePost(api: GroupApi, reload: () => Promise<void>, onRemoved: () => void) {
   const mountedRef = useMountedRef();
   const [removing, setRemoving] = useState<RemovingPost | undefined>();
-  const [failure, setFailure] = useState<{ message: string; postId: string } | undefined>();
+  const [failure, setFailure] = useState<{ key: string; message: string } | undefined>();
 
-  const ask = (postId: string) => {
+  const ask = (key: string, postIds: readonly string[]) => {
     if (removing?.working) return;
     setFailure(undefined);
-    setRemoving({ postId, working: false });
+    setRemoving({ key, postIds, working: false });
   };
   const cancel = () => {
     if (removing?.working) return;
@@ -96,62 +98,68 @@ function useRemovePost(api: GroupApi, reload: () => Promise<void>, onRemoved: ()
   };
   const confirm = () => {
     if (!removing || removing.working) return;
-    const { postId } = removing;
-    setRemoving({ postId, working: true });
+    const { key, postIds } = removing;
+    setRemoving({ key, postIds, working: true });
     setFailure(undefined);
-    api.removePost(postId).then(
-      async () => {
-        if (!mountedRef.current) return;
-        onRemoved();
-        try {
-          await reload();
-        } catch {
-          // The list refreshes by itself; the post is already gone on the server.
-        }
-        if (mountedRef.current) setRemoving(undefined);
-      },
-      (reason: unknown) => {
-        if (!mountedRef.current) return;
-        setRemoving(undefined);
-        setFailure({ message: errorMessage(errorCodeOf(reason), 'remove-post'), postId });
-      },
-    );
+    // One Group after another; a copy that is already gone is skipped by the
+    // reload, and a refusal stops here with the rest still shown.
+    postIds
+      .reduce<Promise<void>>((done, postId) => done.then(() => api.removePost(postId)), Promise.resolve())
+      .then(
+        async () => {
+          if (!mountedRef.current) return;
+          onRemoved();
+          try {
+            await reload();
+          } catch {
+            // The list refreshes by itself; the post is already gone on the server.
+          }
+          if (mountedRef.current) setRemoving(undefined);
+        },
+        (reason: unknown) => {
+          if (!mountedRef.current) return;
+          setRemoving(undefined);
+          setFailure({ key, message: errorMessage(errorCodeOf(reason), 'remove-post') });
+          void reload().catch(() => undefined);
+        },
+      );
   };
-  return { ask, cancel, confirm, error: failure?.message, errorPostId: failure?.postId, removing };
+  return { ask, cancel, confirm, error: failure?.message, errorKey: failure?.key, removing };
 }
 
 type RemoveControl = ReturnType<typeof useRemovePost>;
 
 // What a feed item needs to show and change reactions.
 type ReactionControl = {
-  busyPostId: string | undefined;
+  busyKey: string | undefined;
   error: string | undefined;
-  errorPostId: string | undefined;
+  errorKey: string | undefined;
   list: readonly PostReaction[];
   memberId: string;
-  members: readonly GroupMember[];
-  set: (postId: string, emoji: ReactionEmoji | undefined) => void;
+  membersOf: (groupId: string) => readonly GroupMember[];
+  set: (key: string, postIds: readonly string[], emoji: ReactionEmoji | undefined) => void;
   urls: GroupScreenContext['urls'];
 };
 
 // The viewer's own reaction is shown at once and corrected by the next load.
+// A photo posted to several Groups gets the same reaction in each of them.
 function useReactions(api: GroupApi, memberId: string, reload: () => Promise<void>) {
   const mountedRef = useMountedRef();
   const [pending, setPending] = useState<
-    { emoji: ReactionEmoji | undefined; postId: string } | undefined
+    { emoji: ReactionEmoji | undefined; key: string; postIds: readonly string[] } | undefined
   >();
-  const [failure, setFailure] = useState<{ message: string; postId: string } | undefined>();
+  const [failure, setFailure] = useState<{ key: string; message: string } | undefined>();
 
-  const set = (postId: string, emoji: ReactionEmoji | undefined) => {
+  const set = (key: string, postIds: readonly string[], emoji: ReactionEmoji | undefined) => {
     if (pending) return;
-    setPending({ emoji, postId });
+    setPending({ emoji, key, postIds });
     setFailure(undefined);
-    api
-      .setReaction(postId, emoji)
+    Promise.all(postIds.map((postId) => api.setReaction(postId, emoji)))
       .then(reload)
       .catch((error: unknown) => {
         if (!mountedRef.current) return;
-        setFailure({ message: errorMessage(errorCodeOf(error), 'reaction'), postId });
+        setFailure({ key, message: errorMessage(errorCodeOf(error), 'reaction') });
+        void reload().catch(() => undefined);
       })
       .finally(() => {
         if (mountedRef.current) setPending(undefined);
@@ -161,14 +169,47 @@ function useReactions(api: GroupApi, memberId: string, reload: () => Promise<voi
   const apply = (loaded: readonly PostReaction[]): PostReaction[] => {
     if (!pending) return [...loaded];
     const rest = loaded.filter(
-      (reaction) => !(reaction.postId === pending.postId && reaction.memberId === memberId),
+      (reaction) => !(pending.postIds.includes(reaction.postId) && reaction.memberId === memberId),
     );
-    return pending.emoji
-      ? [...rest, { emoji: pending.emoji, memberId, postId: pending.postId }]
+    const { emoji } = pending;
+    return emoji
+      ? [...rest, ...pending.postIds.map((postId) => ({ emoji, memberId, postId }))]
       : rest;
   };
 
-  return { apply, busyPostId: pending?.postId, failure, set };
+  return { apply, busyKey: pending?.key, failure, set };
+}
+
+// Everyone's reactions on every copy of a photo; a Member who reacted in two
+// Groups is shown once, with the first copy's reaction.
+function reactionsOfEntry(control: ReactionControl, copies: readonly GroupPost[]) {
+  const seen = new Set<string>();
+  const chips: ReactionChip[] = [];
+  for (const copy of copies) {
+    for (const { emoji, member } of reactionsOfPost(
+      control.list,
+      control.membersOf(copy.groupId),
+      copy.id,
+    )) {
+      if (seen.has(member.memberId)) continue;
+      seen.add(member.memberId);
+      chips.push({
+        avatarUri: avatarUriOf(member, control.urls),
+        emoji,
+        memberId: member.memberId,
+        name: member.displayName,
+      });
+    }
+  }
+  return chips;
+}
+
+function ownReactionOfEntry(control: ReactionControl, copies: readonly GroupPost[]) {
+  for (const copy of copies) {
+    const own = ownReactionOf(control.list, copy.id, control.memberId);
+    if (own) return own;
+  }
+  return undefined;
 }
 
 // The quiet control that starts taking a post back.
@@ -190,10 +231,13 @@ function RemoveLink({ disabled, onPress }: { disabled: boolean; onPress: () => v
 
 // The question that replaces the control, in the same place.
 function RemoveConfirm({
+  groupCount,
   onNo,
   onYes,
   working,
 }: {
+  // The Groups the photo was posted to.
+  groupCount: number;
   onNo: () => void;
   onYes: () => void;
   working: boolean;
@@ -201,7 +245,9 @@ function RemoveConfirm({
   return (
     <View style={styles.confirm} testID="group-today-remove-confirm">
       <Text accessibilityLiveRegion="polite" style={styles.confirmText}>
-        この写真を取り下げますか？ みんなの画面から見えなくなります。
+        {groupCount > 1
+          ? `この写真を取り下げますか？ ${groupCount}つのグループの、みんなの画面から見えなくなります。`
+          : 'この写真を取り下げますか？ みんなの画面から見えなくなります。'}
       </Text>
       <View style={styles.confirmActions}>
         <View style={styles.confirmAction}>
@@ -373,12 +419,30 @@ function LayerControls({
   );
 }
 
-// One post in the Feed: who, where and when, the photo as it is, what it
-// answers, the caption, and the reactions.
+type GroupMark = { id: string; name: string; uri: string | undefined };
+
+// The icons of the Groups a photo was posted to, overlapping when there are several.
+function GroupMarks({ groups }: { groups: readonly GroupMark[] }) {
+  return (
+    <View
+      accessibilityLabel={`${groups.map((group) => group.name).join('、')}に投稿`}
+      accessible
+      style={styles.groupMarks}
+      testID="group-feed-groups"
+    >
+      <AvatarStack members={groups} size={22} />
+    </View>
+  );
+}
+
+// One photo in the Feed: who, where and when, the photo as it is, what it
+// answers, the caption, and the reactions. A photo posted to several Groups
+// is one item; its reactions and drawings are those of every copy.
 function FeedItem({
   avatarUri,
+  copies,
   first,
-  groupName,
+  groups,
   layers,
   mine,
   mineDrawn,
@@ -391,9 +455,11 @@ function FeedItem({
   url,
 }: {
   avatarUri: string | undefined;
+  // The post in each Group, the face first.
+  copies: readonly GroupPost[];
   first: boolean;
   // Shown when the viewer is in more than one Group.
-  groupName: string | undefined;
+  groups: readonly GroupMark[] | undefined;
   // Everyone's layers on this photo, oldest first.
   layers: readonly PageDecorationSnapshot[];
   mine: boolean;
@@ -402,17 +468,22 @@ function FeedItem({
   name: string;
   // Undefined when the layers could not be read: drawing waits until they can.
   onDraw: (() => void) | undefined;
+  // The face: the copy posted first.
   post: GroupPost;
   reactions: ReactionControl | undefined;
   remove: RemoveControl;
   timeText: string;
   url: string | undefined;
 }) {
-  const asking = mine && remove.removing?.postId === post.id;
+  const asking = mine && remove.removing?.key === post.id;
   // Only on this screen: the layers stay for everyone else.
   const [hidden, setHidden] = useState(false);
   const shown = hidden ? [] : layers;
-  const where = [groupName, timeText].filter(Boolean).join('・');
+  const copyIds = copies.map((copy) => copy.id);
+  const groupCount = new Set(copies.map((copy) => copy.groupId)).size;
+  const where = [groups?.map((group) => group.name).join('と'), timeText]
+    .filter(Boolean)
+    .join('・');
   return (
     <View
       style={[styles.feedItem, first ? styles.feedItemFirst : null]}
@@ -431,11 +502,10 @@ function FeedItem({
         </Text>
         {mine ? <Text style={styles.mineMark}>自分</Text> : null}
         <View style={styles.authorSpacer} />
-        {where ? (
-          <Text numberOfLines={1} style={styles.postTime} testID="group-feed-where">
-            {where}
-          </Text>
-        ) : null}
+        {groups && groups.length > 0 ? <GroupMarks groups={groups} /> : null}
+        <Text numberOfLines={1} style={styles.postTime} testID="group-feed-time">
+          {timeText}
+        </Text>
       </View>
       <PhotoBlock
         label={`${mine ? '自分' : `${name}さん`}の写真${where ? `、${where}` : ''}、${postKindLabel(post)}${
@@ -450,19 +520,12 @@ function FeedItem({
         {reactions ? (
           <>
             <ReactionRow
-              chips={reactionsOfPost(reactions.list, reactions.members, post.id).map(
-                ({ emoji, member }) => ({
-                  avatarUri: avatarUriOf(member, reactions.urls),
-                  emoji,
-                  memberId: member.memberId,
-                  name: member.displayName,
-                }),
-              )}
-              disabled={reactions.busyPostId === post.id}
-              onSet={(emoji) => reactions.set(post.id, emoji)}
-              own={ownReactionOf(reactions.list, post.id, reactions.memberId)}
+              chips={reactionsOfEntry(reactions, copies)}
+              disabled={reactions.busyKey === post.id}
+              onSet={(emoji) => reactions.set(post.id, copyIds, emoji)}
+              own={ownReactionOfEntry(reactions, copies)}
             />
-            {reactions.errorPostId === post.id && reactions.error ? (
+            {reactions.errorKey === post.id && reactions.error ? (
               <DemoNotice role="alert" testID="group-reaction-error">
                 {reactions.error}
               </DemoNotice>
@@ -483,6 +546,7 @@ function FeedItem({
         <>
           {asking && remove.removing ? (
             <RemoveConfirm
+              groupCount={groupCount}
               onNo={remove.cancel}
               onYes={remove.confirm}
               working={remove.removing.working}
@@ -490,10 +554,10 @@ function FeedItem({
           ) : (
             <RemoveLink
               disabled={remove.removing?.working === true}
-              onPress={() => remove.ask(post.id)}
+              onPress={() => remove.ask(post.id, copyIds)}
             />
           )}
-          {remove.error && remove.errorPostId === post.id ? (
+          {remove.error && remove.errorKey === post.id ? (
             <DemoNotice role="alert" testID="group-today-remove-error">
               {remove.error}
             </DemoNotice>
@@ -558,6 +622,9 @@ export function FeedPage({
   useEffect(() => {
     shownRef.current = shown;
   });
+  // Photo fingerprints by Storage path; null when Storage gave none. A stored
+  // photo never changes, so each Group is listed again only for new posts.
+  const fingerprintsRef = useRef(new Map<string, string | null>());
   const live = useLiveData(async () => {
     let firstFailure: unknown;
     const [clock, loaded] = await Promise.all([
@@ -574,12 +641,36 @@ export function FeedPage({
     const perGroup = loaded.filter((item): item is GroupFeedData => item !== undefined);
     // Nothing could be read: an error, not an empty Feed.
     if (perGroup.length === 0 && firstFailure !== undefined) throw firstFailure;
+    const known = fingerprintsRef.current;
+    // Only with more than one Group can a photo be posted twice. Without
+    // fingerprints nothing is folded: the photos are still all shown.
+    if (perGroup.length > 1) {
+      await Promise.all(
+        perGroup
+          .filter((item) => item.posts.some((post) => !known.has(post.objectPath)))
+          .map((item) =>
+            api.listPhotoFingerprints(item.group.id).then(
+              (found) => {
+                for (const post of item.posts) {
+                  known.set(post.objectPath, found[post.objectPath] ?? null);
+                }
+              },
+              () => undefined,
+            ),
+          ),
+      );
+    }
     const feed = feedOf(perGroup.flatMap((item) => item.posts));
+    const entries = mergeSamePhotos(
+      feed,
+      (post) => known.get(post.objectPath) ?? undefined,
+    );
     ensureUrls([
-      ...feed.slice(0, shownRef.current).map((post) => post.objectPath),
+      ...entries.slice(0, shownRef.current).map((entry) => entry.post.objectPath),
       ...perGroup.flatMap((item) => memberAvatarPaths(item.members)),
+      ...perGroup.flatMap((item) => (item.group.iconPath ? [item.group.iconPath] : [])),
     ]);
-    return { clock, feed, missing: loaded.length - perGroup.length, perGroup };
+    return { clock, entries, feed, missing: loaded.length - perGroup.length, perGroup };
   }, refreshIntervalMs);
 
   const remove = useRemovePost(api, live.reload, () => undefined);
@@ -608,7 +699,7 @@ export function FeedPage({
     );
   }
 
-  const { clock, feed, missing, perGroup } = live.data;
+  const { clock, entries, feed, missing, perGroup } = live.data;
   const { today, slot } = clock;
   const theme = themeForSlot(today, slot);
   const byGroup = new Map(perGroup.map((item) => [item.group.id, item]));
@@ -616,13 +707,15 @@ export function FeedPage({
   const reactionList = reacting.apply(allReactions);
   const answered = hasAnsweredSlot(feed, today, memberId, slot);
   const manyGroups = groups.length > 1;
-  const visible = feed.slice(0, shown);
+  const visible = entries.slice(0, shown);
+  const visibleFaces = visible.map((entry) => entry.post);
   const soloGroup = byGroup.get(groupId)?.members.length === 1;
+  const membersOf = (id: string) => byGroup.get(id)?.members ?? [];
 
   const showMore = () => {
     const next = shown + feedPageSize;
     setShown(next);
-    ensureUrls(feed.slice(shown, next).map((post) => post.objectPath));
+    ensureUrls(entries.slice(shown, next).map((entry) => entry.post.objectPath));
   };
 
   return (
@@ -652,7 +745,7 @@ export function FeedPage({
             読みこめなかったグループがあります。下の「更新」で、もう一度ためせます。
           </DemoNotice>
         ) : null}
-        {feed.length === 0 ? (
+        {entries.length === 0 ? (
           <View style={styles.empty} testID="group-feed-empty">
             <Text style={styles.emptyText}>
               まだ写真がありません。カメラで最初の一枚を撮ってみましょう。
@@ -660,24 +753,45 @@ export function FeedPage({
           </View>
         ) : (
           <View testID="group-today-others">
-            {visible.map((item, index) => {
+            {visible.map(({ copies, post: item }, index) => {
               const data = byGroup.get(item.groupId);
               const members = data?.members ?? [];
               const author = members.find((member) => member.memberId === item.authorId);
               const layers = data?.layers;
-              const reactions: ReactionControl | undefined = data?.reactions
+              // Reactions are shown only when every copy's could be read.
+              const reactions: ReactionControl | undefined = copies.every(
+                (copy) => byGroup.get(copy.groupId)?.reactions,
+              )
                 ? {
-                    busyPostId: reacting.busyPostId,
+                    busyKey: reacting.busyKey,
                     error: reacting.failure?.message,
-                    errorPostId: reacting.failure?.postId,
+                    errorKey: reacting.failure?.key,
                     list: reactionList,
                     memberId,
-                    members,
+                    membersOf,
                     set: reacting.set,
                     urls,
                   }
                 : undefined;
-              const newDay = startsNewDay(visible, index);
+              const copyLayers = copies.flatMap((copy) => {
+                const list = byGroup.get(copy.groupId)?.layers;
+                return list ? layersOnPost(list, copy.id) : [];
+              });
+              const marks = manyGroups
+                ? [...new Set(copies.map((copy) => copy.groupId))].flatMap((id) => {
+                    const group = byGroup.get(id)?.group;
+                    return group
+                      ? [
+                          {
+                            id: group.id,
+                            name: group.name,
+                            uri: group.iconPath ? urls[group.iconPath] : undefined,
+                          },
+                        ]
+                      : [];
+                  })
+                : undefined;
+              const newDay = startsNewDay(visibleFaces, index);
               return (
                 <FadeInView delay={Math.min(index * 60, 300)} key={item.id}>
                   {newDay ? (
@@ -693,9 +807,10 @@ export function FeedPage({
                   ) : null}
                   <FeedItem
                     avatarUri={avatarUriOf(author, urls)}
+                    copies={copies}
                     first={newDay}
-                    groupName={manyGroups ? data?.group.name : undefined}
-                    layers={layers ? layersOnPost(layers, item.id) : []}
+                    groups={marks}
+                    layers={copyLayers}
                     mine={item.authorId === memberId}
                     mineDrawn={layers ? hasOwnLayer(layers, item.id, memberId) : false}
                     name={author?.displayName ?? 'メンバー'}
@@ -711,7 +826,7 @@ export function FeedPage({
             })}
           </View>
         )}
-        {feed.length > shown ? (
+        {entries.length > shown ? (
           <View style={styles.more}>
             <DemoButton
               label="もっと見る"
@@ -787,6 +902,7 @@ const styles = StyleSheet.create({
     paddingTop: space.lg,
   },
   feedItemFirst: { borderTopWidth: 0, marginTop: space.sm, paddingTop: 0 },
+  groupMarks: { flexShrink: 0 },
   header: {
     alignItems: 'center',
     flexDirection: 'row',
