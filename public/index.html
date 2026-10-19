@@ -56,6 +56,11 @@
         padding-top: env(safe-area-inset-top);
         box-sizing: border-box;
       }
+      /* No single character left alone on the last line of a paragraph
+         ("す。" on its own line). Browsers without it ignore it. */
+      #root div {
+        text-wrap: pretty;
+      }
       /* Shown until the app script replaces the contents of #root. */
       .boot {
         align-items: center;

@@ -50,6 +50,7 @@
 | M2 Group relation foundation | [M2 Group relation foundation technical decision brief](project/M2_GROUP_RELATION_FOUNDATION_DECISION_BRIEF.md) | PARTIALLY APPROVED INPUT / DECISIONS 1-6 RECORDED AS DEC-038 / DOCKER OPERATIONS SEPARATELY GATED / NOT SOURCE OF TRUTH |
 | M2 Cloud development fallback | [M2 Cloud development fallback decision brief](project/M2_CLOUD_DEV_FALLBACK_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-039 / NOT SOURCE OF TRUTH |
 | M2 Group relation foundation migration | [M2 Group relation foundation migration technical decision brief](project/M2_GROUP_RELATION_FOUNDATION_MIGRATION_DECISION_BRIEF.md) | APPROVED INPUT / RECORDED AS DEC-040 / NOT SOURCE OF TRUTH |
+| 外部Design原則の調査と7bamへの当てはめ・実測監査 | [Design principles research](02-design/design-principles-research.md) | DECISION INPUT / NOT SOURCE OF TRUTH |
 | 非技術者向け進捗・実装計画・デザイナー参加時期 | [Plain-language project progress](project/PROJECT_PROGRESS_PLAIN_LANGUAGE.md) | DERIVED SNAPSHOT / NOT SOURCE OF TRUTH |
 
 ## 作業別に読む順番
