@@ -783,6 +783,13 @@ export function PostTile({
   );
 }
 
+// Transparent room around a control smaller than 44 pt, given back by a
+// negative margin so the layout does not move.
+function tapArea(size: number) {
+  const extra = Math.max(0, Math.ceil((44 - size) / 2));
+  return { margin: -extra, padding: extra };
+}
+
 // A Member's icon that opens large when tapped. Without a photo it is the
 // plain initial and not a button.
 export function ZoomableAvatar({
@@ -809,8 +816,9 @@ export function ZoomableAvatar({
         accessibilityHint="アイコンを大きく表示します"
         accessibilityLabel={`${name}さんのアイコン`}
         accessibilityRole="button"
-        hitSlop={6}
         onPress={() => setOpen(true)}
+        // At least 44 pt to tap without moving the icon: the web has no hitSlop.
+        style={tapArea(size)}
         testID={testID}
       >
         <Avatar name={name} seed={seed} size={size} uri={uri} />

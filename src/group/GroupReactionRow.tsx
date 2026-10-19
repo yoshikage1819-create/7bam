@@ -73,26 +73,24 @@ export function ReactionRow({
           accessibilityRole="button"
           accessibilityState={{ disabled, expanded: open }}
           disabled={disabled}
-          hitSlop={6}
           onPress={() => setOpen((value) => !value)}
-          style={({ pressed }) => [
-            styles.add,
-            own ? styles.addOwn : null,
-            pressed ? styles.pressed : null,
-          ]}
+          style={({ pressed }) => [styles.addTarget, pressed ? styles.pressed : null]}
           testID="group-reaction-toggle"
         >
-          {/* The same width with or without a reaction, so the row stays put. */}
-          <View style={styles.addMark}>
-            {own ? (
-              <Text allowFontScaling={false} style={styles.emoji}>
-                {own}
-              </Text>
-            ) : (
-              <Icon color={ui.color.inkMuted} name="plus" size={16} />
-            )}
+          {/* A 44 pt target around a smaller pill; the web has no hitSlop. */}
+          <View style={[styles.add, own ? styles.addOwn : null]}>
+            {/* The same width with or without a reaction, so the row stays put. */}
+            <View style={styles.addMark}>
+              {own ? (
+                <Text allowFontScaling={false} style={styles.emoji}>
+                  {own}
+                </Text>
+              ) : (
+                <Icon color={ui.color.inkMuted} name="plus" size={16} />
+              )}
+            </View>
+            <Text style={styles.addLabel}>リアクション</Text>
           </View>
-          <Text style={styles.addLabel}>リアクション</Text>
         </Pressable>
         {chips.map((chip) => (
           <View
@@ -127,6 +125,7 @@ const styles = StyleSheet.create({
   addLabel: { color: ui.color.inkMuted, ...ui.type.caption },
   addMark: { alignItems: 'center', height: 20, justifyContent: 'center', width: 20 },
   addOwn: { borderColor: ui.color.accent },
+  addTarget: { justifyContent: 'center', minHeight: 44 },
   chip: { alignItems: 'center', flexDirection: 'row', gap: 2, height: 32 },
   chipEmoji: { fontSize: 15, height: 20, lineHeight: 20, textAlign: 'center', width: 20 },
   emoji: { fontSize: 15, height: 20, lineHeight: 20, textAlign: 'center', width: 20 },
@@ -145,7 +144,7 @@ const styles = StyleSheet.create({
     borderColor: ui.color.hairline,
     borderRadius: 26,
     borderWidth: 1,
-    bottom: 40,
+    bottom: 46,
     flexDirection: 'row',
     left: 0,
     paddingHorizontal: 4,
@@ -160,7 +159,7 @@ const styles = StyleSheet.create({
     columnGap: 10,
     flexDirection: 'row',
     flexWrap: 'wrap',
-    minHeight: 32,
+    minHeight: 44,
     rowGap: 4,
   },
 });

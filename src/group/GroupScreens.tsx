@@ -306,8 +306,8 @@ export function GroupPage({
                 accessibilityRole="button"
                 accessibilityState={{ disabled: iconBusy }}
                 disabled={iconBusy}
-                hitSlop={8}
                 onPress={changeIcon}
+                style={groupIcon.linkTarget}
                 testID="group-icon-change"
               >
                 <Text style={groupIcon.link}>
@@ -583,7 +583,7 @@ export function ZinesPage({
               .slice()
               .sort((left, right) => right.zine.createdAt.localeCompare(left.zine.createdAt))
               .map((item, index) => (
-                <FadeInView delay={Math.min(index * 60, 300)} key={item.zine.id}>
+                <FadeInView delay={Math.min(index * 40, 160)} key={item.zine.id}>
                   <ZineRow
                     item={item}
                     onPress={() => onOpen(item.zine)}
@@ -1007,6 +1007,8 @@ const readerTapZone = StyleSheet.create({
 
 const groupIcon = StyleSheet.create({
   link: { color: ui.color.accent, marginTop: 2, ...ui.type.bodyStrong },
+  // 44 pt tall to tap, with the extra given back so the text does not move.
+  linkTarget: { alignSelf: 'flex-start', marginVertical: -11, paddingVertical: 11 },
   row: { alignItems: 'center', flexDirection: 'row', gap: 14, marginTop: 16 },
   text: { flex: 1 },
 });

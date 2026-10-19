@@ -395,24 +395,26 @@ function LayerControls({
       <Pressable
         accessibilityHint="写真の上に、ペンや文字、Stickerで落書きします。写真はそのままです。"
         accessibilityRole="button"
-        hitSlop={6}
         onPress={onDraw}
-        style={({ pressed }) => [styles.layerPill, pressed ? styles.pressed : null]}
+        style={({ pressed }) => [styles.layerTarget, pressed ? styles.pressed : null]}
         testID="group-today-draw"
       >
-        <Icon color={ui.color.inkMuted} name="pen" size={16} />
-        <Text style={styles.layerPillText}>{mineDrawn ? '落書きを直す' : '落書き'}</Text>
+        <View style={styles.layerPill}>
+          <Icon color={ui.color.inkMuted} name="pen" size={16} />
+          <Text style={styles.layerPillText}>{mineDrawn ? '落書きを直す' : '落書き'}</Text>
+        </View>
       </Pressable>
       {hasLayers ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: hidden }}
-          hitSlop={6}
           onPress={onToggle}
-          style={({ pressed }) => [styles.layerPill, pressed ? styles.pressed : null]}
+          style={({ pressed }) => [styles.layerTarget, pressed ? styles.pressed : null]}
           testID="group-today-layers-toggle"
         >
-          <Text style={styles.layerPillText}>{hidden ? '落書きを見る' : '落書きを隠す'}</Text>
+          <View style={styles.layerPill}>
+            <Text style={styles.layerPillText}>{hidden ? '落書きを見る' : '落書きを隠す'}</Text>
+          </View>
         </Pressable>
       ) : null}
     </View>
@@ -793,7 +795,7 @@ export function FeedPage({
                 : undefined;
               const newDay = startsNewDay(visibleFaces, index);
               return (
-                <FadeInView delay={Math.min(index * 60, 300)} key={item.id}>
+                <FadeInView delay={Math.min(index * 40, 160)} key={item.id}>
                   {newDay ? (
                     <Text
                       accessibilityRole="header"
@@ -935,6 +937,8 @@ const styles = StyleSheet.create({
   },
   layerPillText: { color: ui.color.inkMuted, ...ui.type.caption },
   layerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  // A 44 pt target around the 32 pt pill: the web has no hitSlop.
+  layerTarget: { justifyContent: 'center', minHeight: 44 },
   mineMark: { ...ui.type.caption, color: ui.color.inkMuted },
   more: { marginTop: space.lg },
   photo: {
@@ -945,7 +949,7 @@ const styles = StyleSheet.create({
   },
   // Clips the drawings to the photo's rounded corners.
   photoFrame: { borderRadius: ui.radius.photo, overflow: 'hidden' },
-  postActions: { gap: space.xs, marginTop: space.sm },
+  postActions: { marginTop: space.xs },
   postTime: { ...ui.type.caption, color: ui.color.inkMuted, flexShrink: 1 },
   pressed: { opacity: 0.6 },
   removeLink: { alignSelf: 'flex-start', justifyContent: 'center', minHeight: 44 },

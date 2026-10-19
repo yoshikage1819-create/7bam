@@ -173,7 +173,7 @@ export function GroupReview({
           const url = post ? urls[post.objectPath] : undefined;
           return (
             <FadeInView
-              delay={Math.min(index * 60, 300)}
+              delay={Math.min(index * 40, 160)}
               key={page.id}
               style={styles.page}
               testID="group-review-page"
