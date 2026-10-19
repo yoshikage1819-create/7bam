@@ -6,8 +6,8 @@ import {
   dataUriToJpegBytes,
   isUuid,
   mapApproveZineResult,
-  mapDmMessage,
-  mapDmThread,
+  mapChatMessage,
+  mapGroupChat,
   mapGroupApproval,
   mapGroupClock,
   mapGroupMember,
@@ -25,8 +25,8 @@ import {
   mapSavePostLayerResult,
   toGroupApiErrorCode,
   type ApproveZineResult,
-  type DmMessage,
-  type DmThread,
+  type ChatMessage,
+  type GroupChat,
   type GroupApiErrorCode,
   type GroupApproval,
   type GroupAuthState,
@@ -130,15 +130,20 @@ export type GroupApi = {
   getProfile(): Promise<GroupProfile | undefined>;
   // Every reaction on posts of the Group.
   listReactions(groupId: string): Promise<PostReaction[]>;
-  // The caller's conversations, newest first.
-  listDmThreads(): Promise<DmThread[]>;
-  // The last messages with one person, oldest first.
-  listDmMessages(otherId: string): Promise<DmMessage[]>;
-  // Sends one message. A conversation starts as a reply to a post (postId) by
-  // the recipient; the same messageId sent again is the same message.
-  sendDm(recipientId: string, body: string, postId?: string, messageId?: string): Promise<DmMessage>;
-  // Marks what one person sent the caller as read.
-  markDmRead(otherId: string): Promise<void>;
+  // The chat of every Group the caller is in, the latest first.
+  listGroupChats(): Promise<GroupChat[]>;
+  // The last messages of one Group's chat, oldest first.
+  listGroupMessages(groupId: string): Promise<ChatMessage[]>;
+  // Writes in a Group's chat, about one of its photos when postId is given.
+  // The same messageId sent again is the same message.
+  sendGroupMessage(
+    groupId: string,
+    body: string,
+    postId?: string,
+    messageId?: string,
+  ): Promise<ChatMessage>;
+  // The caller has seen a Group's chat up to now.
+  markGroupChatRead(groupId: string): Promise<void>;
   // A fingerprint of each photo stored for the Group, by Storage path. The
   // same bytes give the same fingerprint, so a photo posted to several Groups
   // can be shown once. Paths without one are left out.
@@ -509,31 +514,28 @@ function createApi(client: SupabaseClient): GroupApi {
     listReactions: (groupId) =>
       select('post_reactions', { column: 'group_id', value: groupId }, 'created_at', mapPostReaction),
 
-    listDmThreads: () =>
-      rpc('list_dm_threads', {}, (data) => (Array.isArray(data) ? mapRows(data, mapDmThread) : undefined)),
+    listGroupChats: () =>
+      rpc('list_group_chats', {}, (data) =>
+        Array.isArray(data) ? mapRows(data, mapGroupChat) : undefined,
+      ),
 
-    listDmMessages: (otherId) => {
-      if (!isUuid(otherId)) return Promise.reject(new GroupApiError('INVALID_INPUT'));
-      return rpc('list_dm_messages', { p_other_id: otherId }, (data) =>
-        Array.isArray(data) ? mapRows(data, mapDmMessage) : undefined,
+    listGroupMessages: (groupId) => {
+      if (!isUuid(groupId)) return Promise.reject(new GroupApiError('INVALID_INPUT'));
+      return rpc('list_group_messages', { p_group_id: groupId }, (data) =>
+        Array.isArray(data) ? mapRows(data, mapChatMessage) : undefined,
       );
     },
 
-    sendDm: (recipientId, body, postId, messageId = newUuid()) =>
+    sendGroupMessage: (groupId, body, postId, messageId = newUuid()) =>
       rpc(
-        'send_dm',
-        {
-          p_body: body,
-          p_message_id: messageId,
-          p_post_id: postId ?? null,
-          p_recipient_id: recipientId,
-        },
-        mapDmMessage,
+        'send_group_message',
+        { p_body: body, p_group_id: groupId, p_message_id: messageId, p_post_id: postId ?? null },
+        mapChatMessage,
       ),
 
-    async markDmRead(otherId) {
+    async markGroupChatRead(groupId) {
       await call(
-        () => client.rpc('mark_dm_read', { p_other_id: otherId }),
+        () => client.rpc('mark_group_chat_read', { p_group_id: groupId }),
         () => true,
       );
     },

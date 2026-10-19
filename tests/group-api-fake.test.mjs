@@ -684,42 +684,48 @@ test('the same photo gets the same fingerprint in every Group, another photo a d
   await assertCode(api.listPhotoFingerprints(unknownId), 'NOT_FOUND');
 });
 
-test('messages: a conversation starts as a reply to a post, between people who share a Group', async () => {
+test('group chat: Members write, about a photo of the Group or not', async () => {
   const { api } = setup();
+  const otherGroupId = await api.createGroup({ displayName: 'a', name: '写真部', timezone: 'Asia/Tokyo' });
   const posts = await api.listPosts(fakeGroupId);
   const theirs = posts.find((post) => post.authorId !== fakeCurrentUserId);
-  const mine = posts.find((post) => post.authorId === fakeCurrentUserId);
-  assert.ok(theirs && mine);
-  // The seed has one conversation already: someone replied to the current user.
-  const seeded = await api.listDmThreads();
-  assert.equal(seeded.length, 1);
-  assert.equal(seeded[0].unread, true);
+  assert.ok(theirs);
+  // The seed has a little talk, unread.
+  const chats = await api.listGroupChats();
+  assert.deepEqual(chats.map((chat) => chat.groupId).sort(), [fakeGroupId, otherGroupId].sort());
+  const club = chats.find((chat) => chat.groupId === fakeGroupId);
+  assert.equal(club?.unread, true);
+  assert.equal(club?.lastHasPost, true);
+  assert.equal(chats.find((chat) => chat.groupId === otherGroupId)?.lastBody, undefined);
 
-  const author = theirs.authorId;
-  if ((await api.listDmMessages(author)).length === 0) {
-    await assertCode(api.sendDm(author, 'やあ'), 'INVALID_INPUT');
-  }
-  await assertCode(api.sendDm(author, '   ', theirs.id), 'INVALID_INPUT');
-  await assertCode(api.sendDm(fakeCurrentUserId, 'x', mine.id), 'INVALID_INPUT');
-  await assertCode(api.sendDm(unknownId, 'x', theirs.id), 'NOT_FOUND');
+  await assertCode(api.sendGroupMessage(fakeGroupId, '   '), 'INVALID_INPUT');
+  await assertCode(api.sendGroupMessage(unknownId, 'x'), 'NOT_FOUND');
+  // A photo of another Group cannot be talked about here.
+  await assertCode(api.sendGroupMessage(otherGroupId, 'x', theirs.id), 'NOT_FOUND');
 
   const id = '11111111-2222-4333-8444-555555555555';
-  const sent = await api.sendDm(author, ' いい写真！ ', theirs.id, id);
+  const sent = await api.sendGroupMessage(fakeGroupId, ' いい写真！ ', theirs.id, id);
   assert.equal(sent.body, 'いい写真！');
   assert.equal(sent.fromMe, true);
   assert.equal(sent.post?.id, theirs.id);
+  assert.equal(sent.post?.authorId, theirs.authorId);
   // The same id again is the same message, not a second one.
-  assert.equal((await api.sendDm(author, 'ちがう', theirs.id, id)).body, 'いい写真！');
-  await api.sendDm(author, 'つづき');
-  const messages = await api.listDmMessages(author);
+  assert.equal((await api.sendGroupMessage(fakeGroupId, 'ちがう', theirs.id, id)).body, 'いい写真！');
+  await api.sendGroupMessage(fakeGroupId, 'つづき');
+  const messages = await api.listGroupMessages(fakeGroupId);
   assert.deepEqual(messages.slice(-2).map((message) => message.body), ['いい写真！', 'つづき']);
-  // Nothing tells the sender whether it was read.
-  assert.equal('read' in messages[messages.length - 1], false);
+  // Writing is reading, and nothing tells anyone who read what.
+  assert.equal((await api.listGroupChats()).find((chat) => chat.groupId === fakeGroupId)?.unread, false);
+  assert.equal(JSON.stringify(messages).includes('read'), false);
 
-  const replied = seeded[0].otherId;
-  await api.markDmRead(replied);
-  const after = await api.listDmThreads();
-  assert.equal(after.find((thread) => thread.otherId === replied)?.unread, false);
-  assert.equal(after[0].otherId, author);
-  assert.equal(after[0].lastFromMe, true);
+  // Taken back: the message stays, the photo does not.
+  const mine = posts.find((post) => post.authorId === fakeCurrentUserId && post.id !== theirs.id);
+  assert.ok(mine);
+  await api.sendGroupMessage(fakeGroupId, 'これ', mine.id);
+  await api.removePost(mine.id).catch(() => undefined);
+  const last = (await api.listGroupMessages(fakeGroupId)).at(-1);
+  if ((await api.listPosts(fakeGroupId)).every((post) => post.id !== mine.id)) {
+    assert.equal(last?.post?.removed, true);
+    assert.equal(last?.post?.objectPath, undefined);
+  }
 });

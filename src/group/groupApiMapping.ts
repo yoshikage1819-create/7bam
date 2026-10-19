@@ -578,80 +578,111 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 // ---------------------------------------------------------------------------
-// Messages about posts
+// Group chats
 // ---------------------------------------------------------------------------
 
-// The post a message is about. objectPath is gone once the post was taken back.
-export type DmPost = { groupId: string; id: string; objectPath?: string; removed: boolean };
-export type DmMessage = {
+// The photo a chat message is about. objectPath is gone once it was taken back.
+export type ChatPost = {
+  authorId: string;
+  authorName?: string;
+  id: string;
+  objectPath?: string;
+  removed: boolean;
+};
+export type ChatMessage = {
   body: string;
   createdAt: string;
   fromMe: boolean;
+  groupId: string;
   id: string;
-  post?: DmPost;
+  post?: ChatPost;
+  senderAvatarPath?: string;
+  senderId: string;
+  senderName?: string;
 };
-// One conversation, with someone the viewer still shares a Group with.
-export type DmThread = {
-  lastAt: string;
-  lastBody: string;
+// The chat of one Group the viewer is in.
+export type GroupChat = {
+  groupId: string;
+  groupName: string;
+  iconPath?: string;
+  lastAt?: string;
+  lastBody?: string;
   lastFromMe: boolean;
-  otherAvatarPath?: string;
-  otherId: string;
-  otherName: string;
-  // The latest post talked about that is still there.
-  post?: DmPost;
-  // Something the other person sent that the viewer has not opened yet.
+  lastHasPost: boolean;
+  lastSenderName?: string;
+  // Something someone else wrote since the viewer last looked.
   unread: boolean;
 };
 
-function mapDmPost(value: unknown): DmPost | undefined {
+function mapChatPost(value: unknown): ChatPost | undefined {
   if (!isRecord(value)) return undefined;
-  const { group_id: groupId, id, object_path: objectPath, removed } = value;
-  if (!isUuid(id) || !isUuid(groupId)) return undefined;
-  const post: DmPost = { groupId, id, removed: removed === true };
+  const { author_id: authorId, author_name: authorName, id, object_path: objectPath, removed } = value;
+  if (!isUuid(id) || !isUuid(authorId)) return undefined;
+  const post: ChatPost = { authorId, id, removed: removed === true };
+  if (isNonEmptyString(authorName)) post.authorName = authorName;
   if (typeof objectPath === 'string' && isObjectPath(objectPath)) post.objectPath = objectPath;
   return post;
 }
 
-export function mapDmMessage(row: unknown): DmMessage | undefined {
+export function mapChatMessage(row: unknown): ChatMessage | undefined {
   if (!isRecord(row)) return undefined;
-  const { body, created_at: createdAt, from_me: fromMe, id, post } = row;
-  if (!isUuid(id) || !isNonEmptyString(body) || !isNonEmptyString(createdAt) || typeof fromMe !== 'boolean') {
+  const {
+    body,
+    created_at: createdAt,
+    from_me: fromMe,
+    group_id: groupId,
+    id,
+    post,
+    sender_avatar_path: senderAvatarPath,
+    sender_id: senderId,
+    sender_name: senderName,
+  } = row;
+  if (
+    !isUuid(id) ||
+    !isUuid(groupId) ||
+    !isUuid(senderId) ||
+    !isNonEmptyString(body) ||
+    !isNonEmptyString(createdAt) ||
+    typeof fromMe !== 'boolean'
+  ) {
     return undefined;
   }
-  const message: DmMessage = { body, createdAt, fromMe, id };
-  const mapped = mapDmPost(post);
+  const message: ChatMessage = { body, createdAt, fromMe, groupId, id, senderId };
+  if (isNonEmptyString(senderName)) message.senderName = senderName;
+  if (typeof senderAvatarPath === 'string' && isObjectPath(senderAvatarPath)) {
+    message.senderAvatarPath = senderAvatarPath;
+  }
+  const mapped = mapChatPost(post);
   if (mapped) message.post = mapped;
   return message;
 }
 
-export function mapDmThread(row: unknown): DmThread | undefined {
+export function mapGroupChat(row: unknown): GroupChat | undefined {
   if (!isRecord(row)) return undefined;
   const {
+    group_id: groupId,
+    group_name: groupName,
+    icon_path: iconPath,
     last_at: lastAt,
     last_body: lastBody,
     last_from_me: lastFromMe,
-    other_avatar_path: otherAvatarPath,
-    other_id: otherId,
-    other_name: otherName,
-    post,
+    last_has_post: lastHasPost,
+    last_sender_name: lastSenderName,
     unread,
   } = row;
-  if (
-    !isUuid(otherId) ||
-    !isNonEmptyString(otherName) ||
-    !isNonEmptyString(lastBody) ||
-    !isNonEmptyString(lastAt) ||
-    typeof lastFromMe !== 'boolean' ||
-    typeof unread !== 'boolean'
-  ) {
-    return undefined;
+  if (!isUuid(groupId) || !isNonEmptyString(groupName) || typeof unread !== 'boolean') return undefined;
+  const chat: GroupChat = {
+    groupId,
+    groupName,
+    lastFromMe: lastFromMe === true,
+    lastHasPost: lastHasPost === true,
+    unread,
+  };
+  if (typeof iconPath === 'string' && isObjectPath(iconPath)) chat.iconPath = iconPath;
+  if (isNonEmptyString(lastBody) && isNonEmptyString(lastAt)) {
+    chat.lastBody = lastBody;
+    chat.lastAt = lastAt;
+    if (isNonEmptyString(lastSenderName)) chat.lastSenderName = lastSenderName;
   }
-  const thread: DmThread = { lastAt, lastBody, lastFromMe, otherId, otherName, unread };
-  if (typeof otherAvatarPath === 'string' && isObjectPath(otherAvatarPath)) {
-    thread.otherAvatarPath = otherAvatarPath;
-  }
-  const mapped = mapDmPost(post);
-  if (mapped) thread.post = mapped;
-  return thread;
+  return chat;
 }

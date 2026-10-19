@@ -253,25 +253,42 @@ test('photos for a ZINE are chosen in tapping order up to the room left', () => 
   assert.deepEqual(toggleChoice([], 'a', 0), []);
 });
 
-test('message rows from the server are checked before they are shown', async () => {
-  const { mapDmMessage, mapDmThread } = await import('../src/group/groupApiMapping.ts');
+test('chat rows from the server are checked before they are shown', async () => {
+  const { mapChatMessage, mapGroupChat } = await import('../src/group/groupApiMapping.ts');
   const id = '11111111-2222-4333-8444-555555555555';
   const group = '21111111-2222-4333-8444-555555555555';
   const path = `${group}/31111111-2222-4333-8444-555555555555`;
+  const row = {
+    body: 'やあ',
+    created_at: '2026-10-20T00:00:00Z',
+    from_me: false,
+    group_id: group,
+    id,
+    sender_id: id,
+    sender_name: 'ゆい',
+    sender_avatar_path: null,
+    post: { author_id: id, author_name: 'あなた', id, object_path: path, removed: false },
+  };
+  assert.deepEqual(mapChatMessage(row), {
+    body: 'やあ',
+    createdAt: '2026-10-20T00:00:00Z',
+    fromMe: false,
+    groupId: group,
+    id,
+    post: { authorId: id, authorName: 'あなた', id, objectPath: path, removed: false },
+    senderId: id,
+    senderName: 'ゆい',
+  });
+  // A taken-back photo keeps its place but loses its picture.
   assert.deepEqual(
-    mapDmMessage({ body: 'やあ', created_at: '2026-10-20T00:00:00Z', from_me: true, id, post: { group_id: group, id, object_path: path, removed: false } }),
-    { body: 'やあ', createdAt: '2026-10-20T00:00:00Z', fromMe: true, id, post: { groupId: group, id, objectPath: path, removed: false } },
+    mapChatMessage({ ...row, post: { author_id: id, id, object_path: null, removed: true } })?.post,
+    { authorId: id, id, removed: true },
   );
-  // A taken-back post keeps its place but loses its photo.
+  assert.equal(mapChatMessage({ ...row, body: '' }), undefined);
+  assert.equal(mapChatMessage({ ...row, sender_id: 'x' }), undefined);
   assert.deepEqual(
-    mapDmMessage({ body: 'x', created_at: 't', from_me: false, id, post: { group_id: group, id, object_path: null, removed: true } })?.post,
-    { groupId: group, id, removed: true },
+    mapGroupChat({ group_id: group, group_name: '放課後クラブ', icon_path: 'bad', last_body: null, last_at: null, last_from_me: null, last_has_post: null, unread: false }),
+    { groupId: group, groupName: '放課後クラブ', lastFromMe: false, lastHasPost: false, unread: false },
   );
-  assert.equal(mapDmMessage({ body: '', created_at: 't', from_me: true, id }), undefined);
-  assert.equal(mapDmMessage({ body: 'x', created_at: 't', id }), undefined);
-  assert.deepEqual(
-    mapDmThread({ last_at: 't', last_body: 'b', last_from_me: false, other_id: id, other_name: 'ゆい', other_avatar_path: 'bad', post: null, unread: true }),
-    { lastAt: 't', lastBody: 'b', lastFromMe: false, otherId: id, otherName: 'ゆい', unread: true },
-  );
-  assert.equal(mapDmThread({ last_at: 't', last_body: 'b', last_from_me: false, other_id: 'x', other_name: 'ゆい', unread: true }), undefined);
+  assert.equal(mapGroupChat({ group_id: 'x', group_name: 'a', unread: false }), undefined);
 });

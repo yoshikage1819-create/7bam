@@ -294,7 +294,7 @@ function FeedHeader({
         フィード
       </Text>
       <Pressable
-        accessibilityLabel={messagesUnread ? 'メッセージ、未読があります' : 'メッセージ'}
+        accessibilityLabel={messagesUnread ? 'チャット、未読があります' : 'チャット'}
         accessibilityRole="button"
         hitSlop={4}
         onPress={onOpenMessages}
@@ -302,7 +302,7 @@ function FeedHeader({
         testID="group-feed-messages"
       >
         {messagesUnread ? <View style={styles.bellDot} testID="group-feed-messages-dot" /> : null}
-        <Text style={[styles.bellText, messagesUnread ? styles.bellTextUnread : null]}>メッセージ</Text>
+        <Text style={[styles.bellText, messagesUnread ? styles.bellTextUnread : null]}>チャット</Text>
       </Pressable>
       <Pressable
         accessibilityLabel={hasUnread ? 'お知らせ、未読があります' : 'お知らせ'}
@@ -413,7 +413,7 @@ function LayerControls({
     <View style={styles.layerRow}>
       {onReply ? (
         <Pressable
-          accessibilityHint="撮った人と2人だけで話します。この写真が会話に付きます。"
+          accessibilityHint="グループのチャットで、この写真について話します。"
           accessibilityRole="button"
           onPress={onReply}
           style={({ pressed }) => [styles.layerTarget, pressed ? styles.pressed : null]}
@@ -506,7 +506,6 @@ function FeedItem({
   name: string;
   // Undefined when the layers could not be read: drawing waits until they can.
   onDraw: (() => void) | undefined;
-  // Undefined on the viewer's own photo.
   onReply: (() => void) | undefined;
   // The face: the copy posted first.
   post: GroupPost;
@@ -657,8 +656,8 @@ export function FeedPage({
   messagesUnread: boolean;
   onOpenMessages: () => void;
   onOpenNotifications: () => void;
-  // Opens a conversation with the author of a post, about that post.
-  onReply: (author: { avatarPath?: string; id: string; name: string }, post: GroupPost) => void;
+  // Opens the chat of the post's Group, with the post attached.
+  onReply: (authorName: string, post: GroupPost) => void;
   // The timezone of the Group on screen, for the current Theme.
   timezone: string;
   // Unread notifications, for the bell.
@@ -871,19 +870,7 @@ export function FeedPage({
                     mineDrawn={layers ? hasOwnLayer(layers, item.id, memberId) : false}
                     name={author?.displayName ?? 'メンバー'}
                     onDraw={layers ? () => onOpenLayer(item.id, item.groupId) : undefined}
-                    onReply={
-                      item.authorId === memberId
-                        ? undefined
-                        : () =>
-                            onReply(
-                              {
-                                id: item.authorId,
-                                name: author?.displayName ?? 'メンバー',
-                                ...(author?.avatarPath ? { avatarPath: author.avatarPath } : {}),
-                              },
-                              item,
-                            )
-                    }
+                    onReply={() => onReply(author?.displayName ?? 'メンバー', item)}
                     post={item}
                     reactions={reactions}
                     remove={remove}

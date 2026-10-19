@@ -46,11 +46,11 @@ import { unifyOldIcon } from './unifyIcon';
 import { ZinePhotoPicker, type PickerMode } from './ZinePhotoPicker';
 import {
   ChatScreen,
-  MessagesScreen,
-  useDmThreads,
-  type DmPartner,
-  type DmReplyTarget,
-} from './GroupMessages';
+  ChatsScreen,
+  useGroupChats,
+  type ChatGroup,
+  type ChatReplyTarget,
+} from './GroupChat';
 
 // The main pages, in swipe order: Camera, Feed, Group, ZINE, Profile. The app
 // opens on the Feed; the Camera is one swipe to its left. The Feed is private:
@@ -68,8 +68,8 @@ type Route =
   | { name: 'review'; zineId: string }
   | { name: 'reader'; zineId: string }
   | { name: 'notifications' }
-  | { name: 'messages' }
-  | { name: 'chat'; partner: DmPartner; replyTo?: DmReplyTarget }
+  | { name: 'chats' }
+  | { group: ChatGroup; name: 'chat'; replyTo?: ChatReplyTarget }
   | { name: 'switcher' }
   | { name: 'create' };
 
@@ -353,6 +353,10 @@ export function GroupApp() {
   );
 }
 
+function chatGroupOf(group: GroupSummary): ChatGroup {
+  return { id: group.id, name: group.name, ...(group.iconPath ? { iconPath: group.iconPath } : {}) };
+}
+
 function GroupHome({
   api,
   group,
@@ -378,7 +382,7 @@ function GroupHome({
   const mountedRef = useRef(true);
   const groupId = group.id;
   const notifications = useNotifications(api);
-  const dmThreads = useDmThreads(api);
+  const chats = useGroupChats(api);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -541,31 +545,31 @@ function GroupHome({
     );
   }
 
-  if (route.name === 'messages') {
+  if (route.name === 'chats') {
     return (
-      <MessagesScreen
+      <ChatsScreen
+        chats={chats}
         context={context}
         onBack={toPages}
-        onOpen={(partner) => setRoute({ name: 'chat', partner })}
-        threads={dmThreads}
+        onOpen={(chatGroup) => setRoute({ group: chatGroup, name: 'chat' })}
       />
     );
   }
 
   if (route.name === 'chat') {
-    // Opened from a photo: back to the Feed. Opened from the list: back to it.
-    const fromPhoto = route.replyTo !== undefined;
+    // Opened from a photo, or with only one Group: back to the Feed.
+    const toList = route.replyTo === undefined && groups.length > 1;
     return (
       <ChatScreen
         context={context}
-        key={route.partner.id}
+        group={route.group}
+        key={route.group.id}
         onBack={() => {
-          dmThreads.reload();
-          if (fromPhoto) toPages();
-          else setRoute({ name: 'messages' });
+          chats.reload();
+          if (toList) setRoute({ name: 'chats' });
+          else toPages();
         }}
-        onRead={dmThreads.reload}
-        partner={route.partner}
+        onRead={chats.reload}
         replyTo={route.replyTo}
       />
     );
@@ -631,16 +635,27 @@ function GroupHome({
           context={context}
           groups={groups}
           key={feedVersion}
-          messagesUnread={dmThreads.unread}
+          messagesUnread={chats.unread}
           onOpenCamera={() => setPage(cameraPage)}
-          onOpenMessages={() => setRoute({ name: 'messages' })}
-          onReply={(partner, post) =>
+          onOpenMessages={() => {
+            // With one Group there is one chat: open it straight away.
+            const only = groups.length === 1 ? groups[0] : undefined;
+            setRoute(only ? { group: chatGroupOf(only), name: 'chat' } : { name: 'chats' });
+          }}
+          onReply={(authorName, post) => {
+            const postGroup = groups.find((candidate) => candidate.id === post.groupId);
+            if (!postGroup) return;
             setRoute({
+              group: chatGroupOf(postGroup),
               name: 'chat',
-              partner,
-              replyTo: { groupId: post.groupId, objectPath: post.objectPath, postId: post.id },
-            })
-          }
+              replyTo: {
+                authorId: post.authorId,
+                authorName,
+                objectPath: post.objectPath,
+                postId: post.id,
+              },
+            });
+          }}
           onOpenGroup={openGroupPage}
           onOpenLayer={(postId, postGroupId) =>
             setRoute({ groupId: postGroupId, name: 'layer', postId })
