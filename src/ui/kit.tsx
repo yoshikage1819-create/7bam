@@ -56,12 +56,13 @@ export const ui = {
     largeTitle: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5, lineHeight: 34 },
     title: { fontSize: 20, fontWeight: '800', letterSpacing: -0.2, lineHeight: 26 },
     headline: { fontSize: 17, fontWeight: '700', lineHeight: 22 },
-    body: { fontSize: 15, fontWeight: '400', lineHeight: 21 },
-    bodyStrong: { fontSize: 15, fontWeight: '700', lineHeight: 21 },
+    // 1.5 or more for Japanese running text (Digital Agency design system).
+    body: { fontSize: 15, fontWeight: '400', lineHeight: 23 },
+    bodyStrong: { fontSize: 15, fontWeight: '700', lineHeight: 23 },
     callout: { fontSize: 14, fontWeight: '400', lineHeight: 19 },
     caption: { fontSize: 13, fontWeight: '400', lineHeight: 18 },
     captionStrong: { fontSize: 13, fontWeight: '600', lineHeight: 18 },
-    micro: { fontSize: 11, fontWeight: '600', lineHeight: 14 },
+    micro: { fontSize: 12, fontWeight: '600', lineHeight: 16 },
     button: { fontSize: 15, fontWeight: '700', lineHeight: 20 },
   },
   radius: { button: 14, card: 16, chip: 8, photo: 12, sheet: 16, tile: 10 },
@@ -301,7 +302,9 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
   );
 }
 
-const avatarColors = ['#FF8A65', '#4DB6AC', '#7986CB', '#F06292', '#FFB74D', '#64B5F6', '#81C784', '#BA68C8'];
+// Each hue made just dark enough for the white initial to reach 4.5:1 (WCAG AA);
+// chosen by the Product Owner over dark initials on the lighter colors.
+const avatarColors = ['#DF3600', '#328078', '#6170C5', '#E61059', '#A96500', '#0778D3', '#39863C', '#B04BC1'];
 
 export function avatarColorFor(seed: string): string {
   let hash = 0;

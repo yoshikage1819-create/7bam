@@ -1,7 +1,7 @@
 # Design System
 
 **Status:** DRAFT  
-**Version:** 0.1.3
+**Version:** 0.1.4
 **Last updated:** 2026-08-15
 **Owner:** Product Owner / Visual Design  
 **Canonical responsibility:** Design原則、semantic token、component、motion、視覚一貫性  
@@ -93,6 +93,12 @@ Group Color：
 - Long titleとDynamic Type。
 
 文字サイズを固定して切り捨てず、端末設定拡大と小画面で検証する。
+
+Product Owner選択（2026-10-20、[調査と監査](design-principles-research.md)の比較画像から）：
+
+- 本文（`ui.type.body`／`bodyStrong`）は15px／行の高さ23px（1.53倍）。日本語の本文は1.5倍以上。
+- 下のページ名（`ui.type.micro`）は12px／16px。
+- 写真のないアイコンの頭文字は白。背景の8色は、白字とのコントラストが4.5:1以上になる濃さにする（`src/ui/kit.tsx`の`avatarColors`）。
 
 ## Space / Shape / Shadow
 
@@ -209,3 +215,4 @@ Group Color：
 | 0.1.1 | 2026-07-22 | DEC-022のDoodle tool、Sticker tray、非破壊PlacementとAccessibility Gateを追加 |
 | 0.1.2 | 2026-07-22 | DEC-023の固定pen直接描画、固定Sticker、Photo切り抜き技術Gateを反映 |
 | 0.1.3 | 2026-08-15 | DEC-041のEditor内Asset trayを既存Editor layout・Media thumbnailへ接続し、独立画面・新規Componentを追加しない境界を反映 |
+| 0.1.4 | 2026-10-20 | PO選択：本文の行の高さ1.53倍、ページ名12px、アイコン頭文字のコントラスト4.5:1以上 |
