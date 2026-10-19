@@ -142,11 +142,14 @@ export type DecorationTools = ReturnType<typeof useDecorationTools>;
 export function DecorationDock({
   drawing,
   history,
+  sheet = false,
   strokeCount,
   tools,
 }: {
   drawing: boolean;
   history: LocalDoodleHistoryState;
+  // Rounded on top, as a sheet over a dark screen.
+  sheet?: boolean;
   strokeCount: number;
   tools: DecorationTools;
 }) {
@@ -163,7 +166,7 @@ export function DecorationDock({
     wordsDraft,
   } = tools;
   return (
-    <View style={demoStyles.dock}>
+    <View style={[demoStyles.dock, sheet ? styles.sheet : null]}>
       <View style={demoStyles.dockInner}>
         <View style={demoStyles.dockToolbar}>
           <DemoButton
@@ -364,6 +367,7 @@ function InkSwitch({ ink, onPress }: { ink: InkColor; onPress: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  sheet: { borderTopLeftRadius: ui.radius.sheet, borderTopRightRadius: ui.radius.sheet, borderTopWidth: 0 },
   inkDot: { borderRadius: 11, height: 22, width: 22 },
   inkDotBlack: { backgroundColor: '#111111' },
   inkDotWhite: { backgroundColor: '#FFFFFF', borderColor: '#111111', borderWidth: 2 },

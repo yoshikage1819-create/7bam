@@ -1,20 +1,14 @@
-// Drawing on a post at the time of a reaction. The photo is not changed: the
-// caller's doodles and Stickers are their own layer, stacked over everyone
-// else's. Only the caller's layer can be changed here, and it is saved when
-// they press 保存する.
+// Drawing on a post at the time of a reaction, with the photo as large as the
+// screen allows on black. The photo is not changed: the caller's doodles and
+// Stickers are their own layer, stacked over everyone else's. Only the
+// caller's layer can be changed here, and it is saved when they press 完了.
 
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
-import {
-  DemoButton,
-  DemoIconButton,
-  DemoNotice,
-  demoColor,
-  demoStyles,
-  fittedCanvasWidth,
-} from '../demo/demoUi';
+import { DemoButton, DemoNotice, demoStyles } from '../demo/demoUi';
 import {
   createLocalDoodleHistoryState,
   reduceLocalDoodleHistory,
@@ -23,6 +17,7 @@ import {
 } from '../mocks/doodleHistory';
 import { createEmptyPageDecorationSnapshot, type PageDecorationSnapshot } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
+import { Icon } from '../ui/icons';
 import { FadeInView, ui } from '../ui/kit';
 import type { GroupPost } from './groupApiMapping';
 import { errorMessage } from './groupLogic';
@@ -175,7 +170,10 @@ function LayerSession({
   const drawing = history.state === 'drawing';
   const unsaved = snapshot !== confirmed;
   const strokeCount = snapshot.doodleLayer.strokes.length;
-  const canvasWidth = fittedCanvasWidth({ height: windowHeight, width: windowWidth }, true);
+  // The stage is measured after the first layout; until then, a guess.
+  const [stage, setStage] = useState<{ height: number; width: number } | undefined>();
+  const room = stage ?? { height: windowHeight - 260, width: windowWidth };
+  const canvasWidth = Math.max(200, Math.min(room.width, room.height * 0.75));
 
   const save = () => {
     if (saving || !unsaved) return;
@@ -218,24 +216,55 @@ function LayerSession({
     onBack(false);
   };
 
+  // Done saves what changed and goes back; with nothing changed it only goes back.
+  const done = () => {
+    if (saving) return;
+    if (unsaved) save();
+    else onBack(false);
+  };
+
   return (
     <View style={styles.root} testID="group-layer">
-      <ScrollView
-        contentContainerStyle={demoStyles.content}
-        scrollEnabled={!drawing}
-        style={demoStyles.screen}
+      <StatusBar style="light" />
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityLabel="もどる"
+          accessibilityRole="button"
+          disabled={saving}
+          onPress={back}
+          style={({ pressed }) => [styles.close, pressed ? styles.pressed : null]}
+          testID="group-layer-back"
+        >
+          <Icon color={ui.color.onInk} name="close" size={22} />
+        </Pressable>
+        <Text numberOfLines={1} style={styles.title}>
+          {loaded.authorName}さんの写真
+        </Text>
+        <Pressable
+          accessibilityLabel={unsaved ? '落書きを保存してもどる' : 'もどる'}
+          accessibilityRole="button"
+          accessibilityState={{ busy: saving, disabled: saving }}
+          disabled={saving}
+          onPress={done}
+          style={({ pressed }) => [styles.done, pressed ? styles.pressed : null]}
+          testID="group-layer-save"
+        >
+          <Text style={styles.doneText}>{saving ? '保存中' : '完了'}</Text>
+        </Pressable>
+      </View>
+      {/* The photo as large as the room between the bar and the tools allows. */}
+      <View
+        onLayout={(event) => {
+          const { height, width } = event.nativeEvent.layout;
+          if (height > 0 && width > 0) setStage({ height, width });
+        }}
+        style={styles.stage}
       >
-        <View style={styles.header}>
-          <DemoIconButton icon="back" label="もどる" onPress={back} testID="group-layer-back" />
-          <Text numberOfLines={1} style={styles.title}>
-            {loaded.authorName}さんの写真に落書き
-          </Text>
-        </View>
         {photoUrl ? (
-          <View style={[styles.canvasFit, { width: canvasWidth }]}>
+          <View style={{ width: canvasWidth }}>
             <FadeInView distance={6}>
               <DemoPageCanvas
-                accessibilityLabel={`${loaded.authorName}さんの写真。ほかの人の落書き${
+                accessibilityLabel={`${loaded.authorName}さんの写真。写真はそのままで、落書きは上に重なります。ほかの人の落書き${
                   loaded.others.length > 0 ? 'あり' : 'なし'
                 }。自分の線${strokeCount}本、Sticker${snapshot.bundledStickerPlacements.length}個。${
                   drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'
@@ -258,54 +287,93 @@ function LayerSession({
         ) : (
           <PhotoPlaceholder />
         )}
-        <Text style={[demoStyles.context, styles.note]}>
-          写真はそのままで、落書きは上に重なります。直せるのは自分の落書きだけです。
-        </Text>
-        {message ? (
-          <DemoNotice role="alert" testID="group-layer-message">
-            {message}
-          </DemoNotice>
-        ) : null}
-        {leaving ? (
-          <DemoNotice role="alert" testID="group-layer-unsaved">
-            保存していない落書きがあります。
-          </DemoNotice>
-        ) : null}
-        <View style={styles.actions}>
-          <View style={styles.action}>
-            <DemoButton
-              disabled={saving || !unsaved}
-              icon="check"
-              label={saving ? '保存しています' : '保存する'}
-              onPress={save}
-              testID="group-layer-save"
-              variant="primary"
-            />
+        {message || leaving ? (
+          <View style={styles.notice}>
+            {message ? (
+              <DemoNotice role="alert" testID="group-layer-message">
+                {message}
+              </DemoNotice>
+            ) : null}
+            {leaving ? (
+              <View style={styles.leaveCard} testID="group-layer-unsaved">
+                <Text accessibilityLiveRegion="polite" style={styles.leaveText}>
+                  保存していない落書きがあります。
+                </Text>
+                <View style={styles.leaveActions}>
+                  <View style={styles.leaveAction}>
+                    <DemoButton
+                      disabled={saving}
+                      label="保存しないでもどる"
+                      onPress={() => onBack(false)}
+                      testID="group-layer-discard"
+                    />
+                  </View>
+                  <View style={styles.leaveAction}>
+                    <DemoButton
+                      disabled={saving}
+                      label="保存する"
+                      onPress={save}
+                      testID="group-layer-leave-save"
+                      variant="primary"
+                    />
+                  </View>
+                </View>
+              </View>
+            ) : null}
           </View>
-          {leaving ? (
-            <View style={styles.action}>
-              <DemoButton
-                disabled={saving}
-                label="保存しないでもどる"
-                onPress={() => onBack(false)}
-                testID="group-layer-discard"
-              />
-            </View>
-          ) : null}
-        </View>
-      </ScrollView>
-      <DecorationDock drawing={drawing} history={history} strokeCount={strokeCount} tools={tools} />
+        ) : null}
+      </View>
+      <DecorationDock
+        drawing={drawing}
+        history={history}
+        sheet
+        strokeCount={strokeCount}
+        tools={tools}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  action: { flex: 1 },
-  actions: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
-  canvasFit: { alignSelf: 'center' },
   centered: { gap: space.md, justifyContent: 'center', padding: space.lg },
-  header: { alignItems: 'center', flexDirection: 'row', gap: space.sm, marginBottom: space.sm },
-  note: { color: demoColor.textSecondary, marginTop: space.sm },
-  root: { backgroundColor: ui.color.canvas, flex: 1 },
-  title: { ...ui.type.title, color: demoColor.textPrimary, flex: 1 },
+  close: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: 22,
+    height: 44,
+    justifyContent: 'center',
+    width: 44,
+  },
+  done: {
+    alignItems: 'center',
+    backgroundColor: ui.color.canvas,
+    borderRadius: 22,
+    justifyContent: 'center',
+    minHeight: 44,
+    minWidth: 72,
+    paddingHorizontal: space.md,
+  },
+  doneText: { ...ui.type.bodyStrong, color: ui.color.ink },
+  leaveAction: { flexGrow: 1, flexShrink: 1, minWidth: 140 },
+  leaveActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
+  leaveCard: {
+    backgroundColor: ui.color.canvas,
+    borderRadius: ui.radius.card,
+    padding: space.md,
+  },
+  leaveText: { ...ui.type.bodyStrong, color: ui.color.ink },
+  // Messages float over the top of the photo, so the photo keeps its size.
+  notice: { gap: space.sm, left: space.md, position: 'absolute', right: space.md, top: space.sm },
+  pressed: { opacity: 0.6 },
+  // The photo on black, as in a camera's own editor.
+  root: { backgroundColor: '#000000', flex: 1 },
+  stage: { alignItems: 'center', flex: 1, justifyContent: 'center' },
+  title: { ...ui.type.bodyStrong, color: ui.color.onInk, flex: 1, textAlign: 'center' },
+  topBar: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: space.sm,
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs,
+  },
 });
