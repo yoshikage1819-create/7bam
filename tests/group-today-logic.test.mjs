@@ -252,3 +252,26 @@ test('photos for a ZINE are chosen in tapping order up to the room left', () => 
   assert.deepEqual(toggleChoice(['a', 'b'], 'a', 2), ['b']);
   assert.deepEqual(toggleChoice([], 'a', 0), []);
 });
+
+test('message rows from the server are checked before they are shown', async () => {
+  const { mapDmMessage, mapDmThread } = await import('../src/group/groupApiMapping.ts');
+  const id = '11111111-2222-4333-8444-555555555555';
+  const group = '21111111-2222-4333-8444-555555555555';
+  const path = `${group}/31111111-2222-4333-8444-555555555555`;
+  assert.deepEqual(
+    mapDmMessage({ body: 'やあ', created_at: '2026-10-20T00:00:00Z', from_me: true, id, post: { group_id: group, id, object_path: path, removed: false } }),
+    { body: 'やあ', createdAt: '2026-10-20T00:00:00Z', fromMe: true, id, post: { groupId: group, id, objectPath: path, removed: false } },
+  );
+  // A taken-back post keeps its place but loses its photo.
+  assert.deepEqual(
+    mapDmMessage({ body: 'x', created_at: 't', from_me: false, id, post: { group_id: group, id, object_path: null, removed: true } })?.post,
+    { groupId: group, id, removed: true },
+  );
+  assert.equal(mapDmMessage({ body: '', created_at: 't', from_me: true, id }), undefined);
+  assert.equal(mapDmMessage({ body: 'x', created_at: 't', id }), undefined);
+  assert.deepEqual(
+    mapDmThread({ last_at: 't', last_body: 'b', last_from_me: false, other_id: id, other_name: 'ゆい', other_avatar_path: 'bad', post: null, unread: true }),
+    { lastAt: 't', lastBody: 'b', lastFromMe: false, otherId: id, otherName: 'ゆい', unread: true },
+  );
+  assert.equal(mapDmThread({ last_at: 't', last_body: 'b', last_from_me: false, other_id: 'x', other_name: 'ゆい', unread: true }), undefined);
+});

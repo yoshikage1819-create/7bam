@@ -683,3 +683,43 @@ test('the same photo gets the same fingerprint in every Group, another photo a d
   assert.equal(thereFound[here.objectPath], undefined);
   await assertCode(api.listPhotoFingerprints(unknownId), 'NOT_FOUND');
 });
+
+test('messages: a conversation starts as a reply to a post, between people who share a Group', async () => {
+  const { api } = setup();
+  const posts = await api.listPosts(fakeGroupId);
+  const theirs = posts.find((post) => post.authorId !== fakeCurrentUserId);
+  const mine = posts.find((post) => post.authorId === fakeCurrentUserId);
+  assert.ok(theirs && mine);
+  // The seed has one conversation already: someone replied to the current user.
+  const seeded = await api.listDmThreads();
+  assert.equal(seeded.length, 1);
+  assert.equal(seeded[0].unread, true);
+
+  const author = theirs.authorId;
+  if ((await api.listDmMessages(author)).length === 0) {
+    await assertCode(api.sendDm(author, 'やあ'), 'INVALID_INPUT');
+  }
+  await assertCode(api.sendDm(author, '   ', theirs.id), 'INVALID_INPUT');
+  await assertCode(api.sendDm(fakeCurrentUserId, 'x', mine.id), 'INVALID_INPUT');
+  await assertCode(api.sendDm(unknownId, 'x', theirs.id), 'NOT_FOUND');
+
+  const id = '11111111-2222-4333-8444-555555555555';
+  const sent = await api.sendDm(author, ' いい写真！ ', theirs.id, id);
+  assert.equal(sent.body, 'いい写真！');
+  assert.equal(sent.fromMe, true);
+  assert.equal(sent.post?.id, theirs.id);
+  // The same id again is the same message, not a second one.
+  assert.equal((await api.sendDm(author, 'ちがう', theirs.id, id)).body, 'いい写真！');
+  await api.sendDm(author, 'つづき');
+  const messages = await api.listDmMessages(author);
+  assert.deepEqual(messages.slice(-2).map((message) => message.body), ['いい写真！', 'つづき']);
+  // Nothing tells the sender whether it was read.
+  assert.equal('read' in messages[messages.length - 1], false);
+
+  const replied = seeded[0].otherId;
+  await api.markDmRead(replied);
+  const after = await api.listDmThreads();
+  assert.equal(after.find((thread) => thread.otherId === replied)?.unread, false);
+  assert.equal(after[0].otherId, author);
+  assert.equal(after[0].lastFromMe, true);
+});

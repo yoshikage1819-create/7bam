@@ -6,6 +6,8 @@ import {
   dataUriToJpegBytes,
   isUuid,
   mapApproveZineResult,
+  mapDmMessage,
+  mapDmThread,
   mapGroupApproval,
   mapGroupClock,
   mapGroupMember,
@@ -23,6 +25,8 @@ import {
   mapSavePostLayerResult,
   toGroupApiErrorCode,
   type ApproveZineResult,
+  type DmMessage,
+  type DmThread,
   type GroupApiErrorCode,
   type GroupApproval,
   type GroupAuthState,
@@ -126,6 +130,15 @@ export type GroupApi = {
   getProfile(): Promise<GroupProfile | undefined>;
   // Every reaction on posts of the Group.
   listReactions(groupId: string): Promise<PostReaction[]>;
+  // The caller's conversations, newest first.
+  listDmThreads(): Promise<DmThread[]>;
+  // The last messages with one person, oldest first.
+  listDmMessages(otherId: string): Promise<DmMessage[]>;
+  // Sends one message. A conversation starts as a reply to a post (postId) by
+  // the recipient; the same messageId sent again is the same message.
+  sendDm(recipientId: string, body: string, postId?: string, messageId?: string): Promise<DmMessage>;
+  // Marks what one person sent the caller as read.
+  markDmRead(otherId: string): Promise<void>;
   // A fingerprint of each photo stored for the Group, by Storage path. The
   // same bytes give the same fingerprint, so a photo posted to several Groups
   // can be shown once. Paths without one are left out.
@@ -495,6 +508,35 @@ function createApi(client: SupabaseClient): GroupApi {
 
     listReactions: (groupId) =>
       select('post_reactions', { column: 'group_id', value: groupId }, 'created_at', mapPostReaction),
+
+    listDmThreads: () =>
+      rpc('list_dm_threads', {}, (data) => (Array.isArray(data) ? mapRows(data, mapDmThread) : undefined)),
+
+    listDmMessages: (otherId) => {
+      if (!isUuid(otherId)) return Promise.reject(new GroupApiError('INVALID_INPUT'));
+      return rpc('list_dm_messages', { p_other_id: otherId }, (data) =>
+        Array.isArray(data) ? mapRows(data, mapDmMessage) : undefined,
+      );
+    },
+
+    sendDm: (recipientId, body, postId, messageId = newUuid()) =>
+      rpc(
+        'send_dm',
+        {
+          p_body: body,
+          p_message_id: messageId,
+          p_post_id: postId ?? null,
+          p_recipient_id: recipientId,
+        },
+        mapDmMessage,
+      ),
+
+    async markDmRead(otherId) {
+      await call(
+        () => client.rpc('mark_dm_read', { p_other_id: otherId }),
+        () => true,
+      );
+    },
 
     async listPhotoFingerprints(groupId) {
       if (!isUuid(groupId)) throw new GroupApiError('INVALID_INPUT');

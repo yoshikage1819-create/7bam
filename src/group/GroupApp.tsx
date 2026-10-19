@@ -44,6 +44,13 @@ import {
 } from './groupUi';
 import { unifyOldIcon } from './unifyIcon';
 import { ZinePhotoPicker, type PickerMode } from './ZinePhotoPicker';
+import {
+  ChatScreen,
+  MessagesScreen,
+  useDmThreads,
+  type DmPartner,
+  type DmReplyTarget,
+} from './GroupMessages';
 
 // The main pages, in swipe order: Camera, Feed, Group, ZINE, Profile. The app
 // opens on the Feed; the Camera is one swipe to its left. The Feed is private:
@@ -61,6 +68,8 @@ type Route =
   | { name: 'review'; zineId: string }
   | { name: 'reader'; zineId: string }
   | { name: 'notifications' }
+  | { name: 'messages' }
+  | { name: 'chat'; partner: DmPartner; replyTo?: DmReplyTarget }
   | { name: 'switcher' }
   | { name: 'create' };
 
@@ -369,6 +378,7 @@ function GroupHome({
   const mountedRef = useRef(true);
   const groupId = group.id;
   const notifications = useNotifications(api);
+  const dmThreads = useDmThreads(api);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -531,6 +541,36 @@ function GroupHome({
     );
   }
 
+  if (route.name === 'messages') {
+    return (
+      <MessagesScreen
+        context={context}
+        onBack={toPages}
+        onOpen={(partner) => setRoute({ name: 'chat', partner })}
+        threads={dmThreads}
+      />
+    );
+  }
+
+  if (route.name === 'chat') {
+    // Opened from a photo: back to the Feed. Opened from the list: back to it.
+    const fromPhoto = route.replyTo !== undefined;
+    return (
+      <ChatScreen
+        context={context}
+        key={route.partner.id}
+        onBack={() => {
+          dmThreads.reload();
+          if (fromPhoto) toPages();
+          else setRoute({ name: 'messages' });
+        }}
+        onRead={dmThreads.reload}
+        partner={route.partner}
+        replyTo={route.replyTo}
+      />
+    );
+  }
+
   if (route.name === 'switcher') {
     return (
       <GroupSwitcher
@@ -591,7 +631,16 @@ function GroupHome({
           context={context}
           groups={groups}
           key={feedVersion}
+          messagesUnread={dmThreads.unread}
           onOpenCamera={() => setPage(cameraPage)}
+          onOpenMessages={() => setRoute({ name: 'messages' })}
+          onReply={(partner, post) =>
+            setRoute({
+              name: 'chat',
+              partner,
+              replyTo: { groupId: post.groupId, objectPath: post.objectPath, postId: post.id },
+            })
+          }
           onOpenGroup={openGroupPage}
           onOpenLayer={(postId, postGroupId) =>
             setRoute({ groupId: postGroupId, name: 'layer', postId })

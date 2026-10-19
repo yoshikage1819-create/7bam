@@ -576,3 +576,82 @@ function isOptionalUuid(value: unknown) {
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+// ---------------------------------------------------------------------------
+// Messages about posts
+// ---------------------------------------------------------------------------
+
+// The post a message is about. objectPath is gone once the post was taken back.
+export type DmPost = { groupId: string; id: string; objectPath?: string; removed: boolean };
+export type DmMessage = {
+  body: string;
+  createdAt: string;
+  fromMe: boolean;
+  id: string;
+  post?: DmPost;
+};
+// One conversation, with someone the viewer still shares a Group with.
+export type DmThread = {
+  lastAt: string;
+  lastBody: string;
+  lastFromMe: boolean;
+  otherAvatarPath?: string;
+  otherId: string;
+  otherName: string;
+  // The latest post talked about that is still there.
+  post?: DmPost;
+  // Something the other person sent that the viewer has not opened yet.
+  unread: boolean;
+};
+
+function mapDmPost(value: unknown): DmPost | undefined {
+  if (!isRecord(value)) return undefined;
+  const { group_id: groupId, id, object_path: objectPath, removed } = value;
+  if (!isUuid(id) || !isUuid(groupId)) return undefined;
+  const post: DmPost = { groupId, id, removed: removed === true };
+  if (typeof objectPath === 'string' && isObjectPath(objectPath)) post.objectPath = objectPath;
+  return post;
+}
+
+export function mapDmMessage(row: unknown): DmMessage | undefined {
+  if (!isRecord(row)) return undefined;
+  const { body, created_at: createdAt, from_me: fromMe, id, post } = row;
+  if (!isUuid(id) || !isNonEmptyString(body) || !isNonEmptyString(createdAt) || typeof fromMe !== 'boolean') {
+    return undefined;
+  }
+  const message: DmMessage = { body, createdAt, fromMe, id };
+  const mapped = mapDmPost(post);
+  if (mapped) message.post = mapped;
+  return message;
+}
+
+export function mapDmThread(row: unknown): DmThread | undefined {
+  if (!isRecord(row)) return undefined;
+  const {
+    last_at: lastAt,
+    last_body: lastBody,
+    last_from_me: lastFromMe,
+    other_avatar_path: otherAvatarPath,
+    other_id: otherId,
+    other_name: otherName,
+    post,
+    unread,
+  } = row;
+  if (
+    !isUuid(otherId) ||
+    !isNonEmptyString(otherName) ||
+    !isNonEmptyString(lastBody) ||
+    !isNonEmptyString(lastAt) ||
+    typeof lastFromMe !== 'boolean' ||
+    typeof unread !== 'boolean'
+  ) {
+    return undefined;
+  }
+  const thread: DmThread = { lastAt, lastBody, lastFromMe, otherId, otherName, unread };
+  if (typeof otherAvatarPath === 'string' && isObjectPath(otherAvatarPath)) {
+    thread.otherAvatarPath = otherAvatarPath;
+  }
+  const mapped = mapDmPost(post);
+  if (mapped) thread.post = mapped;
+  return thread;
+}

@@ -15,6 +15,9 @@ import {
   type GroupApiErrorCode,
   type GroupAuthState,
   type GroupMember,
+  type DmMessage,
+  type DmPost,
+  type DmThread,
   type GroupNotification,
   type GroupPost,
   type GroupZine,
@@ -98,8 +101,21 @@ type InviteRow = {
   groupId: string;
   token: string;
 };
+// A message about a post. postGroupId is kept so a taken-back post can still
+// be named as one.
+type FakeDm = {
+  body: string;
+  createdAtMs: number;
+  id: string;
+  postGroupId?: string;
+  postId?: string;
+  readAtMs?: number;
+  recipientId: string;
+  senderId: string;
+};
 type FakeState = {
   approvals: ApprovalRow[];
+  dms: FakeDm[];
   groups: FakeGroup[];
   invites: InviteRow[];
   layers: PostLayer[];
@@ -149,6 +165,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
   const state: FakeState = startEmpty
     ? {
         approvals: [],
+        dms: [],
         groups: [],
         invites: [],
         layers: [],
@@ -174,6 +191,44 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
 
   const fail = (code: GroupApiErrorCode): never => {
     throw new GroupApiError(code);
+  };
+  // Messages: the current user and one other person who share a Group.
+  const otherOf = (message: FakeDm) =>
+    message.senderId === fakeCurrentUserId
+      ? message.recipientId
+      : message.recipientId === fakeCurrentUserId
+        ? message.senderId
+        : undefined;
+  const sharesGroup = (otherId: string) =>
+    state.groups.some(
+      (group) =>
+        group.members.some((member) => member.memberId === fakeCurrentUserId) &&
+        group.members.some((member) => member.memberId === otherId),
+    );
+  const memberAnywhere = (memberId: string) =>
+    state.groups
+      .flatMap((group) => group.members)
+      .find((member) => member.memberId === memberId);
+  const dmPostOf = (message: FakeDm): DmPost | undefined => {
+    if (message.postId === undefined || message.postGroupId === undefined) return undefined;
+    const post = state.posts.find((candidate) => candidate.id === message.postId);
+    const removed = !post || state.removedPostIds.has(message.postId);
+    return {
+      groupId: message.postGroupId,
+      id: message.postId,
+      removed,
+      ...(post && !removed ? { objectPath: post.objectPath } : {}),
+    };
+  };
+  const toDmMessage = (message: FakeDm): DmMessage => {
+    const post = dmPostOf(message);
+    return {
+      body: message.body,
+      createdAt: toIso(message.createdAtMs),
+      fromMe: message.senderId === fakeCurrentUserId,
+      id: message.id,
+      ...(post ? { post } : {}),
+    };
   };
   const requireGroup = (groupId: string) =>
     state.groups.find((group) => group.id === groupId) ?? fail('NOT_FOUND');
@@ -481,6 +536,109 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
           )
           .map((reaction) => ({ ...reaction })),
       ),
+
+    listDmThreads: () =>
+      run(() => {
+        const byOther = new Map<string, FakeDm[]>();
+        for (const message of state.dms) {
+          const other = otherOf(message);
+          if (other === undefined || !sharesGroup(other)) continue;
+          byOther.set(other, [...(byOther.get(other) ?? []), message]);
+        }
+        const threads: DmThread[] = [];
+        for (const [otherId, messages] of byOther) {
+          const sorted = [...messages].sort((left, right) => right.createdAtMs - left.createdAtMs);
+          const last = sorted[0];
+          const member = memberAnywhere(otherId);
+          if (!last || !member) continue;
+          const latestPost = sorted
+            .map((message) => dmPostOf(message))
+            .find((post) => post !== undefined && !post.removed);
+          threads.push({
+            lastAt: toIso(last.createdAtMs),
+            lastBody: last.body,
+            lastFromMe: last.senderId === fakeCurrentUserId,
+            otherId,
+            otherName: member.displayName,
+            unread: sorted.some(
+              (message) => message.recipientId === fakeCurrentUserId && message.readAtMs === undefined,
+            ),
+            ...(member.avatarPath ? { otherAvatarPath: member.avatarPath } : {}),
+            ...(latestPost ? { post: latestPost } : {}),
+          });
+        }
+        return threads.sort((left, right) => right.lastAt.localeCompare(left.lastAt));
+      }),
+
+    listDmMessages: (otherId) =>
+      run(() => {
+        if (!isUuid(otherId)) return fail('INVALID_INPUT');
+        if (!sharesGroup(otherId)) return [];
+        return state.dms
+          .filter((message) => otherOf(message) === otherId)
+          .sort((left, right) => left.createdAtMs - right.createdAtMs)
+          .slice(-200)
+          .map(toDmMessage);
+      }),
+
+    sendDm: (recipientId, body, postId, messageId = randomUuid()) =>
+      run(() => {
+        const clean = body.trim();
+        if (
+          !isUuid(recipientId) ||
+          recipientId === fakeCurrentUserId ||
+          Array.from(clean).length === 0 ||
+          clean.length > 500
+        ) {
+          return fail('INVALID_INPUT');
+        }
+        const existing = state.dms.find((message) => message.id === messageId);
+        if (existing) {
+          return existing.senderId === fakeCurrentUserId ? toDmMessage(existing) : fail('NOT_FOUND');
+        }
+        if (!sharesGroup(recipientId)) return fail('NOT_FOUND');
+        let postGroupId: string | undefined;
+        if (postId !== undefined) {
+          const post = state.posts.find((candidate) => candidate.id === postId);
+          const group = post ? state.groups.find((candidate) => candidate.id === post.groupId) : undefined;
+          if (
+            !post ||
+            state.removedPostIds.has(postId) ||
+            ![fakeCurrentUserId, recipientId].includes(post.authorId) ||
+            !group?.members.some((member) => member.memberId === recipientId) ||
+            !group.members.some((member) => member.memberId === fakeCurrentUserId)
+          ) {
+            return fail('NOT_FOUND');
+          }
+          postGroupId = post.groupId;
+        } else if (!state.dms.some((message) => otherOf(message) === recipientId)) {
+          // A conversation begins as a reply to a post.
+          return fail('INVALID_INPUT');
+        }
+        const message: FakeDm = {
+          body: clean,
+          createdAtMs: now(),
+          id: messageId,
+          recipientId,
+          senderId: fakeCurrentUserId,
+          ...(postId !== undefined ? { postGroupId, postId } : {}),
+        };
+        state.dms.push(message);
+        return toDmMessage(message);
+      }),
+
+    markDmRead: (otherId) =>
+      run(() => {
+        for (const message of state.dms) {
+          if (
+            message.senderId === otherId &&
+            message.recipientId === fakeCurrentUserId &&
+            message.readAtMs === undefined
+          ) {
+            message.readAtMs = now();
+          }
+        }
+      }),
 
     listPhotoFingerprints: (groupId) =>
       run(() => {
@@ -873,6 +1031,7 @@ function createSeed(nowMs: number): FakeState {
   ];
   const state: FakeState = {
     approvals: [],
+    dms: [],
     groups: [
       {
         createdAtMs: nowMs - 30 * dayMs,
@@ -991,6 +1150,18 @@ function createSeed(nowMs: number): FakeState {
       ...extra,
     });
   };
+  // ゆい replied to one of the current user's photos; not opened yet.
+  state.dms.push(
+    {
+      body: 'この写真すき！どこで撮ったの？',
+      createdAtMs: nowMs - 2 * 3_600_000,
+      id: fixedUuid(0x700 + 1),
+      postGroupId: fakeGroupId,
+      postId: earlierMe.id,
+      recipientId: fakeCurrentUserId,
+      senderId: yui,
+    },
+  );
   // Friends have already reacted to one of the current user's older posts.
   state.reactions.push(
     { emoji: reactionEmojis[0], memberId: yui, postId: earlierMe.id },

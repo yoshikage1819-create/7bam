@@ -277,9 +277,13 @@ function RemoveConfirm({
 // ---------------------------------------------------------------------------
 
 function FeedHeader({
+  messagesUnread,
+  onOpenMessages,
   onOpenNotifications,
   unread,
 }: {
+  messagesUnread: boolean;
+  onOpenMessages: () => void;
   onOpenNotifications: () => void;
   unread: number;
 }) {
@@ -289,6 +293,17 @@ function FeedHeader({
       <Text accessibilityRole="header" numberOfLines={1} style={styles.headerTitle}>
         フィード
       </Text>
+      <Pressable
+        accessibilityLabel={messagesUnread ? 'メッセージ、未読があります' : 'メッセージ'}
+        accessibilityRole="button"
+        hitSlop={4}
+        onPress={onOpenMessages}
+        style={styles.bell}
+        testID="group-feed-messages"
+      >
+        {messagesUnread ? <View style={styles.bellDot} testID="group-feed-messages-dot" /> : null}
+        <Text style={[styles.bellText, messagesUnread ? styles.bellTextUnread : null]}>メッセージ</Text>
+      </Pressable>
       <Pressable
         accessibilityLabel={hasUnread ? 'お知らせ、未読があります' : 'お知らせ'}
         accessibilityRole="button"
@@ -382,29 +397,49 @@ function LayerControls({
   hidden,
   mineDrawn,
   onDraw,
+  onReply,
   onToggle,
 }: {
   hasLayers: boolean;
   hidden: boolean;
   mineDrawn: boolean;
-  onDraw: () => void;
+  // Undefined when drawing waits for the layers.
+  onDraw: (() => void) | undefined;
+  // Undefined on the viewer's own photo.
+  onReply: (() => void) | undefined;
   onToggle: () => void;
 }) {
   return (
     <View style={styles.layerRow}>
-      <Pressable
-        accessibilityHint="写真の上に、ペンや文字、Stickerで落書きします。写真はそのままです。"
-        accessibilityRole="button"
-        onPress={onDraw}
-        style={({ pressed }) => [styles.layerTarget, pressed ? styles.pressed : null]}
-        testID="group-today-draw"
-      >
-        <View style={styles.layerPill}>
-          <Icon color={ui.color.inkMuted} name="pen" size={16} />
-          <Text style={styles.layerPillText}>{mineDrawn ? '落書きを直す' : '落書き'}</Text>
-        </View>
-      </Pressable>
-      {hasLayers ? (
+      {onReply ? (
+        <Pressable
+          accessibilityHint="撮った人と2人だけで話します。この写真が会話に付きます。"
+          accessibilityRole="button"
+          onPress={onReply}
+          style={({ pressed }) => [styles.layerTarget, pressed ? styles.pressed : null]}
+          testID="group-today-reply"
+        >
+          <View style={styles.layerPill}>
+            <Icon color={ui.color.inkMuted} name="chat" size={16} />
+            <Text style={styles.layerPillText}>返信</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      {onDraw ? (
+        <Pressable
+          accessibilityHint="写真の上に、ペンや文字、Stickerで落書きします。写真はそのままです。"
+          accessibilityRole="button"
+          onPress={onDraw}
+          style={({ pressed }) => [styles.layerTarget, pressed ? styles.pressed : null]}
+          testID="group-today-draw"
+        >
+          <View style={styles.layerPill}>
+            <Icon color={ui.color.inkMuted} name="pen" size={16} />
+            <Text style={styles.layerPillText}>{mineDrawn ? '落書きを直す' : '落書き'}</Text>
+          </View>
+        </Pressable>
+      ) : null}
+      {onDraw && hasLayers ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ selected: hidden }}
@@ -450,6 +485,7 @@ function FeedItem({
   mineDrawn,
   name,
   onDraw,
+  onReply,
   post,
   reactions,
   remove,
@@ -470,6 +506,8 @@ function FeedItem({
   name: string;
   // Undefined when the layers could not be read: drawing waits until they can.
   onDraw: (() => void) | undefined;
+  // Undefined on the viewer's own photo.
+  onReply: (() => void) | undefined;
   // The face: the copy posted first.
   post: GroupPost;
   reactions: ReactionControl | undefined;
@@ -534,12 +572,13 @@ function FeedItem({
             ) : null}
           </>
         ) : null}
-        {onDraw ? (
+        {onDraw || onReply ? (
           <LayerControls
             hasLayers={layers.length > 0}
             hidden={hidden}
             mineDrawn={mineDrawn}
             onDraw={onDraw}
+            onReply={onReply}
             onToggle={() => setHidden((value) => !value)}
           />
         ) : null}
@@ -597,10 +636,13 @@ async function loadGroupFeed(api: GroupApi, group: GroupSummary): Promise<GroupF
 export function FeedPage({
   context,
   groups,
+  messagesUnread,
   onOpenCamera,
   onOpenGroup,
   onOpenLayer,
+  onOpenMessages,
   onOpenNotifications,
+  onReply,
   timezone,
   unread,
 }: {
@@ -611,7 +653,12 @@ export function FeedPage({
   onOpenGroup: () => void;
   // Opens the screen for drawing on one post of one Group.
   onOpenLayer: (postId: string, groupId: string) => void;
+  // Something in the messages the viewer has not opened.
+  messagesUnread: boolean;
+  onOpenMessages: () => void;
   onOpenNotifications: () => void;
+  // Opens a conversation with the author of a post, about that post.
+  onReply: (author: { avatarPath?: string; id: string; name: string }, post: GroupPost) => void;
   // The timezone of the Group on screen, for the current Theme.
   timezone: string;
   // Unread notifications, for the bell.
@@ -678,7 +725,14 @@ export function FeedPage({
   const remove = useRemovePost(api, live.reload, () => undefined);
   const reacting = useReactions(api, memberId, live.reload);
 
-  const header = <FeedHeader onOpenNotifications={onOpenNotifications} unread={unread} />;
+  const header = (
+    <FeedHeader
+      messagesUnread={messagesUnread}
+      onOpenMessages={onOpenMessages}
+      onOpenNotifications={onOpenNotifications}
+      unread={unread}
+    />
+  );
 
   if (live.status === 'loading') {
     return (
@@ -817,6 +871,19 @@ export function FeedPage({
                     mineDrawn={layers ? hasOwnLayer(layers, item.id, memberId) : false}
                     name={author?.displayName ?? 'メンバー'}
                     onDraw={layers ? () => onOpenLayer(item.id, item.groupId) : undefined}
+                    onReply={
+                      item.authorId === memberId
+                        ? undefined
+                        : () =>
+                            onReply(
+                              {
+                                id: item.authorId,
+                                name: author?.displayName ?? 'メンバー',
+                                ...(author?.avatarPath ? { avatarPath: author.avatarPath } : {}),
+                              },
+                              item,
+                            )
+                    }
                     post={item}
                     reactions={reactions}
                     remove={remove}

@@ -49,6 +49,7 @@ export type ErrorContext =
   | 'group-icon'
   | 'add-pages'
   | 'layer'
+  | 'message'
   | 'profile-name';
 
 const failureLine: Record<ErrorContext, string> = {
@@ -61,6 +62,7 @@ const failureLine: Record<ErrorContext, string> = {
   'group-icon': 'グループのアイコンを変えられませんでした。',
   'add-pages': '写真を追加できませんでした。',
   layer: '落書きを保存できませんでした。',
+  message: 'メッセージを送れませんでした。',
   'profile-name': '名前を変えられませんでした。',
   'remove-post': '投稿を取り下げられませんでした。',
   rename: 'タイトルを変えられませんでした。',

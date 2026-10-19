@@ -4,6 +4,7 @@ export type IconName =
   | 'back'
   | 'book'
   | 'camera'
+  | 'chat'
   | 'check'
   | 'close'
   | 'download'
@@ -13,6 +14,7 @@ export type IconName =
   | 'pen'
   | 'plus'
   | 'redo'
+  | 'send'
   | 'refresh'
   | 'sparkle'
   | 'sticker'
@@ -60,7 +62,11 @@ export function Icon({
           <Circle cx={12} cy={12.5} r={3.4} {...line} />
         </>
       ) : null}
+      {name === 'chat' ? (
+        <Path d="M5 6.5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-6l-4 3.5v-3.5H7a2 2 0 0 1-2-2v-8z" {...line} />
+      ) : null}
       {name === 'check' ? <Path d="M5 12.5l4.5 4.5L19 7.5" {...line} /> : null}
+      {name === 'send' ? <Path d="M12 19V5.5M6.5 11L12 5.5l5.5 5.5" {...line} /> : null}
       {name === 'close' ? <Path d="M6 6l12 12M18 6L6 18" {...line} /> : null}
       {name === 'download' ? (
         <>
