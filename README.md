@@ -1,3 +1,17 @@
+# 7bam
+
+親しい友だち3〜5人だけの招待制グループで、毎日の写真を持ち寄り、手書きやステッカーを重ねて一冊のZINEにまとめるアプリです。いいね数やフォロワーを競わない、少人数のためのSNSとして個人で開発しています。
+
+- **Webデモ:** https://yoshikage1819-create.github.io/7bam-demo/
+- **技術:** Expo / React Native / TypeScript、Supabase（Postgres、Row Level Security、Storage、Edge Functions）、Web Push
+- **主な機能:** 招待リンクでのグループ参加、1日3回のお題（Theme）への写真投稿、写真への手書き・ステッカー、グループチャット、絵文字リアクション、通知、共同編集できるZINEエディタ（ページ単位のロック）
+- **こだわった点:** グループ外からは何も見えないことをRLSで保証し、マイグレーションをローカルのPostgres（PGlite）で検証してから本番に適用する流れを作りました。`node --test` で300件以上のテストを回しています。
+- **開発の進め方:** 仕様書（`docs/`）と作業規則（`AGENTS.md`）を先に整え、AIコーディングエージェントに小さな単位で実装させ、結果を人がレビューする形で進めています。
+
+以下は開発用の内部ドキュメントです。
+
+---
+
 # 7bam Closed Beta Documentation
 
 **Status:** IMPLEMENTATION BASELINE  
