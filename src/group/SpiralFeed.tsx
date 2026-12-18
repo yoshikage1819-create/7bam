@@ -49,6 +49,7 @@ export function SpiralFeed({
   active,
   data,
   groupName,
+  homeSignal,
   onOpenCamera,
   urls,
 }: {
@@ -56,6 +57,8 @@ export function SpiralFeed({
   active: boolean;
   data: GifGroup;
   groupName: string;
+  // Goes up by one each time the Feed tab is pressed: glide back to the newest.
+  homeSignal: number;
   onOpenCamera: () => void;
   urls: PhotoUrls;
 }) {
@@ -139,7 +142,7 @@ export function SpiralFeed({
         tile.style.width = `${layout.size}px`;
         tile.style.transform = `translate(${layout.x}px, ${layout.y}px) rotate(${layout.tilt * 0.25}deg) skewY(${layout.tilt * 0.15}deg)`;
         tile.style.opacity = layout.opacity > 0.995 ? '' : String(layout.opacity);
-        tile.style.visibility = layout.opacity <= 0.01 ? 'hidden' : '';
+        tile.style.visibility = layout.opacity <= 0.05 ? 'hidden' : '';
         tile.style.zIndex = String(layout.zIndex);
         const filter = `${layout.blur ? `blur(${layout.blur}px) ` : ''}${layout.dim ? `brightness(${1 - layout.dim})` : ''}`;
         if (tile.style.filter !== filter) tile.style.filter = filter;
@@ -149,7 +152,8 @@ export function SpiralFeed({
         if (caption) {
           const shown = resting && Math.abs(index - state.position) < 0.04;
           caption.style.opacity = shown ? '1' : '0';
-          caption.style.transform = shown ? 'none' : 'translateY(-6px)';
+          // translate3d keeps the caption on its own layer (see styles.header).
+          caption.style.transform = shown ? 'translate3d(0, 0, 0)' : 'translate3d(0, -6px, 0)';
         }
       });
       const nearest = Math.round(clampPosition(state.position, count));
@@ -186,6 +190,14 @@ export function SpiralFeed({
   const goTo = (index: number) => {
     motion.current.target = Math.round(clampPosition(index, count));
   };
+
+  useEffect(() => {
+    if (homeSignal === 0) return;
+    const state = motion.current;
+    state.dragging = false;
+    state.velocity = 0;
+    state.target = 0;
+  }, [homeSignal]);
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const state = motion.current;
@@ -290,10 +302,6 @@ export function SpiralFeed({
 
   return (
     <div style={styles.root} data-testid="gif-feed">
-      <div style={styles.header}>
-        <b style={styles.brand}>7BAM</b>
-        <span style={styles.groupName}>{groupName}</span>
-      </div>
       {data.live.status === 'loading' ? (
         <p style={styles.empty} data-testid="gif-feed-loading">
           読みこんでいます
@@ -415,6 +423,10 @@ export function SpiralFeed({
           ))}
         </div>
       </div>
+      <div style={styles.header}>
+        <b style={styles.brand}>7BAM</b>
+        <span style={styles.groupName}>{groupName}</span>
+      </div>
     </div>
   );
 }
@@ -472,6 +484,10 @@ const styles = {
     position: 'absolute',
     right: 0,
     top: 0,
+    // Its own layer, and drawn after the posts: iPhone Safari otherwise drew
+    // the title into the layer of a blurred post, and blurred it too.
+    transform: 'translateZ(0)',
+    willChange: 'transform',
     zIndex: 30,
   },
   image: {

@@ -46,6 +46,7 @@ export function GifShell({
 
   const data = useGifGroup(context, () => say('ステッカーを保存できませんでした'));
   const dark = tab === 'camera';
+  const [feedHome, setFeedHome] = useState(0);
 
   return (
     <div style={styles.app} data-testid="group-app">
@@ -54,6 +55,7 @@ export function GifShell({
           active={tab === 'feed'}
           data={data}
           groupName={groupName}
+          homeSignal={feedHome}
           onOpenCamera={() => onTabChange('camera')}
           urls={context.urls}
         />
@@ -63,10 +65,12 @@ export function GifShell({
           <GifCamera
             api={context.api}
             groupId={context.groupId}
-            onPosted={() => {
+            groupName={groupName}
+            groups={data.live.data?.groups ?? []}
+            onPosted={(count) => {
               void data.live.reload();
               onTabChange('feed');
-              say('投稿しました');
+              say(count > 1 ? `${count}つのグループに投稿しました` : '投稿しました');
             }}
           />
         </div>
@@ -97,7 +101,11 @@ export function GifShell({
               aria-current={current ? 'page' : undefined}
               data-testid={`gif-tab-${item.id}`}
               key={item.id}
-              onClick={() => onTabChange(item.id)}
+              onClick={() => {
+                // Feed always brings back the newest post.
+                if (item.id === 'feed') setFeedHome((value) => value + 1);
+                onTabChange(item.id);
+              }}
               style={{
                 ...styles.tab,
                 color: current ? (dark ? '#ffffff' : gifTheme.ink) : dark ? 'rgba(255,255,255,0.53)' : gifTheme.muted,

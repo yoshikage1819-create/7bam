@@ -9,7 +9,7 @@ import {
   createEmptyPageDecorationSnapshot,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
-import type { GroupMember, GroupPost, PostLayer } from './groupApiMapping';
+import type { GroupMember, GroupPost, GroupSummary, PostLayer } from './groupApiMapping';
 import { memberAvatarPaths } from './groupLogic';
 import { feedOf } from './groupTodayLogic';
 import type { GroupScreenContext } from './GroupScreens';
@@ -19,6 +19,8 @@ import { addReplySticker, moveReplySticker, ownLayerOf, replyStickerId } from '.
 const refreshIntervalMs = 15_000;
 
 export type GifGroupData = {
+  // Every Group the viewer is in, for choosing where to post.
+  groups: GroupSummary[];
   iconPath?: string;
   layers: PostLayer[];
   members: GroupMember[];
@@ -44,7 +46,7 @@ export function useGifGroup(context: GroupScreenContext, onSaveFailed: () => voi
       ...memberAvatarPaths(members),
       ...(iconPath ? [iconPath] : []),
     ]);
-    return { iconPath, layers, members, posts: newest };
+    return { groups, iconPath, layers, members, posts: newest };
   }, refreshIntervalMs);
 
   // The viewer's own layers changed here, newer than what was last read.

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { findUltraWideCamera, lensZoom } from '../src/group/cameraLenses.ts';
+import { gifFileName, postTargetChoices, postToGroups } from '../src/group/gifPostTargets.ts';
 import { dateCardOf, gridItemsOf, weekdayCardColors } from '../src/group/gifGrid.ts';
 import {
   addReplySticker,
@@ -100,7 +102,7 @@ test('there are seven retro looks and a plain one, each lowering the resolution'
   assert.equal(retroFilters[0].id, 'plain');
   const flip = lowResolution(findRetroFilter('flip-phone'), 300, 400);
   assert.ok(flip.width < 80 && flip.width >= 8);
-  assert.deepEqual(lowResolution(findRetroFilter('plain'), 210, 280), { height: 280, width: 210 });
+  assert.deepEqual(lowResolution(findRetroFilter('plain'), 300, 400), { height: 320, width: 240 });
   for (const filter of retroFilters) {
     const data = new Uint8ClampedArray(4 * 4 * 4).fill(120);
     filterPixels(filter, data, 4, 4, true, () => 0.5);
@@ -165,4 +167,40 @@ test('the hero shadow takes the colour of the time of day it was posted', () => 
   const dusk = timeColor(17);
   assert.ok(dusk[0] === 255 && dusk[1] < 172 && dusk[1] > 92);
   assert.match(timeShadow('2026-12-16T03:00:00Z'), /^0 34px 70px -10px rgba\(\d+, \d+, \d+, 0\.75\)/);
+});
+
+test('0.5x uses the real ultra wide camera when the browser names one', () => {
+  const cam = (deviceId, label) => ({ deviceId, kind: 'videoinput', label });
+  assert.equal(findUltraWideCamera([cam('a', 'Back Camera'), cam('b', 'Back Ultra Wide Camera')]), 'b');
+  assert.equal(findUltraWideCamera([cam('a', '背面カメラ'), cam('c', '背面超広角カメラ')]), 'c');
+  assert.equal(findUltraWideCamera([cam('a', 'Back Dual Wide Camera'), cam('f', 'Front Camera')]), undefined);
+  assert.equal(findUltraWideCamera([cam('', 'Back Ultra Wide Camera')]), undefined);
+  assert.deepEqual([0.5, 1, 2, 3].map((lens) => lensZoom(lens, true)), [1, 1, 2, 3]);
+  assert.deepEqual([0.5, 1, 3].map((lens) => lensZoom(lens, false)), [1, 1.45, 1.45 * 3]);
+});
+
+test('one GIF goes to several Groups, and a retry sends only the missing ones', async () => {
+  const groups = [
+    { id: 'a', name: 'A' },
+    { id: 'b', name: 'B' },
+    { id: 'c', name: 'C' },
+  ];
+  assert.deepEqual(postTargetChoices(groups, 'b', 'B').map((group) => group.id), ['b', 'a', 'c']);
+  assert.deepEqual(postTargetChoices([], 'x', 'X'), [{ id: 'x', name: 'X' }]);
+  const sent = [];
+  const ids = {};
+  const idFor = (id) => (ids[id] ??= `post-${id}`);
+  let failB = true;
+  const upload = async (groupId, postId) => {
+    sent.push(`${groupId}:${postId}`);
+    if (groupId === 'b' && failB) throw new Error('offline');
+  };
+  const first = await postToGroups(upload, ['a', 'b', 'c'], [], idFor);
+  assert.deepEqual(first.posted, ['a', 'c']);
+  assert.deepEqual(first.failed.map((failure) => failure.groupId), ['b']);
+  failB = false;
+  const second = await postToGroups(upload, ['a', 'b', 'c'], first.posted, idFor);
+  assert.deepEqual(second.failed, []);
+  assert.deepEqual(sent, ['a:post-a', 'b:post-b', 'c:post-c', 'b:post-b']);
+  assert.equal(gifFileName(new Date(2026, 11, 18, 13, 42)), '7bam-20261218-1342.gif');
 });

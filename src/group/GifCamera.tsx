@@ -1,18 +1,23 @@
-// Camera: GIFs only. Eight frames become a boomerang loop GIF. Two lenses
-// (0.5x shows the whole picture, 1x a closer middle part) and retro camera
-// looks that are baked into every frame before the GIF is made.
+// Camera: GIFs only. Eight frames become a boomerang loop GIF. Back or front
+// camera, four lenses (see cameraLenses.ts; 0.5x is the real ultra wide
+// camera where the browser offers it) and retro camera looks that are baked
+// into every frame.
 // Without a camera (a computer without one, or no permission) a sample scene
 // drawn here stands in, so the looks can still be tried.
 
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
+import { findUltraWideCamera, lensZoom, lenses, type Lens } from './cameraLenses';
 import { cameraStartTimeoutMs, classifyCameraError, coverCropRect, type CameraErrorKind } from './cameraLogic';
 import type { GroupApi } from './groupApi';
+import type { GroupSummary } from './groupApiMapping';
 import { errorMessage } from './groupLogic';
 import { createUuid, errorCodeOf } from './groupUi';
 import { gifTheme } from './gifTheme';
+import { gifFileName, postTargetChoices, postToGroups } from './gifPostTargets';
 import { encodeLoopGif, loopGifSettings, type GifFrame } from './loopGif';
+import { toggleTarget } from './postTargets';
 import {
   dateStampText,
   defaultRetroFilterId,
@@ -26,13 +31,46 @@ import {
   type RetroFilterId,
 } from './retroFilters';
 
-type Lens = 0.5 | 1;
-// 1x shows the middle part of the picture, this much closer than 0.5x.
-const closeUp = 1.45;
+type Facing = 'environment' | 'user';
 const frameCount = loopGifSettings.frameCount;
 const { height: outHeight, width: outWidth } = loopGifSettings;
 
 type Source = { kind: 'camera'; video: HTMLVideoElement } | { kind: 'sample' };
+
+// Puts the GIF on the phone: the share sheet on a phone ("画像を保存" puts it
+// in Photos), a download on a computer. Runs straight from the tap, because
+// Safari only opens the share sheet right after one. Resolves false when the
+// share sheet was closed without saving.
+function saveGif(dataUri: string): Promise<boolean> {
+  const name = gifFileName(new Date());
+  const binary = atob(dataUri.slice(dataUri.indexOf(',') + 1));
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  const blob = new Blob([bytes], { type: 'image/gif' });
+  const phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  if (phone && typeof File === 'function' && typeof navigator.share === 'function') {
+    const file = new File([blob], name, { type: 'image/gif' });
+    if (navigator.canShare?.({ files: [file] })) {
+      return navigator.share({ files: [file] }).then(
+        () => true,
+        (error: unknown) => (error instanceof Error && error.name === 'AbortError' ? false : download(blob, name)),
+      );
+    }
+  }
+  return Promise.resolve(download(blob, name));
+}
+
+function download(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return true;
+}
 type Phase = 'starting' | 'ready' | 'shooting' | 'done' | 'posting';
 
 // A small moving scene of our own: sky, sun, sea and a bouncing ball.
@@ -98,11 +136,16 @@ function drawOverlay(context: CanvasRenderingContext2D, filter: RetroFilter, wid
 export function GifCamera({
   api,
   groupId,
+  groupName,
+  groups,
   onPosted,
 }: {
   api: GroupApi;
   groupId: string;
-  onPosted: () => void;
+  groupName: string;
+  groups: readonly GroupSummary[];
+  // count: how many Groups the GIF went to.
+  onPosted: (count: number) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -116,10 +159,23 @@ export function GifCamera({
   const filterRef = useRef(findRetroFilter(defaultRetroFilterId));
   const [lens, setLens] = useState<Lens>(1);
   const lensRef = useRef<Lens>(1);
+  const [facing, setFacing] = useState<Facing>('environment');
+  const facingRef = useRef<Facing>('environment');
+  // The back ultra wide camera: undefined until looked for, null if none.
+  const [ultraWideId, setUltraWideId] = useState<string | null | undefined>(undefined);
+  const ultraWideRef = useRef<string | null | undefined>(undefined);
+  // True while the picture comes from the ultra wide camera itself.
+  const onUltraWideRef = useRef(false);
+  const deviceId = facing === 'environment' && lens === 0.5 && typeof ultraWideId === 'string' ? ultraWideId : undefined;
   const [taken, setTaken] = useState(0);
   const [gif, setGif] = useState<string | undefined>();
   const [message, setMessage] = useState<string | undefined>();
-  const postIdRef = useRef<string | undefined>(undefined);
+  // One post id per Group for the GIF on screen, kept across retries.
+  const postIdsRef = useRef<Record<string, string>>({});
+  const [targets, setTargets] = useState<string[]>([groupId]);
+  const [posted, setPosted] = useState<string[]>([]);
+  const [saved, setSaved] = useState(false);
+  const choices = postTargetChoices(groups, groupId, groupName);
 
   const changePhase = (next: Phase) => {
     phaseRef.current = next;
@@ -143,10 +199,12 @@ export function GifCamera({
       return undefined;
     }
     const timer = setTimeout(() => switchToSample('failed'), cameraStartTimeoutMs);
+    // Large enough that 3x still has more pixels than the GIF.
+    const size = { height: { ideal: 1920 }, width: { ideal: 1440 } };
     devices
       .getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: 'environment' }, height: { ideal: 1280 }, width: { ideal: 960 } },
+        video: deviceId ? { deviceId: { exact: deviceId }, ...size } : { facingMode: { ideal: facing }, ...size },
       })
       .then(
         (opened) => {
@@ -163,14 +221,35 @@ export function GifCamera({
               clearTimeout(timer);
               if (cancelled || sourceRef.current) return;
               sourceRef.current = { kind: 'camera', video };
+              onUltraWideRef.current = Boolean(deviceId);
               setSourceKind('camera');
               changePhase('ready');
+              // Camera names are only shown once the camera is allowed.
+              if (ultraWideRef.current === undefined && typeof devices.enumerateDevices === 'function') {
+                devices.enumerateDevices().then(
+                  (list) => {
+                    const found = findUltraWideCamera(list) ?? null;
+                    ultraWideRef.current = found;
+                    setUltraWideId(found);
+                  },
+                  () => {
+                    ultraWideRef.current = null;
+                    setUltraWideId(null);
+                  },
+                );
+              }
             },
             () => switchToSample('failed'),
           );
         },
         (error: unknown) => {
           clearTimeout(timer);
+          if (deviceId && !cancelled) {
+            // The ultra wide camera would not open: cut 0.5x from the main one.
+            ultraWideRef.current = null;
+            setUltraWideId(null);
+            return;
+          }
           switchToSample(classifyCameraError(error));
         },
       );
@@ -180,7 +259,15 @@ export function GifCamera({
       if (stream) for (const track of stream.getTracks()) track.stop();
       sourceRef.current = undefined;
     };
-  }, []);
+  }, [facing, deviceId]);
+
+  const flip = () => {
+    if (phaseRef.current !== 'ready' || sourceRef.current?.kind !== 'camera') return;
+    const next: Facing = facingRef.current === 'environment' ? 'user' : 'environment';
+    facingRef.current = next;
+    changePhase('starting');
+    setFacing(next);
+  };
 
   // Draws one frame with the current lens and look into the visible canvas.
   const renderFrame = (elapsed: number) => {
@@ -197,13 +284,22 @@ export function GifCamera({
     const lowContext = low.getContext('2d', { willReadFrequently: true });
     if (!lowContext) return false;
     lowContext.imageSmoothingEnabled = true;
-    const zoom = lensRef.current === 1 ? closeUp : 1;
+    lowContext.imageSmoothingQuality = 'high';
+    const realUltraWide = source.kind === 'camera' && facingRef.current === 'environment' && typeof ultraWideRef.current === 'string';
+    const zoom = lensZoom(lensRef.current, realUltraWide);
+    // The front camera is shown and kept like a mirror, as phone cameras show it.
+    const mirror = source.kind === 'camera' && facingRef.current === 'user';
     if (source.kind === 'camera') {
       const { video } = source;
       const cover = coverCropRect(video.videoWidth, video.videoHeight);
       if (!cover) return false;
       const width = cover.width / zoom;
       const height = cover.height / zoom;
+      lowContext.save();
+      if (mirror) {
+        lowContext.translate(size.width, 0);
+        lowContext.scale(-1, 1);
+      }
       lowContext.drawImage(
         video,
         cover.x + (cover.width - width) / 2,
@@ -215,6 +311,7 @@ export function GifCamera({
         size.width,
         size.height,
       );
+      lowContext.restore();
     } else {
       lowContext.save();
       lowContext.translate(size.width / 2, size.height / 2);
@@ -224,9 +321,11 @@ export function GifCamera({
       lowContext.restore();
     }
     const pixels = lowContext.getImageData(0, 0, size.width, size.height);
-    filterPixels(filter, pixels.data, size.width, size.height, lensRef.current === 0.5);
+    filterPixels(filter, pixels.data, size.width, size.height, lensRef.current === 0.5 && !onUltraWideRef.current);
     lowContext.putImageData(pixels, 0, 0);
-    context.imageSmoothingEnabled = false;
+    // The plain look is a normal photo, only a little smaller: smooth it up.
+    context.imageSmoothingEnabled = filter.id === 'plain';
+    context.imageSmoothingQuality = 'high';
     context.drawImage(low, 0, 0, outWidth, outHeight);
     drawOverlay(context, filter, outWidth, outHeight, elapsed);
     return true;
@@ -276,7 +375,9 @@ export function GifCamera({
         setMessage('GIFを作れませんでした。もう一度ためしてください。');
         return;
       }
-      postIdRef.current = createUuid();
+      postIdsRef.current = {};
+      setPosted([]);
+      setSaved(false);
       setGif(uri);
       changePhase('done');
     };
@@ -287,25 +388,44 @@ export function GifCamera({
     setGif(undefined);
     setTaken(0);
     setMessage(undefined);
-    postIdRef.current = undefined;
+    postIdsRef.current = {};
+    setPosted([]);
+    setSaved(false);
     changePhase('ready');
   };
 
   const post = () => {
-    if (!gif || phaseRef.current !== 'done') return;
+    if (!gif || phaseRef.current !== 'done' || targets.length === 0) return;
     changePhase('posting');
     setMessage(undefined);
-    api.uploadPost(groupId, gif, postIdRef.current).then(
-      () => {
+    const postIdFor = (id: string) => (postIdsRef.current[id] ??= createUuid());
+    const upload = (id: string, postId: string) => api.uploadPost(id, gif, postId);
+    void postToGroups(upload, targets, posted, postIdFor).then((result) => {
+      if (result.failed.length === 0) {
         setGif(undefined);
         setTaken(0);
+        setPosted([]);
         changePhase('ready');
-        onPosted();
+        onPosted(result.posted.length);
+        return;
+      }
+      // The Groups that took it keep a check; 投稿する again sends the rest.
+      setPosted(result.posted);
+      changePhase('done');
+      const names = result.failed
+        .map((failure) => choices.find((group) => group.id === failure.groupId)?.name ?? '')
+        .join('、');
+      setMessage(`${names}：${errorMessage(errorCodeOf(result.failed[0].error), 'post')}`);
+    });
+  };
+
+  const save = () => {
+    if (!gif) return;
+    saveGif(gif).then(
+      (done) => {
+        if (done) setSaved(true);
       },
-      (error: unknown) => {
-        changePhase('done');
-        setMessage(errorMessage(errorCodeOf(error), 'post'));
-      },
+      () => setMessage('保存できませんでした。もう一度ためしてください。'),
     );
   };
 
@@ -324,19 +444,31 @@ export function GifCamera({
           data-testid="gif-camera-preview"
           height={outHeight}
           ref={canvasRef}
-          style={{ ...styles.canvas, visibility: done ? 'hidden' : 'visible' }}
+          style={{
+            ...styles.canvas,
+            imageRendering: filterId === 'plain' ? 'auto' : 'pixelated',
+            visibility: done ? 'hidden' : 'visible',
+          }}
           width={outWidth}
         />
-        {gif ? <img alt="撮ったGIF" data-testid="gif-camera-result" src={gif} style={styles.result} /> : null}
+        {gif ? <img alt="撮ったGIF" data-testid="gif-camera-result" src={gif}
+            style={{ ...styles.result, imageRendering: filterId === 'plain' ? 'auto' : 'pixelated' }}
+          /> : null}
         {phase === 'starting' ? <p style={styles.starting}>カメラを準備しています</p> : null}
         {!done ? (
           <div role="radiogroup" aria-label="レンズ" style={styles.lens}>
-            {([0.5, 1] as const).map((value) => (
+            {lenses.map((value) => (
               <button
                 aria-checked={lens === value}
                 data-testid={`gif-camera-lens-${value}`}
                 key={value}
                 onClick={() => {
+                  const switchesCamera =
+                    facingRef.current === 'environment' &&
+                    typeof ultraWideRef.current === 'string' &&
+                    (value === 0.5) !== (lensRef.current === 0.5);
+                  if (switchesCamera && phaseRef.current !== 'ready') return;
+                  if (switchesCamera) changePhase('starting');
                   lensRef.current = value;
                   setLens(value);
                 }}
@@ -362,25 +494,49 @@ export function GifCamera({
             : 'カメラが使えないので、サンプルの映像で試せます。'}
         </p>
       ) : null}
-      <div role="radiogroup" aria-label="フィルター" style={styles.filters}>
-        {retroFilters.map((filter) => (
-          <button
-            aria-checked={filter.id === filterId}
-            data-testid={`gif-camera-filter-${filter.id}`}
-            disabled={done || phase === 'shooting'}
-            key={filter.id}
-            onClick={() => {
-              filterRef.current = filter;
-              setFilterId(filter.id);
-            }}
-            role="radio"
-            style={{ ...styles.filter, ...(filter.id === filterId ? styles.filterOn : null) }}
-            type="button"
-          >
-            {filter.label}
-          </button>
-        ))}
-      </div>
+      {done ? (
+        <div aria-label="投稿先" data-testid="gif-camera-targets" role="group" style={styles.filters}>
+          <span style={styles.targetsLabel}>投稿先</span>
+          {choices.map((group) => {
+            const on = targets.includes(group.id);
+            const sent = posted.includes(group.id);
+            return (
+              <button
+                aria-pressed={on}
+                data-testid={`gif-camera-target-${group.id}`}
+                disabled={phase === 'posting' || sent}
+                key={group.id}
+                onClick={() => setTargets((current) => toggleTarget(current, group.id, posted))}
+                style={{ ...styles.filter, ...(on ? styles.filterOn : null), ...(sent ? styles.targetSent : null) }}
+                type="button"
+              >
+                {sent ? '✓ ' : ''}
+                {group.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div role="radiogroup" aria-label="フィルター" style={styles.filters}>
+          {retroFilters.map((filter) => (
+            <button
+              aria-checked={filter.id === filterId}
+              data-testid={`gif-camera-filter-${filter.id}`}
+              disabled={done || phase === 'shooting'}
+              key={filter.id}
+              onClick={() => {
+                filterRef.current = filter;
+                setFilterId(filter.id);
+              }}
+              role="radio"
+              style={{ ...styles.filter, ...(filter.id === filterId ? styles.filterOn : null) }}
+              type="button"
+            >
+              {filter.label}
+            </button>
+          ))}
+        </div>
+      )}
       {message ? (
         <p role="alert" style={styles.message}>
           {message}
@@ -395,7 +551,21 @@ export function GifCamera({
           <span />
         )}
         {done ? (
-          <span />
+          <button
+            aria-label="端末に保存"
+            data-testid="gif-camera-save"
+            disabled={phase === 'posting'}
+            onClick={save}
+            style={styles.save}
+            type="button"
+          >
+            <svg aria-hidden fill="none" height="20" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width="20">
+              <path d="M12 4v11" />
+              <path d="M7 10.5l5 5 5-5" />
+              <path d="M5 19.5h14" />
+            </svg>
+            {saved ? '保存済み' : '保存'}
+          </button>
         ) : (
           <button
             aria-label="GIFを撮る"
@@ -416,13 +586,29 @@ export function GifCamera({
         )}
         {done ? (
           <button
-            disabled={phase === 'posting'}
+            disabled={phase === 'posting' || targets.length === 0}
             onClick={post}
             style={{ ...styles.sub, ...styles.go }}
             type="button"
             data-testid="gif-camera-post"
           >
             {phase === 'posting' ? '投稿しています' : '投稿する'}
+          </button>
+        ) : sourceKind === 'camera' ? (
+          <button
+            aria-label={facing === 'environment' ? '内側のカメラにする' : '外側のカメラにする'}
+            data-testid="gif-camera-flip"
+            disabled={phase !== 'ready'}
+            onClick={flip}
+            style={styles.flip}
+            type="button"
+          >
+            <svg aria-hidden fill="none" height="22" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width="22">
+              <path d="M4 9a8 8 0 0 1 14.3-3.3L20 8" />
+              <path d="M20 3v5h-5" />
+              <path d="M20 15a8 8 0 0 1-14.3 3.3L4 16" />
+              <path d="M4 21v-5h5" />
+            </svg>
           </button>
         ) : (
           <span />
@@ -478,6 +664,22 @@ const styles = {
     padding: '12px 26px 0',
     width: '100%',
   },
+  save: {
+    alignItems: 'center',
+    background: 'rgba(255,255,255,0.12)',
+    border: 0,
+    borderRadius: 99,
+    color: '#ffffff',
+    cursor: 'pointer',
+    display: 'flex',
+    font: 'inherit',
+    fontSize: 14,
+    gap: 6,
+    minHeight: 44,
+    padding: '0 16px',
+  },
+  targetSent: { opacity: 0.6 },
+  targetsLabel: { alignSelf: 'center', color: 'rgba(255,255,255,0.55)', flex: 'none', fontSize: 13, padding: '0 6px 0 4px' },
   go: { background: '#ffffff', borderRadius: 99, color: '#111111', fontWeight: 700, justifySelf: 'end', padding: '0 18px' },
   head: {
     alignItems: 'baseline',
@@ -511,6 +713,19 @@ const styles = {
     fontWeight: 600,
     height: 38,
     width: 38,
+  },
+  flip: {
+    alignItems: 'center',
+    background: 'rgba(255,255,255,0.12)',
+    border: 0,
+    borderRadius: '50%',
+    color: '#ffffff',
+    cursor: 'pointer',
+    display: 'flex',
+    height: 48,
+    justifyContent: 'center',
+    justifySelf: 'center',
+    width: 48,
   },
   lensOn: { background: 'rgba(255,255,255,0.18)', color: '#ffd84a' },
   message: { color: '#ffb4a8', fontSize: 13, margin: '8px 18px 0', textAlign: 'center' },

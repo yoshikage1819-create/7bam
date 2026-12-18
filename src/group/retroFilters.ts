@@ -36,7 +36,8 @@ export type RetroFilter = {
 const quantize = (value: number) => Math.round(value / 51) * 51;
 
 export const retroFilters: readonly RetroFilter[] = Object.freeze([
-  { id: 'plain', label: 'そのまま', px: 1 },
+  // A normal phone picture, only a little fewer pixels (240 x 320 in a 300 x 400 GIF).
+  { id: 'plain', label: 'そのまま', px: 0.875 },
   {
     color: (r, g, b, l) => {
       let red = r * 1.1 + 8;
