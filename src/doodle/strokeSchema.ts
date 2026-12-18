@@ -18,10 +18,39 @@ export function isInkColor(value: unknown): value is InkColor {
   return value === 'black' || value === 'white';
 }
 
+// Pen colours and sizes. A stroke without a colour is drawn in its ink (the
+// older black / white pen); without a size, at the pen's original width.
+export const penColors = [
+  'white',
+  'black',
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'sky',
+  'blue',
+  'purple',
+  'pink',
+] as const;
+export type PenColor = (typeof penColors)[number];
+
+export function isPenColor(value: unknown): value is PenColor {
+  return typeof value === 'string' && (penColors as readonly string[]).includes(value);
+}
+
+export const penSizes = ['thin', 'medium', 'bold'] as const;
+export type PenSize = (typeof penSizes)[number];
+
+export function isPenSize(value: unknown): value is PenSize {
+  return typeof value === 'string' && (penSizes as readonly string[]).includes(value);
+}
+
 export type DoodleStroke = {
   strokeId: string;
   createdOrder: number;
   ink?: InkColor;
+  color?: PenColor;
+  size?: PenSize;
   points: readonly DoodlePoint[];
 };
 
@@ -81,6 +110,8 @@ export function toImmutableDoodleStroke(value: unknown): DoodleStroke | undefine
   return Object.freeze({
     createdOrder: value.createdOrder,
     ...(value.ink === undefined ? {} : { ink: value.ink }),
+    ...(value.color === undefined ? {} : { color: value.color }),
+    ...(value.size === undefined ? {} : { size: value.size }),
     points: Object.freeze(
       value.points.map((point) => Object.freeze({ ...point })),
     ),
@@ -119,11 +150,19 @@ export function validatePageDoodleLayer(
   return true;
 }
 
+const optionalStrokeChecks = {
+  color: isPenColor,
+  ink: isInkColor,
+  size: isPenSize,
+} as const;
+
 export function validateDoodleStroke(value: unknown): value is DoodleStroke {
-  const withInk =
-    typeof value === 'object' && value !== null && (value as { ink?: unknown }).ink !== undefined;
-  if (!hasExactKeys(value, withInk ? [...strokeKeys, 'ink'] : strokeKeys)) return false;
-  if (withInk && !isInkColor((value as { ink?: unknown }).ink)) return false;
+  if (typeof value !== 'object' || value === null) return false;
+  const record = value as Record<string, unknown>;
+  const present = (Object.keys(optionalStrokeChecks) as (keyof typeof optionalStrokeChecks)[])
+    .filter((key) => record[key] !== undefined);
+  if (!hasExactKeys(value, [...strokeKeys, ...present])) return false;
+  if (!present.every((key) => optionalStrokeChecks[key](record[key]))) return false;
   if (typeof value.strokeId !== 'string' || !localStrokeIdPattern.test(value.strokeId)) return false;
   if (
     typeof value.createdOrder !== 'number' ||

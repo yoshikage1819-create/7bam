@@ -8,6 +8,7 @@ export type IconName =
   | 'check'
   | 'close'
   | 'download'
+  | 'eraser'
   | 'grid'
   | 'link'
   | 'lock'
@@ -98,6 +99,12 @@ export function Icon({
         <>
           <Path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20z" {...line} />
           <Path d="M14.5 6l3 3" {...line} />
+        </>
+      ) : null}
+      {name === 'eraser' ? (
+        <>
+          <Path d="M8.5 19.5L3.8 14.8a1.8 1.8 0 0 1 0-2.6l8.4-8.4a1.8 1.8 0 0 1 2.6 0l5 5a1.8 1.8 0 0 1 0 2.6l-8.4 8.1z" {...line} />
+          <Path d="M8.5 19.5H20M7.5 8.5l8 8" {...line} />
         </>
       ) : null}
       {name === 'plus' ? <Path d="M12 5v14M5 12h14" {...line} /> : null}

@@ -4,7 +4,6 @@ import { View } from 'react-native';
 
 import { demoStyles } from '../demo/demoUi';
 import { SignInScreen } from './GroupAuth';
-import { CameraPage } from './GroupCamera';
 import { PostLayerEditor } from './PostLayerEditor';
 import { GroupEditor } from './GroupEditor';
 import { NotificationsScreen, useNotifications } from './GroupNotifications';
@@ -12,13 +11,11 @@ import { GroupReview } from './GroupReview';
 import { JoinScreen, StartScreen } from './GroupOnboarding';
 import { ProfilePage } from './GroupProfile';
 import {
-  GroupPage,
   GroupReader,
   GroupSwitcher,
-  ZinesPage,
   type GroupScreenContext,
 } from './GroupScreens';
-import { FeedPage } from './GroupToday';
+import { GifShell, type GifTab } from './GifShell';
 import { getGroupApi, type GroupApi } from './groupApi';
 import { getFakeGroupApi } from './groupApiFake';
 import type { GroupApiErrorCode, GroupNotification, GroupSummary } from './groupApiMapping';
@@ -35,11 +32,9 @@ import { readPushEnvironment } from './pushClient';
 import {
   ErrorView,
   LoadingView,
-  PagerShell,
   errorCodeOf,
   groupStyles,
   mergePhotoUrls,
-  type PagerItem,
   type PhotoUrls,
 } from './groupUi';
 import { unifyOldIcon } from './unifyIcon';
@@ -52,13 +47,9 @@ import {
   type ChatReplyTarget,
 } from './GroupChat';
 
-// The main pages, in swipe order: Camera, Feed, Group, ZINE, Profile. The app
-// opens on the Feed; the Camera is one swipe to its left. The Feed is private:
-// only the photos of the viewer's own Groups. A public Feed stays off.
-const cameraPage = 0;
-const feedPage = 1;
-const groupPage = 2;
-const zinesPage = 3;
+// The main tabs are Camera, Feed and Group (see GifShell); the app opens on
+// the Feed. The Feed is private: only the GIFs of the viewer's own Group.
+// ZINE screens stay reachable from old notifications only.
 
 type Route =
   | { name: 'pager' }
@@ -71,6 +62,7 @@ type Route =
   | { name: 'chats' }
   | { group: ChatGroup; name: 'chat'; replyTo?: ChatReplyTarget }
   | { name: 'switcher' }
+  | { name: 'profile' }
   | { name: 'create' };
 
 type BootState =
@@ -353,9 +345,6 @@ export function GroupApp() {
   );
 }
 
-function chatGroupOf(group: GroupSummary): ChatGroup {
-  return { id: group.id, name: group.name, ...(group.iconPath ? { iconPath: group.iconPath } : {}) };
-}
 
 function GroupHome({
   api,
@@ -375,10 +364,8 @@ function GroupHome({
   onSignedOut: () => void;
 }) {
   const [route, setRoute] = useState<Route>({ name: 'pager' });
-  const [page, setPage] = useState(feedPage);
+  const [tab, setTab] = useState<GifTab>('feed');
   const [urls, setUrls] = useState<PhotoUrls>({});
-  // Part of the Feed's key: a photo posted from the Camera reloads it.
-  const [feedVersion, setFeedVersion] = useState(0);
   const mountedRef = useRef(true);
   const groupId = group.id;
   const notifications = useNotifications(api);
@@ -446,14 +433,9 @@ function GroupHome({
   const openPicker = (mode: PickerMode) => setRoute({ name: 'picker', mode });
   // A finished ZINE is read from the ZINE page, which is where Back returns.
   const openReader = (zineId: string) => {
-    setPage(zinesPage);
     setRoute({ name: 'reader', zineId });
   };
-  const openGroupPage = () => setPage(groupPage);
-  const openNotifications = () => {
-    notifications.reload();
-    setRoute({ name: 'notifications' });
-  };
+  const openGroupPage = () => setTab('group');
 
   const openNotification = (notification: GroupNotification) => {
     const known = groups.some((candidate) => candidate.id === notification.groupId);
@@ -461,10 +443,9 @@ function GroupHome({
     if (known && notification.kind === 'zine_completed' && notification.zineId) {
       openReader(notification.zineId);
     } else if (known && notification.kind === 'zine_created' && notification.zineId) {
-      setPage(zinesPage);
       openEditor(notification.zineId);
     } else {
-      setPage(feedPage);
+      setTab('feed');
       toPages();
     }
   };
@@ -492,7 +473,6 @@ function GroupHome({
         mode={mode}
         onBack={() => (mode.kind === 'add' ? openEditor(mode.zineId) : toPages())}
         onDone={(zineId, firstNewPage) => {
-          setPage(zinesPage);
           openEditor(zineId, firstNewPage);
         }}
       />
@@ -503,10 +483,7 @@ function GroupHome({
       <PostLayerEditor
         context={{ ...context, groupId: route.groupId }}
         key={route.postId}
-        onBack={(saved) => {
-          if (saved) setFeedVersion((value) => value + 1);
-          toPages();
-        }}
+        onBack={toPages}
         postId={route.postId}
       />
     );
@@ -533,6 +510,10 @@ function GroupHome({
         zineId={route.zineId}
       />
     );
+  }
+
+  if (route.name === 'profile') {
+    return <ProfilePage context={context} onBack={toPages} onSignedOut={onSignedOut} />;
   }
 
   if (route.name === 'notifications') {
@@ -608,106 +589,18 @@ function GroupHome({
     );
   }
 
-  const items: readonly PagerItem[] = [
-    {
-      dotTestID: 'group-dot-camera',
-      icon: 'camera',
-      label: 'カメラ',
-      node: ({ active }) => (
-        <CameraPage
-          active={active}
-          context={context}
-          groups={groups}
-          onPosted={() => {
-            // The Feed shows every Group, so the Group on screen stays as it is.
-            setFeedVersion((value) => value + 1);
-            setPage(feedPage);
-          }}
-          timezone={group.timezone}
-        />
-      ),
-    },
-    {
-      dotTestID: 'group-dot-feed',
-      label: 'フィード',
-      node: (
-        <FeedPage
-          context={context}
-          groups={groups}
-          key={feedVersion}
-          messagesUnread={chats.unread}
-          onOpenCamera={() => setPage(cameraPage)}
-          onOpenMessages={() => {
-            // With one Group there is one chat: open it straight away.
-            const only = groups.length === 1 ? groups[0] : undefined;
-            setRoute(only ? { group: chatGroupOf(only), name: 'chat' } : { name: 'chats' });
-          }}
-          onReply={(authorName, post) => {
-            const postGroup = groups.find((candidate) => candidate.id === post.groupId);
-            if (!postGroup) return;
-            setRoute({
-              group: chatGroupOf(postGroup),
-              name: 'chat',
-              replyTo: {
-                authorId: post.authorId,
-                authorName,
-                objectPath: post.objectPath,
-                postId: post.id,
-              },
-            });
-          }}
-          onOpenGroup={openGroupPage}
-          onOpenLayer={(postId, postGroupId) =>
-            setRoute({ groupId: postGroupId, name: 'layer', postId })
-          }
-          onOpenNotifications={openNotifications}
-          timezone={group.timezone}
-          unread={notifications.unread}
-        />
-      ),
-    },
-    {
-      dotTestID: 'group-dot-group',
-      label: 'グループ',
-      node: (
-        <GroupPage
-          context={context}
-          groupName={group.name}
-          onCreateZine={() => openPicker({ kind: 'create' })}
-          onOpenCamera={() => setPage(cameraPage)}
-          onOpenEditor={openEditor}
-          onOpenSwitcher={() => setRoute({ name: 'switcher' })}
-        />
-      ),
-    },
-    {
-      dotTestID: 'group-dot-zines',
-      label: 'ZINE',
-      node: (
-        <ZinesPage
-          context={context}
-          onCreate={() => openPicker({ kind: 'create' })}
-          onOpen={(zine) => (zine.status === 'completed' ? openReader(zine.id) : openEditor(zine.id))}
-        />
-      ),
-    },
-    {
-      dotTestID: 'group-dot-profile',
-      label: 'プロフィール',
-      node: <ProfilePage context={context} onSignedOut={onSignedOut} />,
-    },
-  ];
-
   return (
-    <View style={demoStyles.screen} testID="group-app">
-      <StatusBar style="dark" />
-      {/* Keyed by the Group, so switching starts every page on that Group's data. */}
-      <PagerShell
-        homeIndex={feedPage}
-        items={items}
+    <View style={demoStyles.screen}>
+      <StatusBar style={tab === 'camera' ? 'light' : 'dark'} />
+      {/* Keyed by the Group, so switching starts every tab on that Group's data. */}
+      <GifShell
+        context={context}
+        groupName={group.name}
         key={groupId}
-        onChange={setPage}
-        page={page}
+        onOpenProfile={() => setRoute({ name: 'profile' })}
+        onOpenSwitcher={() => setRoute({ name: 'switcher' })}
+        onTabChange={setTab}
+        tab={tab}
       />
     </View>
   );

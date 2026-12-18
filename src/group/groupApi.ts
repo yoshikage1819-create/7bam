@@ -4,6 +4,7 @@ import type { PageDecorationSnapshot } from '../stickers/stickerSchema.ts';
 import type { PostReaction, ReactionEmoji } from './groupReactions.ts';
 import {
   dataUriToJpegBytes,
+  dataUriToPostImage,
   isUuid,
   mapApproveZineResult,
   mapChatMessage,
@@ -393,6 +394,21 @@ function createApi(client: SupabaseClient): GroupApi {
   // there (a retry) is not an error.
   async function uploadJpeg(groupId: string, objectId: string, jpegDataUri: string) {
     const bytes = dataUriToJpegBytes(jpegDataUri);
+    await uploadObject(groupId, objectId, bytes, 'image/jpeg');
+  }
+
+  // A post's picture: a JPEG photo or a loop GIF.
+  async function uploadPostImage(groupId: string, objectId: string, dataUri: string) {
+    const image = dataUriToPostImage(dataUri);
+    await uploadObject(groupId, objectId, image?.bytes, image?.contentType ?? 'image/jpeg');
+  }
+
+  async function uploadObject(
+    groupId: string,
+    objectId: string,
+    bytes: Uint8Array | undefined,
+    contentType: 'image/jpeg' | 'image/gif',
+  ) {
     if (!bytes || !isUuid(groupId) || !isUuid(objectId)) {
       throw new GroupApiError('INVALID_INPUT');
     }
@@ -401,7 +417,7 @@ function createApi(client: SupabaseClient): GroupApi {
       const upload = await client.storage
         .from(photoBucket)
         .upload(`${groupId}/${objectId}`, bytes, {
-          contentType: 'image/jpeg',
+          contentType,
           upsert: false,
         });
       uploadError = upload.error;
@@ -458,7 +474,7 @@ function createApi(client: SupabaseClient): GroupApi {
     async uploadPost(groupId, jpegDataUri, postId = newUuid(), caption) {
       // A retry of the same post id finds its object already stored; that is
       // fine, because create_post is idempotent for the same id.
-      await uploadJpeg(groupId, postId, jpegDataUri);
+      await uploadPostImage(groupId, postId, jpegDataUri);
       return rpc(
         'create_post',
         { p_caption: caption ?? null, p_group_id: groupId, p_post_id: postId },

@@ -10,7 +10,7 @@ import {
 } from '../demo/photoSource';
 import { prototypeTokens } from '../theme/tokens';
 import { Icon } from '../ui/icons';
-import { Avatar, FadeInView, Skeleton, ui } from '../ui/kit';
+import { Avatar, FadeInView, PressableScale, Skeleton, ui } from '../ui/kit';
 import { EmailCodeForm } from './GroupAuth';
 import type { GroupScreenContext } from './GroupScreens';
 import { avatarUriOf, errorMessage, memberAvatarPaths } from './groupLogic';
@@ -156,9 +156,12 @@ function PushSection({ api, signedIn }: { api: GroupScreenContext['api']; signed
 
 export function ProfilePage({
   context,
+  onBack,
   onSignedOut,
 }: {
   context: GroupScreenContext;
+  // Opened from the Group page: a back button leads there.
+  onBack?: () => void;
   // Called after signing out, so the app returns to the sign-in screen.
   onSignedOut: () => void;
 }) {
@@ -279,6 +282,17 @@ export function ProfilePage({
       style={demoStyles.screen}
       testID="group-profile"
     >
+      {onBack ? (
+        <PressableScale
+          accessibilityLabel="もどる"
+          accessibilityRole="button"
+          onPress={onBack}
+          style={styles.back}
+          testID="group-profile-back"
+        >
+          <Icon color={ui.color.ink} name="back" size={24} />
+        </PressableScale>
+      ) : null}
       <Text accessibilityRole="header" style={styles.title}>
         プロフィール
       </Text>
@@ -499,6 +513,7 @@ const styles = StyleSheet.create({
   accountEmail: { ...ui.type.bodyStrong, color: ui.color.ink, marginTop: 2 },
   accountLoading: { marginTop: space.sm },
   accountSkeleton: { borderRadius: ui.radius.tile, height: 52, width: '100%' },
+  back: { alignItems: 'center', height: 44, justifyContent: 'center', marginLeft: -10, width: 44 },
   accountStatus: { ...ui.type.callout, color: ui.color.inkMuted, marginTop: space.xs },
   avatarSkeleton: { borderRadius: 36, height: 72, width: 72 },
   confirmBody: { ...ui.type.body, color: ui.color.inkMuted, marginTop: space.xs },

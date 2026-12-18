@@ -39,9 +39,9 @@ function Wordmark({ caption }: { caption: string }) {
 }
 
 const howItWorksSteps: readonly { icon: IconName; text: string }[] = [
-  { icon: 'camera', text: '毎日のテーマで、写真を一枚。' },
-  { icon: 'book', text: 'たまった写真で、みんなのZINEを作る。' },
-  { icon: 'sparkle', text: '全員がOKしたら、ZINEの完成。' },
+  { icon: 'camera', text: 'シャッターを押すと、短いループGIFに。' },
+  { icon: 'pen', text: '友だちのGIFに、落書きやステッカーを重ねる。' },
+  { icon: 'lock', text: '見られるのは、グループの友だちだけ。' },
 ];
 
 // Three short lines under the intro. The icons are decoration only.
@@ -335,7 +335,7 @@ export function StartScreen({
           accessibilityRole="header"
           style={returning ? onboardStyles.returningHeadline : groupStyles.onboardHeadline}
         >
-          {returning ? 'あたらしいグループ' : '毎日の一枚を、みんなのZINEに。'}
+          {returning ? 'あたらしいグループ' : '撮って、動かして、描き足す。'}
         </Text>
         <Text style={groupStyles.onboardBody}>
           小さなグループをつくって、友だちを招待しましょう。

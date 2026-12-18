@@ -1,7 +1,7 @@
-// Handwritten words placed on a Page like a Sticker. The typeface is served
-// with the app (public/fonts, SIL Open Font License): Architects Daughter for
-// Latin letters and Yomogi for kana and common kanji. A character outside both
-// falls back to the phone's own rounded or plain typeface.
+// Words placed on a Page like a Sticker. The typeface is served with the app
+// (public/fonts, SIL Open Font License): DotGothic16, a pixel typeface with
+// half-width Latin letters and full-width kana and kanji. A character it lacks
+// falls back to the phone's own typeface.
 
 export const handFontFamily = "ZineHand, 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif";
 
@@ -16,9 +16,7 @@ export function estimateHandTextWidth(text: string): number {
     const code = character.codePointAt(0) ?? 0;
     if (character === ' ') width += 0.28;
     else if (code >= 0x2e80) width += 1;
-    else if (/[A-Z]/.test(character)) width += 0.62;
-    else if (/[a-z0-9]/.test(character)) width += 0.5;
-    else width += 0.3;
+    else width += 0.5;
   }
   return Math.max(0.5, width);
 }

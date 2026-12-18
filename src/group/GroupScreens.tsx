@@ -12,7 +12,7 @@ import {
 
 import { DemoPageCanvas } from '../demo/DemoPageCanvas';
 import { SavePageImageButton } from '../demo/SavePageImageButton';
-import { DemoButton, DemoNotice, demoStyles, fittedReaderWidth } from '../demo/demoUi';
+import { DemoButton, DemoIconButton, DemoNotice, demoStyles, fittedReaderWidth } from '../demo/demoUi';
 import { cropSquareJpeg, isPhotoSourceAvailable, pickPhoto } from '../demo/photoSource';
 import { Icon } from '../ui/icons';
 import {
@@ -161,51 +161,33 @@ function ZineRow({
 export function GroupPage({
   context,
   groupName,
-  onCreateZine,
   onOpenCamera,
-  onOpenEditor,
+  onOpenProfile,
   onOpenSwitcher,
 }: {
   context: GroupScreenContext;
   groupName: string;
-  // Opens the screen where photos are chosen for a new ZINE.
-  onCreateZine: () => void;
   onOpenCamera: () => void;
-  onOpenEditor: (zineId: string) => void;
+  // The person's own name and icon, which used to be a page of its own.
+  onOpenProfile: () => void;
   onOpenSwitcher: () => void;
 }) {
   const { api, ensureUrls, groupId, urls } = context;
   const live = useLiveData(async () => {
-    const [today, posts, members, zines, groups] = await Promise.all([
+    const [today, posts, members, groups] = await Promise.all([
       api.getToday(groupId),
       api.listPosts(groupId),
       api.listMembers(groupId),
-      api.listZines(groupId),
       api.listGroups(),
     ]);
     const iconPath = groups.find((group) => group.id === groupId)?.iconPath;
-    // The ZINE being made is the newest one that is still editable.
-    const newest = zines
-      .filter((zine) => zine.status === 'editing')
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))[0];
-    let current: ZineListItem | undefined;
-    if (newest) {
-      const pages = await api.listZinePages(newest.id);
-      const first = pages.slice().sort((left, right) => left.position - right.position)[0];
-      current = {
-        coverPath: first ? posts.find((post) => post.id === first.postId)?.objectPath : undefined,
-        pageCount: pages.length,
-        zine: newest,
-      };
-    }
     // Earlier days are folded, so only today's photos are needed at first.
     ensureUrls([
       ...posts.filter((post) => post.localDate === today).map((post) => post.objectPath),
       ...memberAvatarPaths(members),
-      ...(current?.coverPath ? [current.coverPath] : []),
       ...(iconPath ? [iconPath] : []),
     ]);
-    return { current, iconPath, members, posts, today };
+    return { iconPath, members, posts, today };
   }, refreshIntervalMs);
 
   const mountedRef = useMountedRef();
@@ -230,7 +212,7 @@ export function GroupPage({
     );
   }
 
-  const { current, iconPath, members, posts, today } = live.data;
+  const { iconPath, members, posts, today } = live.data;
   const days = splitByToday(posts, today);
 
   // Pick a photo, crop it to a square, and make it the Group's icon.
@@ -285,12 +267,22 @@ export function GroupPage({
   return (
     <View style={groupStyles.body}>
       <ScrollView contentContainerStyle={groupStyles.content} testID="group-group">
-        <GroupHeader
-          groupName={groupName}
-          nameTestID="group-switch-open"
-          onPressName={onOpenSwitcher}
-          urls={urls}
-        />
+        <View style={groupIcon.headerRow}>
+          <View style={groupIcon.headerName}>
+            <GroupHeader
+              groupName={groupName}
+              nameTestID="group-switch-open"
+              onPressName={onOpenSwitcher}
+              urls={urls}
+            />
+          </View>
+          <DemoIconButton
+            icon="users"
+            label="プロフィール"
+            onPress={onOpenProfile}
+            testID="group-open-profile"
+          />
+        </View>
 
         <View style={groupIcon.row} testID="group-icon">
           <Avatar
@@ -367,35 +359,6 @@ export function GroupPage({
               ))}
             </View>
           ) : null}
-        </View>
-
-        <View style={demoStyles.section}>
-          <Text accessibilityRole="header" style={groupStyles.sectionLabel}>
-            いま作っているZINE
-          </Text>
-          {current ? (
-            <ZineRow
-              item={current}
-              onPress={() => onOpenEditor(current.zine.id)}
-              testID="group-current-zine"
-              urls={urls}
-            />
-          ) : (
-            <View style={groupStyles.stack}>
-              <Text style={groupStyles.quietLine} testID="group-current-zine-empty">
-                いま作っているZINEはありません。
-              </Text>
-              {posts.length > 0 ? (
-                <DemoButton
-                  icon="book"
-                  label="ZINEを作る"
-                  onPress={onCreateZine}
-                  testID="group-create-zine"
-                  variant="secondary"
-                />
-              ) : null}
-            </View>
-          )}
         </View>
 
         <View
@@ -1006,6 +969,8 @@ const readerTapZone = StyleSheet.create({
 });
 
 const groupIcon = StyleSheet.create({
+  headerName: { flex: 1, minWidth: 0 },
+  headerRow: { alignItems: 'center', flexDirection: 'row', gap: 12 },
   link: { color: ui.color.accent, marginTop: 2, ...ui.type.bodyStrong },
   // 44 pt tall to tap, with the extra given back so the text does not move.
   linkTarget: { alignSelf: 'flex-start', marginVertical: -11, paddingVertical: 11 },

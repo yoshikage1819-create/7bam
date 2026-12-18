@@ -1,4 +1,5 @@
-import { pointsToSmoothSvgPath } from '../doodle/svgPath.ts';
+import { penColorValues, penSizeWidths, strokeOutlinePath } from '../doodle/brush.ts';
+import type { DoodleStroke, InkColor, PenColor, PenSize } from '../doodle/strokeSchema.ts';
 import {
   designColors,
   designFontFamily,
@@ -8,7 +9,12 @@ import {
   type DesignTextBox,
   type PageDesignText,
 } from '../stickers/pageDesign.ts';
-import { inkColorValues, resolveStickerParts, type StickerDrawPart } from '../stickers/stickerGraphics.ts';
+import {
+  inkColorValues,
+  resolveStickerParts,
+  stickerImageUrl,
+  type StickerDrawPart,
+} from '../stickers/stickerGraphics.ts';
 import { handFontFamily, measureHandText, type HandTextBox } from '../stickers/handText.ts';
 import {
   findBundledStickerDefinition,
@@ -21,6 +27,8 @@ export const pageStyle = Object.freeze({
   aspectRatio: 3 / 4,
   outlineColor: 'rgba(23, 23, 23, 0.55)',
   outlineWidth: 7,
+  // The dark edge around a white line, drawn behind its filled shape.
+  outlineBorder: 3,
   penColor: '#FFFFFF',
   penWidth: 4,
   referenceWidth: 390,
@@ -38,7 +46,40 @@ export function pagePen(ink: 'black' | 'white' | undefined): PagePen {
     : { color: pageStyle.penColor, outline: true, width: pageStyle.penWidth };
 }
 
+// The pen chosen in the editor: a colour and a size. Without a colour it is
+// the older black / white pen; without a size, that pen's own width.
+export function choicePen(
+  color: PenColor | undefined,
+  size: PenSize | undefined,
+  ink: InkColor | undefined,
+): PagePen {
+  const base = color === undefined ? pagePen(ink) : {
+    color: penColorValues[color],
+    outline: color === 'white',
+    width: penSizeWidths.medium,
+  };
+  return size === undefined ? base : { ...base, width: penSizeWidths[size] };
+}
+
+// The pen a saved line is drawn with. A line without its own ink uses the Page's.
+export function strokePen(stroke: DoodleStroke, pageInk: InkColor | undefined): PagePen {
+  return choicePen(stroke.color, stroke.size, stroke.ink ?? pageInk);
+}
+
+// The filled shape of a line at width x height pixels.
+export function penPath(
+  points: DoodleStroke['points'],
+  width: number,
+  height: number,
+  pen: PagePen,
+  finished = true,
+) {
+  return strokeOutlinePath(points, width, height, pen.width, finished);
+}
+
 export type PageImageSticker = {
+  // An animated Sticker's picture (its first frame is painted), in the 100 unit box.
+  image?: string;
   parts: readonly StickerDrawPart[];
   // Handwritten words, drawn with the handwriting typeface.
   text?: { box: HandTextBox; color: string; outline: boolean; value: string };
@@ -77,9 +118,10 @@ export function buildPageImagePlan(
     .slice()
     .sort((left, right) => left.createdOrder - right.createdOrder)
     .map((stroke) => ({
-      d: pointsToSmoothSvgPath(stroke.points, width, height),
-      pen: pagePen(stroke.ink ?? pageInk),
+      pen: strokePen(stroke, pageInk),
+      points: stroke.points,
     }))
+    .map(({ pen, points }) => ({ d: penPath(points, width, height, pen), pen }))
     .filter((stroke) => stroke.d.length > 0);
   const unit = (Math.min(width, height) * pageStyle.stickerSizeRatio) / 100;
   const stickers: PageImageSticker[] = [];
@@ -93,7 +135,9 @@ export function buildPageImagePlan(
     const definition = findBundledStickerDefinition(placement.stickerId);
     if (!definition) continue;
     const ink = placement.ink ?? 'black';
+    const image = stickerImageUrl(definition.graphicKey);
     stickers.push({
+      ...(image ? { image } : {}),
       parts: resolveStickerParts(definition.graphicKey, ink),
       rotationDegrees: placement.rotationDegrees,
       // The words are measured in output pixels, so they are not scaled again.
@@ -200,6 +244,16 @@ export async function renderPageImage(
   if (!context) return undefined;
 
   const image = await loadImage(photoUri);
+  // Pictures of animated Stickers; one that fails to load is left out.
+  const stickerImages = new Map<string, HTMLImageElement>();
+  await Promise.all(
+    [...new Set(plan.stickers.flatMap((sticker) => (sticker.image ? [sticker.image] : [])))].map((uri) =>
+      loadImage(uri).then(
+        (loaded) => stickerImages.set(uri, loaded),
+        () => undefined,
+      ),
+    ),
+  );
   // The handwriting typeface loads on first use; wait for it so the image
   // does not fall back to a plain one.
   const words = plan.stickers.flatMap((sticker) => (sticker.text ? [sticker.text.value] : []));
@@ -262,16 +316,16 @@ export async function renderPageImage(
 
   context.lineCap = 'round';
   context.lineJoin = 'round';
+  // Each line is a filled shape; a white one gets a dark edge behind it.
   for (const stroke of plan.strokes) {
     const path = new Path2D(stroke.d);
     if (stroke.pen.outline) {
       context.strokeStyle = pageStyle.outlineColor;
-      context.lineWidth = pageStyle.outlineWidth * plan.lineScale;
+      context.lineWidth = pageStyle.outlineBorder * plan.lineScale;
       context.stroke(path);
     }
-    context.strokeStyle = stroke.pen.color;
-    context.lineWidth = stroke.pen.width * plan.lineScale;
-    context.stroke(path);
+    context.fillStyle = stroke.pen.color;
+    context.fill(path);
   }
 
   for (const sticker of plan.stickers) {
@@ -292,12 +346,14 @@ export async function renderPageImage(
       context.fillStyle = color;
       context.fillText(value, 0, box.baselineOffset);
     }
+    const picture = sticker.image ? stickerImages.get(sticker.image) : undefined;
+    if (picture) context.drawImage(picture, -50, -50, 100, 100);
     for (const part of sticker.parts) {
       const path = new Path2D(part.d);
       context.globalAlpha = part.opacity ?? 1;
       if (part.fill !== 'none') {
         context.fillStyle = part.fill;
-        context.fill(path);
+        context.fill(path, part.fillRule ?? 'nonzero');
       }
       if (part.stroke) {
         context.strokeStyle = part.stroke;

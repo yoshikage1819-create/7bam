@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="theme-color" content="#ececea" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -16,26 +16,42 @@
     <link rel="apple-touch-icon" href="icon.png" />
     <title>%WEB_TITLE%</title>
     <style id="expo-reset">
-      /* Handwriting for words on a Page (SIL Open Font License, see fonts/).
-         Each file loads only when a character in its range is drawn. */
+      /* Type for words placed on a Page: DotGothic16, a pixel typeface for
+         both Latin letters and Japanese (SIL Open Font License, see fonts/).
+         Split in two: letters and kana (small), and kanji. Each file loads
+         only when a character in its range is drawn. */
       @font-face {
         font-display: swap;
         font-family: 'ZineHand';
-        src: url('fonts/architects-daughter.woff2') format('woff2');
-        unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+        src: url('fonts/dotgothic16-base.woff2') format('woff2');
+        unicode-range: U+0000-33FF, U+A000-F8FF, U+FB00-FFFF;
       }
       @font-face {
         font-display: swap;
         font-family: 'ZineHand';
-        src: url('fonts/yomogi-ja.woff2') format('woff2');
-        unicode-range: U+2190-21FF, U+2600-26FF, U+3000-30FF, U+4E00-9FFF, U+FF01-FF9F;
+        src: url('fonts/dotgothic16-kanji.woff2') format('woff2');
+        unicode-range: U+3400-9FFF, U+F900-FAFF, U+20000-2FFFF;
+      }
+      /* Inter for Latin letters and numbers (SIL Open Font License, see
+         fonts/); Japanese falls back to the phone's own Gothic. */
+      @font-face {
+        font-display: swap;
+        font-family: 'Inter';
+        font-weight: 100 900;
+        src: url('fonts/inter-latin.woff2') format('woff2');
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      /* A sticker given to a GIF pops in. */
+      @keyframes gif-sticker-pop {
+        from { opacity: 0; scale: 1.8; }
+        to { opacity: 1; scale: 1; }
       }
       html,
       body {
         height: 100%;
       }
       body {
-        background-color: #ffffff;
+        background-color: #ececea;
         font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN',
           'Noto Sans JP', 'Yu Gothic UI', 'Segoe UI', Roboto, sans-serif;
         margin: 0;

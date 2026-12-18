@@ -417,15 +417,6 @@ export function DemoEditor({
             </ScrollView>
           )}
 
-          {selectedPlacement ? (
-            <Text style={demoStyles.dockHint}>
-              指で移動、2本指で大きさと向きを変えられます。
-            </Text>
-          ) : drawing ? (
-            <Text style={demoStyles.dockHint}>
-              ペンがオンの間、写真の上はスクロールしません。
-            </Text>
-          ) : null}
         </View>
       </View>
       )}

@@ -9,6 +9,8 @@ import { isReactionEmoji, type PostReaction } from './groupReactions.ts';
 // Server is untrusted input here: anything malformed becomes undefined (or is
 // dropped from a list) and is never repaired or defaulted.
 export const maxJpegBytes = 1_000_000;
+// A loop GIF post: several frames, so it may be larger than a photo.
+export const maxGifBytes = 3_000_000;
 
 // iconPath is the Storage path of the Group's icon photo, when one is set.
 export type GroupSummary = { id: string; name: string; timezone: string; iconPath?: string };
@@ -509,7 +511,24 @@ export function toGroupApiErrorCode(error: unknown): GroupApiErrorCode {
 }
 
 export function dataUriToJpegBytes(dataUri: string): Uint8Array | undefined {
-  const prefix = 'data:image/jpeg;base64,';
+  return dataUriToBytes(dataUri, 'data:image/jpeg;base64,', maxJpegBytes);
+}
+
+// A post's picture: a JPEG photo or a loop GIF, with its content type.
+export function dataUriToPostImage(
+  dataUri: string,
+): { bytes: Uint8Array; contentType: 'image/jpeg' | 'image/gif' } | undefined {
+  const jpeg = dataUriToJpegBytes(dataUri);
+  if (jpeg) return { bytes: jpeg, contentType: 'image/jpeg' };
+  const gif = dataUriToBytes(dataUri, 'data:image/gif;base64,', maxGifBytes);
+  // A GIF file starts with "GIF8".
+  if (gif && gif.length > 6 && gif[0] === 0x47 && gif[1] === 0x49 && gif[2] === 0x46 && gif[3] === 0x38) {
+    return { bytes: gif, contentType: 'image/gif' };
+  }
+  return undefined;
+}
+
+function dataUriToBytes(dataUri: string, prefix: string, maxBytes: number): Uint8Array | undefined {
   if (typeof dataUri !== 'string' || !dataUri.startsWith(prefix)) {
     return undefined;
   }
@@ -518,14 +537,14 @@ export function dataUriToJpegBytes(dataUri: string): Uint8Array | undefined {
   if (
     encoded.length === 0 ||
     encoded.length % 4 !== 0 ||
-    encoded.length > Math.ceil(maxJpegBytes / 3) * 4 + 4 ||
+    encoded.length > Math.ceil(maxBytes / 3) * 4 + 4 ||
     !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)
   ) {
     return undefined;
   }
   try {
     const binary = atob(encoded);
-    if (binary.length === 0 || binary.length > maxJpegBytes) return undefined;
+    if (binary.length === 0 || binary.length > maxBytes) return undefined;
     const bytes = new Uint8Array(binary.length);
     for (let index = 0; index < binary.length; index += 1) {
       bytes[index] = binary.charCodeAt(index);

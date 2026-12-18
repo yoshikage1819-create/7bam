@@ -11,6 +11,7 @@ import { GroupApiError, isPushSubscriptionKeys, type GroupApi } from './groupApi
 import { isReactionEmoji, reactionEmojis, type PostReaction } from './groupReactions.ts';
 import {
   dataUriToJpegBytes,
+  dataUriToPostImage,
   isUuid,
   type GroupApiErrorCode,
   type GroupAuthState,
@@ -802,7 +803,7 @@ export function createFakeGroupApi(options: FakeGroupApiOptions = {}): GroupApi 
 
     uploadPost: (groupId, jpegDataUri, postId = randomUuid(), caption) =>
       run(() => {
-        if (!dataUriToJpegBytes(jpegDataUri) || !isUuid(groupId) || !isUuid(postId)) {
+        if (!dataUriToPostImage(jpegDataUri) || !isUuid(groupId) || !isUuid(postId)) {
           return fail('INVALID_INPUT');
         }
         // Blank means no caption; too long is refused rather than cut.
@@ -997,11 +998,11 @@ function createSeed(nowMs: number): FakeState {
   const sota = fixedUuid(3);
   const mio = fixedUuid(4);
   const members: GroupMember[] = [
-    { displayName: 'あなた', memberId: fakeCurrentUserId },
+    { displayName: 'ken', memberId: fakeCurrentUserId },
     // Two Members have an icon photo, so icons can be looked at in the preview.
-    { avatarPath: `${fakeGroupId}/avatar-yui`, displayName: 'ゆい', memberId: yui },
-    { displayName: 'そうた', memberId: sota },
-    { avatarPath: `${fakeGroupId}/avatar-mio`, displayName: 'みお', memberId: mio },
+    { avatarPath: `${fakeGroupId}/avatar-yui`, displayName: 'yui', memberId: yui },
+    { displayName: 'souta', memberId: sota },
+    { avatarPath: `${fakeGroupId}/avatar-mio`, displayName: 'mio', memberId: mio },
   ];
   const state: FakeState = {
     approvals: [],
@@ -1151,8 +1152,8 @@ function createSeed(nowMs: number): FakeState {
     { emoji: reactionEmojis[4], memberId: mio, postId: earlierMe.id },
     { emoji: reactionEmojis[3], memberId: sota, postId: todayYui.id },
   );
-  notify('post', 15 * 60_000, { actorName: 'そうた', postId: todaySota.id });
-  notify('post', 40 * 60_000, { actorName: 'ゆい', postId: todayYui.id });
+  notify('post', 15 * 60_000, { actorName: 'souta', postId: todaySota.id });
+  notify('post', 40 * 60_000, { actorName: 'yui', postId: todayYui.id });
   notify('theme', 50 * 60_000, { themeDate: today, themeSlot: currentSlot });
 
   const emptyDecoration = must(createPageDecorationSnapshot());

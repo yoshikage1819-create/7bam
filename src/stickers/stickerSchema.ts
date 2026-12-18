@@ -5,11 +5,38 @@ import {
   type InkColor,
   type PageDoodleLayer,
 } from '../doodle/strokeSchema.ts';
+import { animatedStickerKeys, type AnimatedStickerKey } from './animatedStickers.ts';
+import {
+  originalStickerKeys,
+  pixelStickerKeys,
+  type OriginalStickerKey,
+  type PixelStickerKey,
+} from './designParts.ts';
+import { emojiStickerKeys, type EmojiStickerKey } from './emojiParts.ts';
 import { createPageDesign, validatePageDesign, type PageDesign } from './pageDesign.ts';
 
 export const bundledStickerSourceKind = 'bundled-provisional-v1' as const;
 
-export const bundledStickerGraphicKeys = [
+// Colour emoji Stickers (Microsoft Fluent Emoji, MIT).
+export type EmojiStickerGraphicKey = `emoji-${EmojiStickerKey}-v1`;
+export function emojiGraphicKey(key: EmojiStickerKey): EmojiStickerGraphicKey {
+  return `emoji-${key}-v1`;
+}
+// The app's own graphic set, pixel badges, and animated emoji.
+export type OriginalStickerGraphicKey = `orig-${OriginalStickerKey}-v1`;
+export type PixelStickerGraphicKey = `pixel-${PixelStickerKey}-v1`;
+export type AnimatedStickerGraphicKey = `anim-${AnimatedStickerKey}-v1`;
+export function originalGraphicKey(key: OriginalStickerKey): OriginalStickerGraphicKey {
+  return `orig-${key}-v1`;
+}
+export function pixelGraphicKey(key: PixelStickerKey): PixelStickerGraphicKey {
+  return `pixel-${key}-v1`;
+}
+export function animatedGraphicKey(key: AnimatedStickerKey): AnimatedStickerGraphicKey {
+  return `anim-${key}-v1`;
+}
+
+const drawnStickerGraphicKeys = [
   'circle-v1',
   'square-v1',
   'heart-v1',
@@ -37,7 +64,19 @@ export const bundledStickerGraphicKeys = [
   // Handwritten words: the placement carries the text.
   'hand-text-v1',
 ] as const;
-export type BundledStickerGraphicKey = (typeof bundledStickerGraphicKeys)[number];
+export type BundledStickerGraphicKey =
+  | (typeof drawnStickerGraphicKeys)[number]
+  | EmojiStickerGraphicKey
+  | OriginalStickerGraphicKey
+  | PixelStickerGraphicKey
+  | AnimatedStickerGraphicKey;
+export const bundledStickerGraphicKeys: readonly BundledStickerGraphicKey[] = Object.freeze([
+  ...drawnStickerGraphicKeys,
+  ...emojiStickerKeys.map(emojiGraphicKey),
+  ...originalStickerKeys.map(originalGraphicKey),
+  ...pixelStickerKeys.map(pixelGraphicKey),
+  ...animatedStickerKeys.map(animatedGraphicKey),
+]);
 
 export type BundledStickerDefinition = {
   graphicKey: BundledStickerGraphicKey;
@@ -173,15 +212,48 @@ export const bundledStickerCatalog = Object.freeze([
       stickerId: `bundled-${graphicKey}`,
     }),
   ),
+  ...(
+    [
+      ...emojiStickerKeys.map(emojiGraphicKey),
+      ...originalStickerKeys.map(originalGraphicKey),
+      ...pixelStickerKeys.map(pixelGraphicKey),
+      ...animatedStickerKeys.map(animatedGraphicKey),
+    ] as const
+  ).map((graphicKey) =>
+    Object.freeze({
+      graphicKey,
+      label: graphicKey,
+      sourceKind: bundledStickerSourceKind,
+      stickerId: `bundled-${graphicKey}`,
+    }),
+  ),
 ] satisfies readonly BundledStickerDefinition[]);
 
-// What the Editor offers, in order. The older colourful set stays in the
+// What the Editor offers, in tabs. The older colourful set stays in the
 // catalog so Pages that use it still draw, but is no longer offered.
+const trayIdsWhere = (test: (graphicKey: BundledStickerGraphicKey) => boolean) =>
+  Object.freeze(
+    bundledStickerCatalog
+      .filter((definition) => test(definition.graphicKey) && definition.stickerId !== handTextStickerId)
+      .map((definition) => definition.stickerId),
+  );
+
+export type StickerTrayGroup = { id: string; label: string; stickerIds: readonly string[] };
+
+export const stickerTrayGroups: readonly StickerTrayGroup[] = Object.freeze([
+  { id: 'anim', label: '動く', stickerIds: trayIdsWhere((key) => key.startsWith('anim-')) },
+  { id: 'orig', label: 'グラフィック', stickerIds: trayIdsWhere((key) => key.startsWith('orig-')) },
+  { id: 'pixel', label: 'ドット', stickerIds: trayIdsWhere((key) => key.startsWith('pixel-')) },
+  { id: 'emoji', label: '絵文字', stickerIds: trayIdsWhere((key) => key.startsWith('emoji-')) },
+  {
+    id: 'hand',
+    label: '手書き',
+    stickerIds: trayIdsWhere((key) => key.startsWith('hand-') || key === 'tape-v1'),
+  },
+]);
+
 export const stickerTrayIds: readonly string[] = Object.freeze(
-  bundledStickerCatalog
-    .filter((definition) => definition.graphicKey.startsWith('hand-') || definition.graphicKey === 'tape-v1')
-    .filter((definition) => definition.stickerId !== handTextStickerId)
-    .map((definition) => definition.stickerId),
+  stickerTrayGroups.flatMap((group) => group.stickerIds),
 );
 
 // Inked Stickers are the hand-drawn ones and the words; tape and the older

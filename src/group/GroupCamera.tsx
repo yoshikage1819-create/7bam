@@ -43,12 +43,13 @@ import {
 } from './groupTodayLogic';
 import { themeForSlot } from './groupThemes';
 import { createUuid, errorCodeOf } from './groupUi';
+import { encodeLoopGif, loopGifSettings, type GifFrame } from './loopGif';
 import { orderPostTargets, pendingTargets, toggleTarget } from './postTargets';
 
 const { space } = prototypeTokens;
 
 // Room the page keeps for everything that is not the 3:4 frame.
-const reservedWithViewfinder = 112;
+const reservedWithViewfinder = 156;
 const reservedWithComposing = 180;
 const shutterSize = 72;
 
@@ -111,6 +112,25 @@ function captureFrame(video: HTMLVideoElement, digitalZoom: number): string | un
   return uri.startsWith('data:image/jpeg') ? uri : undefined;
 }
 
+// One frame of a loop GIF: the same part of the video as a photo, smaller.
+function captureGifFrame(video: HTMLVideoElement, digitalZoom: number): GifFrame | undefined {
+  const cover = coverCropRect(video.videoWidth, video.videoHeight);
+  if (!cover) return undefined;
+  const rect = zoomCropRect(cover, digitalZoom);
+  const { height, width } = loopGifSettings;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return undefined;
+  context.drawImage(video, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height);
+  return { data: context.getImageData(0, 0, width, height).data, height, width };
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+type CaptureMode = 'photo' | 'gif';
+
 // ---------------------------------------------------------------------------
 // Viewfinder: mounted only while the Camera page is the current page, so
 // leaving the page (or the app) unmounts it and the camera is switched off.
@@ -159,6 +179,10 @@ function Viewfinder({
       : { phase: 'unavailable', reason: 'failed' },
   );
   const [captureFailed, setCaptureFailed] = useState(false);
+  // 7bam is for loop GIFs: the camera opens ready to record one.
+  const [mode, setMode] = useState<CaptureMode>('gif');
+  // Frames taken so far while a loop GIF is being recorded.
+  const [recorded, setRecorded] = useState<number | undefined>();
   const trackRef = useRef<MediaStreamTrack | undefined>(undefined);
   const [zoom, setZoom] = useState<ZoomLevel>(1);
   // The part of the magnification the picture itself makes up (see planZoom).
@@ -252,7 +276,38 @@ function Viewfinder({
     };
   }, [facing, onDeviceCount]);
 
+  // A short burst of frames that becomes a loop GIF.
+  const captureGif = async () => {
+    const video = videoRef.current;
+    if (!video || state.phase !== 'live' || recorded !== undefined) return;
+    const frames: GifFrame[] = [];
+    let uri: string | undefined;
+    try {
+      for (let index = 0; index < loopGifSettings.frameCount; index += 1) {
+        setRecorded(index + 1);
+        const frame = captureGifFrame(video, digitalZoom);
+        if (!frame) throw new Error('frame');
+        frames.push(frame);
+        if (index < loopGifSettings.frameCount - 1) await wait(loopGifSettings.frameIntervalMs);
+      }
+      uri = encodeLoopGif(frames);
+    } catch {
+      uri = undefined;
+    }
+    setRecorded(undefined);
+    if (uri) {
+      setCaptureFailed(false);
+      onCaptured(uri);
+    } else {
+      setCaptureFailed(true);
+    }
+  };
+
   const capture = () => {
+    if (mode === 'gif') {
+      void captureGif();
+      return;
+    }
     const video = videoRef.current;
     if (!video || state.phase !== 'live') return;
     let uri: string | undefined;
@@ -379,6 +434,31 @@ function Viewfinder({
 
       {unavailable ? null : (
         <>
+          <View accessibilityRole="radiogroup" style={styles.modeRow}>
+            {(
+              [
+                ['photo', '写真'],
+                ['gif', 'GIF'],
+              ] as const
+            ).map(([value, label]) => {
+              const selected = mode === value;
+              return (
+                <PressableScale
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  aria-checked={selected}
+                  disabled={recorded !== undefined}
+                  key={value}
+                  onPress={() => setMode(value)}
+                  pressedScale={0.94}
+                  style={[styles.modeChip, selected ? styles.modeChipSelected : null]}
+                  testID={`group-camera-mode-${value}`}
+                >
+                  <Text style={[styles.modeText, selected ? styles.modeTextSelected : null]}>{label}</Text>
+                </PressableScale>
+              );
+            })}
+          </View>
           <View style={[styles.shutterRow, { width: Math.min(frameWidth, pageWidth - 40) }]}>
             <View style={styles.shutterSide}>
               {canPick ? (
@@ -392,16 +472,22 @@ function Viewfinder({
               ) : null}
             </View>
             <PressableScale
-              accessibilityLabel="撮る"
+              accessibilityLabel={mode === 'gif' ? 'ループGIFを撮る' : '撮る'}
               accessibilityRole="button"
-              accessibilityState={{ disabled: !live }}
-              disabled={!live}
+              accessibilityState={{ busy: recorded !== undefined, disabled: !live }}
+              disabled={!live || recorded !== undefined}
               onPress={capture}
               pressedScale={0.92}
               style={[styles.shutter, live ? null : styles.shutterDisabled]}
               testID="group-camera-shutter"
             >
-              <View style={styles.shutterDisc} />
+              <View style={[styles.shutterDisc, mode === 'gif' ? styles.shutterDiscGif : null]}>
+                {mode === 'gif' ? (
+                  <Text style={styles.shutterGifText}>
+                    {recorded === undefined ? 'GIF' : `${recorded}/${loopGifSettings.frameCount}`}
+                  </Text>
+                ) : null}
+              </View>
             </PressableScale>
             <View style={[styles.shutterSide, styles.shutterSideEnd]}>
               {multiple ? (
@@ -852,6 +938,13 @@ const styles = StyleSheet.create({
     height: shutterSize - 14,
     width: shutterSize - 14,
   },
+  shutterDiscGif: { alignItems: 'center', backgroundColor: '#FF1FD8', justifyContent: 'center' },
+  shutterGifText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  modeChip: { borderRadius: 16, paddingHorizontal: 14, paddingVertical: 6 },
+  modeChipSelected: { backgroundColor: ui.color.ink },
+  modeRow: { alignSelf: 'center', flexDirection: 'row', gap: 4, marginTop: space.sm },
+  modeText: { color: ui.color.inkSoft, fontSize: 14, fontWeight: '700' },
+  modeTextSelected: { color: '#FFFFFF' },
   shutterRow: {
     alignItems: 'center',
     alignSelf: 'center',

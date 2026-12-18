@@ -1,10 +1,36 @@
-import type { BundledStickerGraphicKey } from './stickerSchema.ts';
+import {
+  animatedStickerKeys,
+  animatedStickerNames,
+  animatedStickerStillUrl,
+  animatedStickerUrl,
+  type AnimatedStickerKey,
+} from './animatedStickers.ts';
+import {
+  originalStickerKeys,
+  originalStickerNames,
+  originalStickerParts,
+  pixelStickerKeys,
+  pixelStickerNames,
+  pixelStickerParts,
+  type DesignPart,
+} from './designParts.ts';
+import { emojiStickerKeys, emojiStickerParts, type EmojiStickerKey } from './emojiParts.ts';
+import {
+  animatedGraphicKey,
+  emojiGraphicKey,
+  originalGraphicKey,
+  pixelGraphicKey,
+  type BundledStickerGraphicKey,
+} from './stickerSchema.ts';
 
 // Fixed artwork for the bundled Sticker set, drawn in a 100 x 100 box
 // centered on (0, 0). Colors belong to each Sticker; there is no palette.
 export type StickerGraphicPart = {
   d: string;
   fill: string;
+  fillRule?: 'evenodd';
+  // Drawn exactly as it is, with no die-cut edge added.
+  plain?: boolean;
   // Line art drawn in the placement's ink instead of a fixed colour.
   inked?: boolean;
   opacity?: number;
@@ -193,7 +219,41 @@ export const stickerGraphics: Readonly<
       opacity: 0.82,
     },
   ],
+  // Colour emoji: filled art with a white die-cut edge like the older set.
+  ...(Object.fromEntries(
+    emojiStickerKeys.map((key) => [emojiGraphicKey(key), emojiStickerParts[key]]),
+  ) as Record<ReturnType<typeof emojiGraphicKey>, readonly StickerGraphicPart[]>),
+  // The app's own graphic set and the pixel badges: drawn as they are.
+  ...plainParts(originalStickerKeys, originalGraphicKey, originalStickerParts),
+  ...plainParts(pixelStickerKeys, pixelGraphicKey, pixelStickerParts),
+  // Animated emoji are pictures, not paths (see stickerImageUrl).
+  ...(Object.fromEntries(animatedStickerKeys.map((key) => [animatedGraphicKey(key), []])) as unknown as Record<
+    ReturnType<typeof animatedGraphicKey>,
+    readonly StickerGraphicPart[]
+  >),
 });
+
+function plainParts<Key extends string, GraphicKey extends string>(
+  keys: readonly Key[],
+  graphicKey: (key: Key) => GraphicKey,
+  parts: Readonly<Record<Key, readonly DesignPart[]>>,
+) {
+  return Object.fromEntries(
+    keys.map((key) => [graphicKey(key), parts[key].map((part) => ({ ...part, plain: true }))]),
+  ) as unknown as Record<GraphicKey, readonly StickerGraphicPart[]>;
+}
+
+// The picture of an animated Sticker, relative to the page; undefined for
+// Stickers drawn from paths. still: one frame, for the tray.
+export function stickerImageUrl(
+  graphicKey: BundledStickerGraphicKey,
+  still = false,
+): string | undefined {
+  const match = /^anim-(.+)-v1$/.exec(graphicKey);
+  const key = match?.[1] as AnimatedStickerKey | undefined;
+  if (!key || !(animatedStickerKeys as readonly string[]).includes(key)) return undefined;
+  return still ? animatedStickerStillUrl(key) : animatedStickerUrl(key);
+}
 
 export const inkColorValues = Object.freeze({ black: '#111111', white: '#FFFFFF' });
 const outlineColor = 'rgba(23, 23, 23, 0.55)';
@@ -201,6 +261,7 @@ const outlineColor = 'rgba(23, 23, 23, 0.55)';
 export type StickerDrawPart = {
   d: string;
   fill: string;
+  fillRule?: 'evenodd';
   opacity?: number;
   stroke?: string;
   strokeWidth?: number;
@@ -216,7 +277,13 @@ export function resolveStickerParts(
   const edges: StickerDrawPart[] = [];
   const art: StickerDrawPart[] = [];
   for (const part of parts) {
-    if (part.inked) {
+    if (part.plain) {
+      art.push({
+        d: part.d,
+        fill: part.fill,
+        ...(part.stroke ? { stroke: part.stroke, strokeWidth: part.strokeWidth } : {}),
+      });
+    } else if (part.inked) {
       if (ink === 'white') {
         edges.push({ d: part.d, fill: 'none', stroke: outlineColor, strokeWidth: (part.strokeWidth ?? 0) + 4 });
       }
@@ -231,7 +298,13 @@ export function resolveStickerParts(
         stroke: part.fill === 'none' ? outlineColor : '#FFFFFF',
         strokeWidth: part.fill === 'none' ? (part.strokeWidth ?? 0) + 5 : 9,
       });
-      art.push({ d: part.d, fill: part.fill, stroke: part.stroke, strokeWidth: part.strokeWidth });
+      art.push({
+        d: part.d,
+        fill: part.fill,
+        ...(part.fillRule ? { fillRule: part.fillRule } : {}),
+        stroke: part.stroke,
+        strokeWidth: part.strokeWidth,
+      });
     }
   }
   return [...edges, ...art];
@@ -264,4 +337,45 @@ export const stickerDisplayNames: Readonly<Record<BundledStickerGraphicKey, stri
     'hand-text-v1': '手書きの文字',
     'hand-underline-v1': 'なみ線',
     'tape-v1': 'テープ',
+    ...emojiDisplayNames(),
+    ...namesFor(originalStickerKeys, originalGraphicKey, originalStickerNames),
+    ...namesFor(pixelStickerKeys, pixelGraphicKey, pixelStickerNames),
+    ...namesFor(animatedStickerKeys, animatedGraphicKey, animatedStickerNames),
   });
+
+function namesFor<Key extends string, GraphicKey extends string>(
+  keys: readonly Key[],
+  graphicKey: (key: Key) => GraphicKey,
+  names: Readonly<Record<Key, string>>,
+) {
+  return Object.fromEntries(keys.map((key) => [graphicKey(key), names[key]])) as unknown as Record<
+    GraphicKey,
+    string
+  >;
+}
+
+function emojiDisplayNames() {
+  const names: Record<EmojiStickerKey, string> = {
+    collision: 'ドカーン',
+    crying: '号泣',
+    exploding: '頭ばくはつ',
+    eyes: '目',
+    fire: 'ほのお',
+    'glowing-star': 'きらぼし',
+    'heart-eyes': 'ハートの目',
+    'holding-tears': 'うるうる',
+    hundred: '100点',
+    joy: 'うれし泣き',
+    'party-popper': 'クラッカー',
+    partying: 'パーティー',
+    rainbow: 'にじ',
+    'red-heart': '赤いハート',
+    sparkles: 'キラキラ',
+    'sparkling-heart': 'キラキラハート',
+    sunglasses: 'サングラス',
+    'thumbs-up': 'いいね',
+  };
+  return Object.fromEntries(
+    emojiStickerKeys.map((key) => [emojiGraphicKey(key), names[key]]),
+  ) as Record<ReturnType<typeof emojiGraphicKey>, string>;
+}

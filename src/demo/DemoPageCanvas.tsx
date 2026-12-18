@@ -8,11 +8,11 @@ import {
   type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
-import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Image as SvgImage, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import { compactStrokePoints } from '../doodle/compactStroke';
+import { eraserRadius, strokesHitByEraser } from '../doodle/eraser';
 import { normalizePagePoint, type DoodlePoint, type InkColor } from '../doodle/strokeSchema';
-import { pointsToSmoothSvgPath } from '../doodle/svgPath';
 import {
   designColors,
   designFontFamily,
@@ -21,7 +21,8 @@ import {
   monoCssFilter,
   type PageDesignText,
 } from '../stickers/pageDesign';
-import { inkColorValues, resolveStickerParts } from '../stickers/stickerGraphics';
+import { inkColorValues, resolveStickerParts, stickerImageUrl } from '../stickers/stickerGraphics';
+import { wordsMarkPath, wordsMarkViewBox } from '../stickers/wordsMark';
 import { handFontFamily, measureHandText } from '../stickers/handText';
 import {
   findBundledStickerDefinition,
@@ -33,13 +34,18 @@ import {
 } from '../stickers/stickerSchema';
 import { ui } from '../ui/kit';
 import { demoColor } from './demoUi';
-import { pagePen, pageStyle, type PagePen } from './pageImage';
+import { pagePen, pageStyle, penPath, strokePen, type PagePen } from './pageImage';
 
 type DemoPageCanvasProps = {
   accessibilityLabel: string;
   drawing?: boolean;
   // The ink of the line being drawn; left out, the Page's own ink.
   drawingInk?: InkColor;
+  // The pen chosen in the dock; wins over drawingInk.
+  drawingPen?: PagePen;
+  // With the pen on, the finger erases whole lines instead of drawing.
+  erasing?: boolean;
+  onEraseStrokes?: (strokeIds: readonly string[]) => void;
   onCompleteStroke?: (points: readonly DoodlePoint[]) => void;
   // Called once when a Sticker drag or two-finger pinch ends.
   onChangePlacement?: (placementId: string, transform: PlacementTransform) => void;
@@ -54,7 +60,7 @@ type DemoPageCanvasProps = {
 
 // The fixed pen and stickers are drawn light-on-dark-outline so they stay
 // readable on any photo without offering a color choice.
-const { outlineColor, outlineWidth, penColor, stickerSizeRatio } = pageStyle;
+const { outlineBorder, outlineColor, penColor, stickerSizeRatio } = pageStyle;
 const drawWidth = pageStyle.referenceWidth;
 const drawHeight = pageStyle.referenceWidth / pageStyle.aspectRatio;
 const tapSelectRadius = 0.14;
@@ -64,6 +70,9 @@ export function DemoPageCanvas({
   accessibilityLabel,
   drawing = false,
   drawingInk,
+  drawingPen,
+  erasing = false,
+  onEraseStrokes,
   onCompleteStroke,
   onChangePlacement,
   onSelectPlacement,
@@ -75,6 +84,9 @@ export function DemoPageCanvas({
 }: DemoPageCanvasProps) {
   const [bounds, setBounds] = useState({ height: 0, width: 0 });
   const [activePoints, setActivePoints] = useState<readonly DoodlePoint[]>([]);
+  // Lines the eraser has passed over in this gesture, hidden until it ends.
+  const [erasedIds, setErasedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const erasedRef = useRef<Set<string>>(new Set());
   const activePointsRef = useRef<readonly DoodlePoint[] | undefined>(undefined);
   const [preview, setPreview] = useState<PlacementPreview | undefined>();
   const dragRef = useRef<DragStart | undefined>(undefined);
@@ -121,6 +133,7 @@ export function DemoPageCanvas({
     activePointsRef.current = point ? [point] : undefined;
     if (drawing) {
       setActivePoints(point ? [point] : []);
+      if (erasing && point) eraseAlong(undefined, point);
       return;
     }
     // A touch that starts on a Sticker drags it; anywhere else stays a tap.
@@ -131,6 +144,19 @@ export function DemoPageCanvas({
       point && placement
         ? { origin: { x: placement.x, y: placement.y }, placementId: placement.placementId, start: point }
         : undefined;
+  };
+
+  // Marks the lines under the eraser between two points of the gesture.
+  const eraseAlong = (from: DoodlePoint | undefined, to: DoodlePoint) => {
+    const hits = strokesHitByEraser(
+      snapshot.doodleLayer.strokes.filter(({ strokeId }) => !erasedRef.current.has(strokeId)),
+      from,
+      to,
+      (stroke) => strokePen(stroke, snapshot.design?.ink).width * 0.8,
+    );
+    if (hits.length === 0) return;
+    hits.forEach((id) => erasedRef.current.add(id));
+    setErasedIds(new Set(erasedRef.current));
   };
 
   const findPlacement = (placementId: string | undefined) =>
@@ -193,6 +219,7 @@ export function DemoPageCanvas({
     const next = [...points, point];
     activePointsRef.current = next;
     if (drawing) {
+      if (erasing) eraseAlong(points[points.length - 1], point);
       setActivePoints(next);
       return;
     }
@@ -219,6 +246,8 @@ export function DemoPageCanvas({
 
   const cancelActive = () => {
     activePointsRef.current = undefined;
+    erasedRef.current = new Set();
+    setErasedIds(new Set());
     dragRef.current = undefined;
     pinchRef.current = undefined;
     previewRef.current = undefined;
@@ -229,8 +258,14 @@ export function DemoPageCanvas({
   const handleRelease = () => {
     const points = activePointsRef.current;
     const dropped = previewRef.current;
+    const erased = [...erasedRef.current];
     cancelActive();
     if (!points || points.length === 0) return;
+
+    if (drawing && erasing) {
+      if (erased.length > 0) onEraseStrokes?.(erased);
+      return;
+    }
 
     if (drawing) {
       onCompleteStroke?.(compactStrokePoints(points));
@@ -263,16 +298,17 @@ export function DemoPageCanvas({
   // Saved lines only change when a line is added or removed, not on every move.
   const savedPaths = useMemo(
     () =>
-      snapshot.doodleLayer.strokes.map((stroke) => ({
-        d: pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight),
-        pen: pagePen(stroke.ink ?? snapshot.design?.ink),
-        strokeId: stroke.strokeId,
-      })),
+      snapshot.doodleLayer.strokes.map((stroke) => {
+        const pen = strokePen(stroke, snapshot.design?.ink);
+        return { d: penPath(stroke.points, drawWidth, drawHeight, pen), pen, strokeId: stroke.strokeId };
+      }),
     [snapshot.doodleLayer.strokes, snapshot.design?.ink],
   );
-  const activePath = pointsToSmoothSvgPath(activePoints, drawWidth, drawHeight);
   const design = snapshot.design;
-  const activePen = pagePen(drawingInk ?? design?.ink);
+  const activePen = drawingPen ?? pagePen(drawingInk ?? design?.ink);
+  const activePath =
+    drawing && !erasing ? penPath(activePoints, drawWidth, drawHeight, activePen, false) : '';
+  const eraserAt = drawing && erasing ? activePoints[activePoints.length - 1] : undefined;
   // With a design the photo sits in its frame on the paper; without one it
   // fills the Page as before.
   const photoStyle: ImageStyle = design
@@ -329,10 +365,22 @@ export function DemoPageCanvas({
               <DesignTextLine key={`${index}:${text.text}`} text={text} />
             ))}
             {underlays?.map((layer, index) => <LayerArt key={index} layer={layer} />)}
-            {savedPaths.map((saved) => (
-              <StrokePath d={saved.d} key={saved.strokeId} pen={saved.pen} />
-            ))}
+            {savedPaths.map((saved) =>
+              erasedIds.has(saved.strokeId) ? null : (
+                <StrokePath d={saved.d} key={saved.strokeId} pen={saved.pen} />
+              ),
+            )}
             {activePath ? <StrokePath d={activePath} pen={activePen} /> : null}
+            {eraserAt ? (
+              <Circle
+                cx={eraserAt.x * drawWidth}
+                cy={eraserAt.y * drawHeight}
+                fill="rgba(255, 255, 255, 0.35)"
+                r={eraserRadius}
+                stroke={outlineColor}
+                strokeWidth={2}
+              />
+            ) : null}
             {orderedPlacements.map((placement) => (
               <StickerGraphic
                 height={drawHeight}
@@ -357,11 +405,10 @@ export function DemoPageCanvas({
 function LayerArt({ layer }: { layer: PageDecorationSnapshot }) {
   const paths = useMemo(
     () =>
-      layer.doodleLayer.strokes.map((stroke) => ({
-        d: pointsToSmoothSvgPath(stroke.points, drawWidth, drawHeight),
-        pen: pagePen(stroke.ink),
-        strokeId: stroke.strokeId,
-      })),
+      layer.doodleLayer.strokes.map((stroke) => {
+        const pen = strokePen(stroke, undefined);
+        return { d: penPath(stroke.points, drawWidth, drawHeight, pen), pen, strokeId: stroke.strokeId };
+      }),
     [layer.doodleLayer.strokes],
   );
   const placements = layer.bundledStickerPlacements
@@ -451,24 +498,17 @@ function StrokePath({ d, pen }: { d: string; pen: PagePen }) {
   if (!d) return null;
   return (
     <>
+      {/* Each line is a filled shape; a white one gets a dark edge behind it. */}
       {pen.outline ? (
         <Path
           d={d}
-          fill="none"
+          fill={outlineColor}
           stroke={outlineColor}
-          strokeLinecap="round"
           strokeLinejoin="round"
-          strokeWidth={outlineWidth}
+          strokeWidth={outlineBorder}
         />
       ) : null}
-      <Path
-        d={d}
-        fill="none"
-        stroke={pen.color}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={pen.width}
-      />
+      <Path d={d} fill={pen.color} />
     </>
   );
 }
@@ -476,16 +516,24 @@ function StrokePath({ d, pen }: { d: string; pen: PagePen }) {
 function StickerParts({
   graphicKey,
   ink,
+  still,
 }: {
   graphicKey: BundledStickerGraphicKey;
   ink?: InkColor;
+  still?: boolean;
 }) {
+  const image = stickerImageUrl(graphicKey, still);
+  if (image) {
+    // An animated picture fills the 100 unit box.
+    return <SvgImage height={100} href={image} width={100} x={-50} y={-50} />;
+  }
   return (
     <>
       {resolveStickerParts(graphicKey, ink).map((part, index) => (
         <Path
           d={part.d}
           fill={part.fill}
+          fillRule={part.fillRule}
           key={index}
           opacity={part.opacity}
           stroke={part.stroke}
@@ -601,11 +649,21 @@ export function StickerPreview({
 }: {
   graphicKey: BundledStickerGraphicKey;
   ink?: InkColor;
-  size?: number;
+  // Pixels, or '100%' to fill the box it is in.
+  size?: number | '100%';
 }) {
   return (
     <Svg accessible={false} height={size} viewBox="-60 -60 120 120" width={size}>
-      <StickerParts graphicKey={graphicKey} ink={ink} />
+      <StickerParts graphicKey={graphicKey} ink={ink} still />
+    </Svg>
+  );
+}
+
+// The word 文字 drawn as a path, for the tray tile (no font download).
+export function WordsMark({ color }: { color: string }) {
+  return (
+    <Svg accessible={false} height={20} viewBox={wordsMarkViewBox} width={40}>
+      <Path d={wordsMarkPath} fill={color} />
     </Svg>
   );
 }

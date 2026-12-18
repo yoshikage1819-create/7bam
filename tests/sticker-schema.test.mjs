@@ -181,8 +181,9 @@ test('every bundled Sticker has fixed artwork and a display name', async () => {
   const { stickerDisplayNames, stickerGraphics } = await import('../src/stickers/stickerGraphics.ts');
   for (const definition of bundledStickerCatalog) {
     const parts = stickerGraphics[definition.graphicKey];
-    // Handwritten words are typeset, not drawn as a path.
-    assert.ok(Array.isArray(parts) && (parts.length > 0) === (definition.graphicKey !== 'hand-text-v1'));
+    // Handwritten words are typeset and animated Stickers are pictures, not paths.
+    const drawn = definition.graphicKey !== 'hand-text-v1' && !definition.graphicKey.startsWith('anim-');
+    assert.ok(Array.isArray(parts) && (parts.length > 0) === drawn);
     for (const part of parts) {
       assert.match(part.d, /^M[-\d. MLHVCQaAZz]+$/);
       assert.equal(typeof part.fill, 'string');

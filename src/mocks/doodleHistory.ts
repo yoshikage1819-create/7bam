@@ -72,6 +72,7 @@ export type LocalDoodleHistoryAction =
   | { type: 'undo' }
   | { type: 'redo' }
   | { type: 'clear' }
+  | { strokeIds: readonly string[]; type: 'erase-strokes' }
   | { placement: BundledStickerPlacement; type: 'place-bundled-sticker' }
   | { placementId: string; type: 'move-bundled-sticker'; direction: 'up' | 'down' | 'left' | 'right' }
   | {
@@ -183,6 +184,8 @@ export function reduceLocalDoodleHistory(
       return redo(state);
     case 'clear':
       return clear(state);
+    case 'erase-strokes':
+      return eraseStrokes(state, action.strokeIds);
     case 'place-bundled-sticker':
       return placeBundledSticker(state, action.placement);
     case 'move-bundled-sticker':
@@ -270,6 +273,23 @@ function redo(state: LocalDoodleHistoryState): LocalDoodleHistoryState {
     past: trimPast([...state.past, state.present]),
     present: nextSnapshot,
   };
+}
+
+// The eraser: removes the named lines as one step, with the pen still on.
+function eraseStrokes(
+  state: LocalDoodleHistoryState,
+  strokeIds: readonly string[],
+): LocalDoodleHistoryState {
+  if (state.state !== 'drawing' || !canMutateDoodle(state)) return state;
+  const erased = new Set(strokeIds);
+  const strokes = state.present.doodleLayer.strokes;
+  const kept = strokes.filter(({ strokeId }) => !erased.has(strokeId));
+  if (kept.length === strokes.length) return state;
+  const doodleLayer = createPageDoodleLayer(kept);
+  const nextSnapshot = doodleLayer
+    ? createPageDecorationSnapshot({ bundledStickerPlacements: state.present.bundledStickerPlacements, design: state.present.design, doodleLayer })
+    : undefined;
+  return nextSnapshot ? commitSnapshot(state, nextSnapshot, 'drawing') : state;
 }
 
 function clear(state: LocalDoodleHistoryState): LocalDoodleHistoryState {

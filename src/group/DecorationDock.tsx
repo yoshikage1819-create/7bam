@@ -1,13 +1,23 @@
 // The drawing tools shared by the ZINE Page editor and the layer on a post:
-// pen, black / white ink, handwritten words, Stickers, Undo / Redo and
-// clearing the lines. The caller owns the history and how it is saved.
+// pen (colour, size, eraser), black / white ink for Stickers and words,
+// handwritten words, Stickers, Undo / Redo and clearing the lines. The caller owns the history and how it is saved.
 
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { StickerPreview } from '../demo/DemoPageCanvas';
+import { StickerPreview, WordsMark } from '../demo/DemoPageCanvas';
 import { DemoButton, DemoIconButton, demoStyles } from '../demo/demoUi';
-import { createLocalDoodleStrokeId, type DoodlePoint, type InkColor } from '../doodle/strokeSchema';
+import { penColorNames, penColorOfInk, penColorValues, penSizeNames } from '../doodle/brush';
+import {
+  createLocalDoodleStrokeId,
+  penColors,
+  penSizes,
+  type DoodlePoint,
+  type InkColor,
+  type PenColor,
+  type PenSize,
+} from '../doodle/strokeSchema';
+import { choicePen } from '../demo/pageImage';
 import type { LocalDoodleHistoryAction, LocalDoodleHistoryState } from '../mocks/doodleHistory';
 import { stickerDisplayNames } from '../stickers/stickerGraphics';
 import {
@@ -18,7 +28,7 @@ import {
   handTextStickerId,
   isInkedSticker,
   provisionalStickerPlacement,
-  stickerTrayIds,
+  stickerTrayGroups,
   type PageDecorationSnapshot,
 } from '../stickers/stickerSchema';
 import { prototypeTokens } from '../theme/tokens';
@@ -54,10 +64,17 @@ export function useDecorationTools({
   const sequenceRef = useRef(0);
   const [selectedPlacementId, setSelectedPlacementId] = useState<string | undefined>();
   const [inkChoice, setInkChoice] = useState<InkColor | undefined>();
+  const [penColorChoice, setPenColorChoice] = useState<PenColor | undefined>();
+  const [penSize, setPenSize] = useState<PenSize>('medium');
+  const [erasing, setErasing] = useState(false);
+  // The tab of the Sticker tray on show.
+  const [trayGroupId, setTrayGroupId] = useState(stickerTrayGroups[0].id);
   // Handwritten words being typed, before they are placed.
   const [wordsDraft, setWordsDraft] = useState<string | undefined>();
 
   const ink: InkColor = inkChoice ?? defaultInk;
+  const penColor: PenColor = penColorChoice ?? penColorOfInk(defaultInk);
+  const drawingPen = choicePen(penColor, penSize, undefined);
   const selectedPlacement = snapshot.bundledStickerPlacements.find(
     (placement) => placement.placementId === selectedPlacementId,
   );
@@ -72,7 +89,23 @@ export function useDecorationTools({
       (highest, stroke) => Math.max(highest, stroke.createdOrder + 1),
       0,
     );
-    applyActions([{ stroke: { createdOrder, ink, points, strokeId }, type: 'complete-stroke' }]);
+    applyActions([
+      { stroke: { color: penColor, createdOrder, points, size: penSize, strokeId }, type: 'complete-stroke' },
+    ]);
+  };
+
+  const eraseStrokes = (strokeIds: readonly string[]) => {
+    if (strokeIds.length > 0) applyActions([{ strokeIds, type: 'erase-strokes' }]);
+  };
+
+  // Picking a colour or a size goes back from the eraser to the pen.
+  const choosePenColor = (next: PenColor) => {
+    setPenColorChoice(next);
+    setErasing(false);
+  };
+  const choosePenSize = (next: PenSize) => {
+    setPenSize(next);
+    setErasing(false);
   };
 
   const placeSticker = (stickerId: string, text?: string) => {
@@ -122,8 +155,16 @@ export function useDecorationTools({
   return {
     applyActions,
     applyIdle,
+    choosePenColor,
+    choosePenSize,
     completeStroke,
+    drawingPen,
+    eraseStrokes,
+    erasing,
     ink,
+    penColor,
+    penSize,
+    setErasing,
     placeSticker,
     placeWords,
     selectedPlacement,
@@ -131,6 +172,8 @@ export function useDecorationTools({
     setSelectedPlacementId,
     setWordsDraft,
     switchInk,
+    setTrayGroupId,
+    trayGroupId,
     wordsDraft,
   };
 }
@@ -156,33 +199,52 @@ export function DecorationDock({
   const {
     applyActions,
     applyIdle,
+    choosePenColor,
+    choosePenSize,
+    erasing,
     ink,
+    penColor,
+    penSize,
     placeSticker,
+    setErasing,
     placeWords,
     selectedPlacement,
     setSelectedPlacementId,
+    setTrayGroupId,
     setWordsDraft,
     switchInk,
+    trayGroupId,
     wordsDraft,
   } = tools;
+  const trayGroup = stickerTrayGroups.find((group) => group.id === trayGroupId) ?? stickerTrayGroups[0];
   return (
     <View style={[demoStyles.dock, sheet ? styles.sheet : null]}>
       <View style={demoStyles.dockInner}>
         <View style={demoStyles.dockToolbar}>
-          <DemoButton
+          <DemoIconButton
             accessibilityHint={
               drawing
                 ? 'ペンをオフにして、画面をスクロールできるようにします。'
                 : '写真の上に指やマウスで線を描けるようにします。'
             }
-            // Short, so the ink switch and three buttons fit beside it on a small phone.
+            icon="pen"
             label="ペン"
             onPress={() => applyActions([{ type: drawing ? 'finish-drawing' : 'start-drawing' }])}
-            icon="pen"
             selected={drawing}
             testID="group-editor-pen"
           />
-          <InkSwitch ink={ink} onPress={switchInk} />
+          {drawing ? (
+            <DemoIconButton
+              accessibilityHint="なぞった線をまるごと消します。もう一度押すとペンにもどります。"
+              icon="eraser"
+              label="消しゴム"
+              onPress={() => setErasing(!erasing)}
+              selected={erasing}
+              testID="group-editor-eraser"
+            />
+          ) : (
+            <InkSwitch ink={ink} onPress={switchInk} />
+          )}
           <View style={demoStyles.dockSpacer} />
           <DemoIconButton
             disabled={history.past.length === 0}
@@ -208,7 +270,15 @@ export function DecorationDock({
           />
         </View>
 
-        {wordsDraft !== undefined && !selectedPlacement ? (
+        {drawing && !selectedPlacement ? (
+          <PenPanel
+            color={penColor}
+            erasing={erasing}
+            onColor={choosePenColor}
+            onSize={choosePenSize}
+            size={penSize}
+          />
+        ) : wordsDraft !== undefined && !selectedPlacement ? (
           <View style={styles.wordsRow} testID="group-editor-words">
             <TextInput
               accessibilityLabel="手書きで置くことば"
@@ -291,9 +361,35 @@ export function DecorationDock({
             </ScrollView>
           </View>
         ) : (
+          <View style={styles.tray}>
+          <ScrollView
+            contentContainerStyle={styles.trayTabs}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+          >
+            {stickerTrayGroups.map((group) => {
+              const selected = group.id === trayGroup.id;
+              return (
+                <PressableScale
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  key={group.id}
+                  onPress={() => setTrayGroupId(group.id)}
+                  pressedScale={0.94}
+                  style={[styles.trayTab, selected ? styles.trayTabSelected : null]}
+                  testID={`group-editor-tray-${group.id}`}
+                >
+                  <Text style={[styles.trayTabText, selected ? styles.trayTabTextSelected : null]}>
+                    {group.label}
+                  </Text>
+                </PressableScale>
+              );
+            })}
+          </ScrollView>
           <ScrollView
             contentContainerStyle={demoStyles.dockStickerTray}
             horizontal
+            key={trayGroup.id}
             showsHorizontalScrollIndicator={false}
             testID="group-editor-sticker-tray"
           >
@@ -309,11 +405,10 @@ export function DecorationDock({
               style={[demoStyles.dockStickerTile, inkTile(ink)]}
               testID="group-editor-words-open"
             >
-              <Text style={[styles.wordsTile, { color: ink === 'black' ? '#111111' : '#FFFFFF' }]}>
-                文字
-              </Text>
+              {/* An outline of 文字, so opening the tray does not load the font. */}
+              <WordsMark color={ink === 'black' ? '#111111' : '#FFFFFF'} />
             </PressableScale>
-            {stickerTrayIds.map((stickerId) => {
+            {trayGroup.stickerIds.map((stickerId) => {
               const definition = findBundledStickerDefinition(stickerId);
               if (!definition) return null;
               return (
@@ -324,7 +419,8 @@ export function DecorationDock({
                   key={stickerId}
                   onPress={() => placeSticker(stickerId)}
                   pressedScale={0.88}
-                  style={[demoStyles.dockStickerTile, inkTile(ink)]}
+                  // Inked marks follow the ink; coloured artwork sits on a neutral grey.
+                  style={[demoStyles.dockStickerTile, isInkedSticker(stickerId) ? inkTile(ink) : styles.boardTile]}
                   testID={`group-editor-place-${definition.graphicKey}`}
                 >
                   <StickerPreview graphicKey={definition.graphicKey} ink={ink} size={40} />
@@ -332,13 +428,86 @@ export function DecorationDock({
               );
             })}
           </ScrollView>
+          </View>
         )}
 
-        {selectedPlacement ? (
-          <Text style={demoStyles.dockHint}>指で移動、2本指で大きさと向きを変えられます。</Text>
-        ) : drawing ? (
-          <Text style={demoStyles.dockHint}>ペンがオンの間、写真の上はスクロールしません。</Text>
-        ) : null}
+      </View>
+    </View>
+  );
+}
+
+// The pen's colours and sizes, shown while the pen is on.
+function PenPanel({
+  color,
+  erasing,
+  onColor,
+  onSize,
+  size,
+}: {
+  color: PenColor;
+  erasing: boolean;
+  onColor: (color: PenColor) => void;
+  onSize: (size: PenSize) => void;
+  size: PenSize;
+}) {
+  const dots: Record<PenSize, number> = { bold: 16, medium: 10, thin: 5 };
+  return (
+    <View style={styles.penPanel} testID="group-editor-pen-panel">
+      <ScrollView
+        contentContainerStyle={styles.penColors}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.penColorScroll}
+      >
+        {penColors.map((option) => {
+          const selected = !erasing && option === color;
+          return (
+            <PressableScale
+              accessibilityLabel={`ペンの色：${penColorNames[option]}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              key={option}
+              onPress={() => onColor(option)}
+              pressedScale={0.85}
+              style={[styles.swatchRing, selected ? styles.swatchRingSelected : null]}
+              testID={`group-editor-pen-color-${option}`}
+            >
+              <View
+                style={[
+                  styles.swatch,
+                  { backgroundColor: penColorValues[option] },
+                  option === 'white' ? styles.swatchEdge : null,
+                ]}
+              />
+            </PressableScale>
+          );
+        })}
+      </ScrollView>
+      <View style={styles.penSizes}>
+        {penSizes.map((option) => {
+          const selected = !erasing && option === size;
+          return (
+            <PressableScale
+              accessibilityLabel={`ペンの太さ：${penSizeNames[option]}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              key={option}
+              onPress={() => onSize(option)}
+              pressedScale={0.85}
+              style={[styles.sizeTile, selected ? styles.sizeTileSelected : null]}
+              testID={`group-editor-pen-size-${option}`}
+            >
+              <View
+                style={{
+                  backgroundColor: selected ? '#FFFFFF' : ui.color.ink,
+                  borderRadius: dots[option] / 2,
+                  height: dots[option],
+                  width: dots[option],
+                }}
+              />
+            </PressableScale>
+          );
+        })}
       </View>
     </View>
   );
@@ -380,7 +549,40 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: 44,
   },
+  boardTile: { backgroundColor: '#C9C9C6' },
   paperTile: { backgroundColor: '#F2EFE8' },
+  tray: { gap: space.xs },
+  trayTab: { borderRadius: 16, paddingHorizontal: 12, paddingVertical: 6 },
+  trayTabSelected: { backgroundColor: ui.color.ink },
+  trayTabText: { color: ui.color.inkSoft, fontSize: 13, fontWeight: '700' },
+  trayTabTextSelected: { color: '#FFFFFF' },
+  trayTabs: { gap: 2, paddingRight: space.md },
+  penColorScroll: { flex: 1, minWidth: 0 },
+  penColors: { alignItems: 'center', gap: 2, paddingRight: space.sm },
+  penPanel: { alignItems: 'center', flexDirection: 'row', gap: space.sm, minHeight: 60 },
+  penSizes: { flexDirection: 'row', gap: 4 },
+  sizeTile: {
+    alignItems: 'center',
+    borderColor: ui.color.hairline,
+    borderRadius: 18,
+    borderWidth: 1,
+    height: 36,
+    justifyContent: 'center',
+    width: 36,
+  },
+  sizeTileSelected: { backgroundColor: ui.color.ink, borderColor: ui.color.ink },
+  swatch: { borderRadius: 12, height: 24, width: 24 },
+  swatchEdge: { borderColor: 'rgba(0, 0, 0, 0.35)', borderWidth: 1 },
+  swatchRing: {
+    alignItems: 'center',
+    borderColor: 'transparent',
+    borderRadius: 17,
+    borderWidth: 2,
+    height: 34,
+    justifyContent: 'center',
+    width: 34,
+  },
+  swatchRingSelected: { borderColor: ui.color.ink },
   wordsInput: {
     backgroundColor: ui.color.surface,
     borderColor: ui.color.hairline,
@@ -395,5 +597,4 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
   },
   wordsRow: { alignItems: 'center', flexDirection: 'row', gap: space.xs },
-  wordsTile: { fontFamily: 'ZineHand', fontSize: 20 },
 });

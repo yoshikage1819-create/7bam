@@ -72,7 +72,7 @@ test('seeded data is non-empty and passes the server result shapes', async () =>
   const members = await api.listMembers(fakeGroupId);
   assert.deepEqual(
     members.map((member) => member.displayName),
-    ['あなた', 'ゆい', 'そうた', 'みお'],
+    ['ken', 'yui', 'souta', 'mio'],
   );
   for (const member of members) {
     assert.ok(mapGroupMember({ member_id: member.memberId, display_name: member.displayName }));

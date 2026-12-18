@@ -41,12 +41,15 @@ test('a line may name its ink; an unknown ink is refused', () => {
   assert.equal(validateDoodleStroke(stroke({ ink: 'black' })), true);
   assert.equal(validateDoodleStroke(stroke({ ink: 'white' })), true);
   assert.equal(validateDoodleStroke(stroke({ ink: 'red' })), false);
-  assert.equal(validateDoodleStroke(stroke({ color: 'black' })), false);
+  assert.equal(validateDoodleStroke(stroke({ color: 'black' })), true);
+  assert.equal(validateDoodleStroke(stroke({ color: 'gold' })), false);
+  assert.equal(validateDoodleStroke(stroke({ width: 3 })), false);
 });
 
 test('the tray offers only the hand-drawn set and tape; the older set still validates', () => {
   assert.ok(stickerTrayIds.length >= 10);
-  assert.ok(stickerTrayIds.every((id) => /^bundled-(hand-|tape-)/.test(id)));
+  assert.ok(stickerTrayIds.every((id) => /^bundled-(anim-|orig-|pixel-|emoji-|hand-|tape-)/.test(id)));
+  assert.ok(stickerTrayIds[0].startsWith("bundled-anim-"));
   assert.ok(!stickerTrayIds.includes(handTextStickerId));
   assert.equal(validateBundledStickerPlacement(placement({ stickerId: bundledStickerCatalog[0].stickerId })), true);
   assert.equal(isInkedSticker('bundled-tape-v1'), false);

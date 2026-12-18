@@ -270,7 +270,9 @@ function LayerSession({
                   drawing ? 'ペンで描けます。' : 'Stickerをタップで選べます。'
                 }`}
                 drawing={drawing}
-                drawingInk={tools.ink}
+                drawingPen={tools.drawingPen}
+                erasing={tools.erasing}
+                onEraseStrokes={tools.eraseStrokes}
                 onChangePlacement={(placementId, transform) =>
                   applyIdle({ ...transform, placementId, type: 'set-bundled-sticker-transform' })
                 }

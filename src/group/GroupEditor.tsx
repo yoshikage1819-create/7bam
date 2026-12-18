@@ -456,7 +456,7 @@ function PageSession({
     getPresent: () => viewRef.current?.history.present,
     snapshot,
   });
-  const { ink, selectedPlacementId, setSelectedPlacementId } = tools;
+  const { selectedPlacementId, setSelectedPlacementId } = tools;
   const statusText = sync.saving
     ? '保存しています'
     : hasUnsaved
@@ -495,8 +495,10 @@ function PageSession({
                     : '編集できません。'
                 }`}
                 drawing={drawing}
-                drawingInk={ink}
+                drawingPen={tools.drawingPen}
+                erasing={tools.erasing}
                 onCompleteStroke={canEdit ? tools.completeStroke : undefined}
+                onEraseStrokes={canEdit ? tools.eraseStrokes : undefined}
                 onChangePlacement={
                   canEdit
                     ? (placementId, transform) =>
