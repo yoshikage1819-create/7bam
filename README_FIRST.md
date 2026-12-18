@@ -32,7 +32,7 @@
 
 M0では、Git状態、Repository構成、技術・依存関係、実行可能なlint・typecheck・test・build、仕様との衝突、M1開始Blockerを読み取り中心で確認します。
 
-2026-07-21のlocal M0で`C:\7bam`をGit Repositoryとして初期化し、Expo + React Native + TypeScriptの最小shell、lockfile、検証scriptを追加しました。実測commandと残存Riskは`README.md`の「Local Repository / M0実測」を参照してください。初回commit前の次Taskは、M1の`Mock Expo shell + Today投稿前screen`です。
+2026-07-21のlocal M0で`C:\7bam`をGit Repositoryとして初期化し、Expo + React Native + TypeScriptの最小shell、lockfile、検証scriptを追加しました。実測commandと残存Riskは`DEV_NOTES_ZINE_ERA.md`の「Local Repository / M0実測」を参照してください。初回commit前の次Taskは、M1の`Mock Expo shell + Today投稿前screen`です。
 
 ## 実装開始時の禁止事項
 

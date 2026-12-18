@@ -121,7 +121,7 @@ M0で新規local Repositoryとpackage scriptsを確認した。成功した実�
 | migration dry run | TBD |
 | rollback verification | TBD |
 
-Node.js `v24.15.0` / npm `11.12.1`で実測。詳細結果と既知Riskは`README.md`の「Local Repository / M0実測」を参照する。
+Node.js `v24.15.0` / npm `11.12.1`で実測。詳細結果と既知Riskは`DEV_NOTES_ZINE_ERA.md`の「Local Repository / M0実測」を参照する。
 
 ## 作業単位
 
